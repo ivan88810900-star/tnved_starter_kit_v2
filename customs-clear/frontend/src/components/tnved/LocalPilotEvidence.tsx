@@ -74,6 +74,9 @@ export function LocalPilotEvidence({ code, simplified, children, canCalculate }:
             <li><a className="underline" href={rate.source_url.split('#')[0] + '#page=1'} target="_blank" rel="noreferrer">Примечания к разделу XI (1–15)</a></li>
             <li><a className="underline" href={rate.source_url.split('#')[0] + '#page=6'} target="_blank" rel="noreferrer">Примечания к субпозициям раздела XI (1–2)</a></li>
           </ul>}
+          {rate.pdf_sha256 === 'ba5550a5cb109903ab86c093200cbffd117e24d22bcc62680cd209659d75dbc7' && <p>
+            <a className="underline" href={rate.source_url.split('#')[0] + '#page=1'} target="_blank" rel="noreferrer">Примечание к группе 51</a>
+          </p>}
         </section>}
         {children}
         <details className="text-sm">
