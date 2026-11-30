@@ -94,13 +94,7 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
             if len(desc) > 1200 or not math.isfinite(item["quantity"]):
                 raise HTTPException(422, "Проверьте описание и количество в строке инвойса.")
             cells = source.get(item["line"], {})
-            # Extractor aliases cover additional legacy workbook headers. Its zero
-            # default cannot attest an absent quantity; literal zero is read from XLSX.
-            unit = item["unit"]
-            if unit.casefold() == "nan" or not any(char.isalpha() for char in unit):
-                unit = ""
-            rows.append({"line": item["line"], "description": desc, "quantity": item["quantity"] or None,
-                         "unit": unit, **cells})
+            rows.append({"line": item["line"], "description": desc, "quantity": None, "unit": "", **cells})
         return drafts.create(owner, rows)
 
     @router.get("/{draft_id}")
@@ -113,7 +107,10 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
         if item["selected_code"] != code:
             raise HTTPException(409, "Выбор кода для этой строки отсутствует или изменился. Откройте инвойс ещё раз.")
         response.headers["Cache-Control"] = "private, no-store"
-        return {"code": code, **{key: item[key] for key in ("quantity", "unit", "unit_price", "line_total", "currency")}}
+        source_confirmed = item["quantity_confirmed_source"] == 1
+        return {"code": code, "quantity": item["quantity"] if source_confirmed else None,
+                "unit": item["unit"] if source_confirmed else "",
+                **{key: item[key] for key in ("unit_price", "line_total", "currency")}}
 
     @router.get("/{draft_id}/export.xlsx")
     def export(draft_id: str, owner: str = owner_dep):

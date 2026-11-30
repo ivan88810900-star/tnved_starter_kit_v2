@@ -66,7 +66,7 @@ class LocalInvoiceTests(unittest.TestCase):
         draft = self.client.post(self.base + "/upload", files={"file": ("source.xlsx", stream.getvalue())}).json()
         routes = self.base + "/" + draft["draft_id"]
         self.assertEqual(draft["lines"][1]["quantity"], None)
-        self.assertEqual(draft["lines"][2]["quantity"], 0)
+        self.assertIsNone(draft["lines"][2]["quantity"])
         line = routes + "/lines/1"
         params = {"code": "9401000001"}
         self.assertEqual(self.client.get(line + "/handoff", params=params).status_code, 409)
@@ -99,7 +99,50 @@ class LocalInvoiceTests(unittest.TestCase):
         book.save(stream)
         stream.seek(0)
         self.assertEqual(invoice_source_fields(stream, {1})[1],
-                         {"unit_price": None, "line_total": None, "currency": None})
+                         {"unit_price": None, "line_total": None, "currency": None, "quantity": None, "unit": "", "quantity_confirmed_source": 0})
+
+    def test_handoff_accepts_only_an_attested_item_measure_that_survives_roundtrip(self):
+        import sqlite3
+
+        login_declarant(self.client)
+        samples = [
+            (["Batch No", "Unit"], [51478, "шт"], None, ""),
+            (["Количество коробок", "Единица"], [5, "шт"], None, ""),
+            (["Количество брутто", "Unit"], [12.7, "кг"], None, ""),
+            (["Quantity", "Unit of packaging"], [9, "шт"], 9, ""),
+            (["Quantity", "Weight unit gross"], [2, "кг"], 2, ""),
+            (["Qty", "UOM"], ["9007199254740993", "шт"], None, ""),
+            (["Qty", "UOM"], ["1.0000000000000001", "л"], None, ""),
+            (["Qty", "UOM"], ["0.1", "л"], 0.1, "л"),
+        ]
+        for headers, values, quantity, unit in samples:
+            with self.subTest(headers=headers, values=values):
+                book = Workbook()
+                book.active.append(["Description", *headers])
+                book.active.append(["Стулья", *values])
+                data = io.BytesIO()
+                book.save(data)
+                draft = self.client.post(self.base + "/upload", files={"file": ("measure.xlsx", data.getvalue())}).json()
+                url = self.base + "/" + draft["draft_id"] + "/lines/1"
+                params = {"code":"9401000001"}
+                self.client.put(url + "/choice", json=params).raise_for_status()
+                handoff = self.client.get(url + "/handoff", params=params).json()
+                self.assertEqual((handoff["quantity"], handoff["unit"]), (quantity, unit))
+
+        # Old restored entries keep their original display fields and carry no
+        # proof of the source columns for a new calculation.
+        state = self.enterContext(tempfile.TemporaryDirectory())
+        app = FastAPI()
+        app.include_router(auth_router, prefix="/api/auth")
+        app.include_router(pilot_invoice_router(Path("unused"), lambda:None, Path(state)))
+        with sqlite3.connect(Path(state)/"invoice-drafts.sqlite") as db:
+            db.execute("""INSERT INTO draft_lines(owner,draft_id,line,description,quantity,unit,selected_code)
+                       VALUES('declarant','old',1,'Стулья',51478,'шт','9401000001')""")
+        with TestClient(app) as client:
+            login_declarant(client)
+            self.assertEqual(client.get(self.base + "/old").json()["lines"][0]["quantity"], 51478)
+            result = client.get(self.base + "/old/lines/1/handoff", params=params).json()
+            self.assertEqual((result["quantity"], result["unit"]), (None, ""))
 
     def test_tree_answers_candidates_and_saved_explicit_choice(self):
         response = self.client.post(self.base, json={"description": "  Стулья "})

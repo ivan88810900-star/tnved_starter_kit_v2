@@ -367,8 +367,8 @@ def narrow_candidates(candidates: list[dict], answers: list[str]) -> tuple[list[
 # Exact header aliases bind supplementary values to the same worksheet/row
 # selected by the standard extractor. An ambiguous column supplies no value.
 _INVOICE_HEADERS = {
-    "quantity": {"количество", "кол-во", "qty", "quantity", "order qty", "数量"},
-    "unit": {"единица", "единица измерения", "ед. изм.", "unit", "uom", "ед", "单位"},
+    "quantity": {"количество", "кол-во", "qty", "qty.", "quantity", "order qty", "q'ty", "数量", "кол-во товара", "количество товара"},
+    "unit": {"единица", "единица измерения", "ед. изм.", "unit", "uom", "ед", "ед.", "ед. изм", "单位", "單位", "计量单位", "unit of measure", "unit of measurement"},
     "unit_price": {"цена", "цена за единицу", "цена за ед.", "unit price", "u/price", "单价"},
     "line_total": {"сумма", "сумма строки", "стоимость строки", "line total", "amount", "total price", "金额"},
     "currency": {"валюта", "код валюты", "currency", "currency code", "币种"},
@@ -382,6 +382,18 @@ def _source_decimal(value) -> str | None:
     if len(text) > 40 or not re.fullmatch(r"[+-]?\d+(?:\.\d+)?", text):
         return None
     return format(Decimal(text), "f")
+
+
+def _source_quantity(value) -> float | None:
+    number = _source_decimal(value)
+    if number is None:
+        return None
+    exact = Decimal(number)
+    if not 0 < exact <= 2**53 - 1:
+        return None
+    # SQLite REAL and browser numbers must round-trip to the same source value.
+    parsed = float(exact)
+    return parsed if Decimal(str(parsed)) == exact else None
 
 
 def invoice_source_fields(file, line_numbers: set[int]) -> dict[int, dict]:
@@ -410,10 +422,9 @@ def invoice_source_fields(file, line_numbers: set[int]) -> dict[int, dict]:
                 "line_total": _source_decimal(values.get("line_total")),
                 "currency": currency.strip().upper() if isinstance(currency, str) and re.fullmatch(r"[A-Za-z]{3}", currency.strip()) else None,
             }
-            if "quantity" in columns:
-                records[number]["quantity"] = _source_decimal(values.get("quantity"))
-            if "unit" in columns:
-                records[number]["unit"] = unit.strip() if isinstance(unit, str) and not unit.startswith("=") else ""
+            records[number]["quantity"] = _source_quantity(values.get("quantity"))
+            records[number]["unit"] = unit.strip() if isinstance(unit, str) and not unit.startswith("=") else ""
+            records[number]["quantity_confirmed_source"] = int(records[number]["quantity"] is not None)
         return records
     finally:
         book.close()
@@ -429,7 +440,8 @@ class PilotDrafts:
                 owner TEXT NOT NULL, draft_id TEXT NOT NULL, line INTEGER NOT NULL,
                 description TEXT NOT NULL, quantity REAL, unit TEXT NOT NULL,
                 selected_code TEXT, clarification TEXT NOT NULL DEFAULT '',
-                unit_price TEXT, line_total TEXT, currency TEXT, PRIMARY KEY (owner,draft_id,line))""")
+                unit_price TEXT, line_total TEXT, currency TEXT, quantity_confirmed_source INTEGER NOT NULL DEFAULT 0
+                CHECK(quantity_confirmed_source IN (0,1)), PRIMARY KEY (owner,draft_id,line))""")
             db.commit()
 
     def create(self, owner: str, rows: list[dict]) -> dict:
@@ -440,17 +452,17 @@ class PilotDrafts:
         draft_id = uuid.uuid4().hex
         with closing(sqlite3.connect(self.path)) as db, db:
             db.executemany("""INSERT INTO draft_lines
-                (owner,draft_id,line,description,quantity,unit,unit_price,line_total,currency)
-                VALUES (?,?,?,?,?,?,?,?,?)""", (
+                (owner,draft_id,line,description,quantity,unit,unit_price,line_total,currency,quantity_confirmed_source)
+                VALUES (?,?,?,?,?,?,?,?,?,?)""", (
                 (owner, draft_id, r["line"], r["description"], r["quantity"], r["unit"],
-                 r.get("unit_price"), r.get("line_total"), r.get("currency")) for r in rows
+                 r.get("unit_price"), r.get("line_total"), r.get("currency"), r.get("quantity_confirmed_source", 0)) for r in rows
             ))
         return self.read(owner, draft_id)
 
     def read(self, owner: str, draft_id: str) -> dict:
         with closing(sqlite3.connect(self.path)) as db:
             db.row_factory = sqlite3.Row
-            lines = db.execute("""SELECT line,description,quantity,unit,selected_code,clarification,unit_price,line_total,currency FROM draft_lines
+            lines = db.execute("""SELECT line,description,quantity,unit,selected_code,clarification,unit_price,line_total,currency,quantity_confirmed_source FROM draft_lines
                                   WHERE owner=? AND draft_id=? ORDER BY line""", (owner, draft_id)).fetchall()
         if not lines:
             raise HTTPException(404, "Черновик не найден в этом локальном запуске.")
