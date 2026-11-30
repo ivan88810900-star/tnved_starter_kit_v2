@@ -254,7 +254,7 @@ def find_candidates(store: TnvedRecoveryStore, description: str, clarification: 
                 if matches:
                     return matches, truncated, None
             elif index.search(description)[0]:
-                matches, truncated = index.search(description + " " + clarification)
+                matches, truncated = index.search(description + " " + clarification, within_title=description)
                 return matches, truncated, None if matches else PRODUCT_KIND_QUESTION
             # An unknown article with a confirmed category still needs the
             # original material/use for ranking. Use the existing contextual

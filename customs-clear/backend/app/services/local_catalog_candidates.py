@@ -156,7 +156,7 @@ class CatalogCandidateIndex:
             evidence = {doc:(score+2*int(self.rows[doc]["code"].startswith(hints))+3*min(3,corroboration[doc]),why) for doc,(score,why) in evidence.items()}
         return evidence
 
-    def search(self, text: str, limit: int=40) -> tuple[list[dict],bool]:
+    def search(self, text: str, limit: int=40, *, within_title: str = "") -> tuple[list[dict],bool]:
         text = _IDENTIFIERS.sub(" ",text)
         if _NEGATION.search(text) or re.search(r"\d",text) or self.needs_product_name(text):
             return [],False
@@ -167,9 +167,27 @@ class CatalogCandidateIndex:
         # accessory as its host ("чехол для ноутбука").
         subject = set(_words(re.split(r"\b(?:для|из)\b",text.casefold(),maxsplit=1)[0]))
         choices = [self._evidence(w,w in subject) for w in words]
+        # A material or intended use narrows the originally named product.
+        # Competing products in a shared heading cannot replace its exact leaves.
+        scope = self.titles.get(_specific_title(within_title)) if within_title else None
+        if scope:
+            for word, matches in zip(words, choices):
+                # Genitives such as "магния" and "вольфрама" can name a
+                # material spelled "магний" or "вольфрам" in the official path.
+                nominative = re.sub(r"(?:ием|ию|ия|ии)$", "ий", word)
+                for variant in dict.fromkeys((nominative, word.removesuffix("а"))):
+                    if variant == word or len(variant) < 3:
+                        continue
+                    alternatives = self._evidence(variant, False)
+                    for doc in scope:
+                        if doc in alternatives and doc not in matches:
+                            score, _ = alternatives[doc]
+                            matches[doc] = (score - 1, f"{word} → {variant}")
         if not all(choices):
             return [],False
         common = set.intersection(*(set(c) for c in choices))
+        if scope:
+            common.intersection_update(scope)
         # A lower branch can settle a positive/negative distinction stated as
         # alternatives in the common heading (e.g. roasted or unroasted).
         for word in words:
@@ -202,6 +220,8 @@ class CatalogCandidateIndex:
         # Rank a complete, verbatim product title above indirect vocabulary
         # matches. Keep every homonymous leaf available for a tree question.
         direct = set(self.titles.get(_specific_title(text), ()))
+        if scope:
+            direct.intersection_update(scope)
         if direct:
             # Preserve the existing order among ranked homonyms. Append other
             # exact leaves after them so the question can reach every parent.

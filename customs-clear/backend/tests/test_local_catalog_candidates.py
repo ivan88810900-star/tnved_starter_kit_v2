@@ -75,6 +75,21 @@ class CatalogCandidatesTests(unittest.TestCase):
         results, _, _ = find_candidates(None, prop, "шелковые ткани", index)
         self.assertEqual([r["code"] for r in results], ["1111111111"])
 
+    def test_material_clarifies_the_original_product_instead_of_another_kind(self):
+        title = "отходы и лом"
+        magnesium = "Магний и изделия из него, включая отходы и лом"
+        rows = [
+            ("8104200000", title, ["Металлы", magnesium, title]),
+            ("8101970000", title, ["Металлы", "Вольфрам и изделия из него", title]),
+            ("8104110000", "необработанный магний с содержанием магния", ["Металлы", magnesium, "необработанный магний с содержанием магния"]),
+        ]
+        index = CatalogCandidateIndex(rows, _positive_label)
+        for form in ("магний", "магния", "из магния"):
+            found, _, _ = find_candidates(None, title, form, index)
+            self.assertEqual([c["code"] for c in found], ["8104200000"])
+        found, _, _ = find_candidates(None, title, "из вольфрама", index)
+        self.assertEqual([c["code"] for c in found], ["8101970000"])
+
     def test_question_uses_real_common_codeless_path(self):
         rows = [{"code":"1111111111", "path":["Группа","Начинки плодовые","с сахаром"]},
                 {"code":"1111111112", "path":["Группа","Начинки плодовые","остальные"]}]
