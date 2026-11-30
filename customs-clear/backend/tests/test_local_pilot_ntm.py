@@ -291,6 +291,8 @@ class LocalNormativeBlockTests(unittest.TestCase):
             self.assertEqual([r["document_type"] for r in rv["source_routes"]],
                              ["Декларация о соответствии", "Сертификат соответствия по выбору заявителя"])
             self.assertIn("1д или 2д", rv["source_routes"][0]["condition"])
+            self.assertIn("не более 3 лет", rv["source_routes"][0]["condition"])
+            self.assertNotIn("3 лет", rv["source_routes"][1]["condition"])
             self.assertIn("поз. 41", rv["source_routes"][1]["locator"])
             questions = " ".join(rv["questions"])
             self.assertEqual("возрастную группу" in questions, age is None)
