@@ -74,7 +74,98 @@ def _words(text):
             if word not in {"для", "или", "под", "при", "изделие", "изделия", "товар", "товары", "прочие"}}
 
 
-def evaluate_local_rules(code: str, description: str = "", *, direction: str | None = None, operation_date=None, document_count: int = 0):
+def _apparel_review(code, matches, direction, operation, audience, kind, layer, age, observed):
+    if len(code) != 10 or not code.isascii() or not code.isdigit() or code[:2] not in {"61", "62", "63", "64"}:
+        return None
+    questions = []
+    review = {
+        "status": "NEEDS_FACTS", "questions": questions, "routes": [],
+        "limitations": ["Сопоставьте точное наименование в строке перечня, маркировку изготовителя и выбранный код. "
+                        "Таможенная процедура, применимые исключения, переходные положения и документ на поставку требуют проверки."],
+    }
+    if direction == "export":
+        review["status"] = "OUTSIDE_IMPORT_REVIEW"
+        questions.append("Выбран вывоз. Для него требуется отдельная проверка.")
+        return review
+    if direction != "import":
+        questions.append("Уточните направление операции.")
+    if audience not in {"adult", "child"}:
+        questions.append("Для какого возраста изделие предназначено по маркировке изготовителя?")
+    if kind == "special":
+        review["status"] = "SPECIAL_PURPOSE_REVIEW"
+        questions.append("Уточните функцию специального, защитного, спортивного или ортопедического изделия и его регламент.")
+        return review
+    if kind not in {"underwear", "hosiery", "outerwear", "footwear", "coarse_felt_footwear", "bed_linen"}:
+        questions.append("Уточните вид готового изделия по наименованию изготовителя. Для иных изделий проверьте свою строку перечня.")
+    wears = kind in {"underwear", "hosiery", "outerwear"}
+    if wears and layer not in {"first", "second", "third"}:
+        questions.append("Какой слой подтверждён по контакту с телом, конструкции и подкладке?")
+    if not wears and kind in {"footwear", "coarse_felt_footwear", "bed_linen"} and layer not in {None, "unknown"}:
+        questions.append("Слой одежды не определяет вид обуви или белья постельного. Уточните характеристики.")
+    if audience == "child" and (type(age) is not int or not 0 <= age < 216):
+        questions.append("Укажите возраст по маркировке в полных месяцах до 18 лет.")
+    if audience == "adult" and age is not None:
+        questions.append("Сверьте противоречие между взрослым назначением и детским возрастом.")
+    earliest = {"adult": "2026-04-26", "child": "2023-03-26"}.get(audience)
+    if not operation:
+        questions.append("На какую дату проверяется ввоз?")
+    elif operation > observed or (earliest and operation < earliest):
+        review["status"] = "EDITION_REVIEW"
+        questions.append("Сверьте редакцию регламента и импортного перечня на выбранную дату.")
+    if questions:
+        return review
+
+    for row in matches:
+        facts = row.get("apparel")
+        if not facts or facts["audience"] != audience or kind not in facts["kinds"]:
+            continue
+        if facts["layers"] and layer not in facts["layers"]:
+            continue
+        if audience == "child" and not facts["min_months"] <= age <= facts["max_months"]:
+            continue
+        label = row["document_expression"]
+        if audience == "adult":
+            locator = "ТР ТС 017/2011, ст. 11 пп. 4, 11, 15, редакция № 75 с 26.04.2026"
+            url = "https://docs.eaeunion.org/documents/447/10247/"
+            if kind == "coarse_felt_footwear":
+                detail = "Валяная обувь исключена из группы обуви для схем 3д/4д/6д. Для иной продукции в области регламента действуют 1д/2д с вариантами замены по п. 11."
+            elif label.startswith("декларация"):
+                detail = "Основные схемы 3д/4д/6д. Заявитель вправе заменить декларирование сертификацией."
+            else:
+                detail = "Сверьте отнесение к продукции, для которой п. 15 предусматривает сертификацию."
+        else:
+            locator = "ТР ТС 007/2011, ст. 5, 6 и 12 пп. 2–4, с изменениями № 51 и № 147"
+            url = "https://docs.eaeunion.org/documents/317/3175/"
+            if "государственной регистрации" in label:
+                detail = "Государственная регистрация с последующим декларированием."
+            elif label.startswith("декларация"):
+                detail = "Декларирование по схемам 3д/4д/6д с участием аккредитованной лаборатории. По выбору заявителя возможна сертификация."
+            else:
+                detail = "Пункт 4 статьи 12 предусматривает сертификацию для указанного вида продукции."
+        condition = row["description"] + ". " + detail
+        if row["exceptions"]:
+            condition += " Оговорка перечня: " + row["exceptions"]
+        review["routes"].append({"label": label, "condition": condition, "locator": row["locator"],
+                                 "source_url": row["source_url"], "regulation_locator": locator,
+                                 "regulation_url": url, "rule_id": row["id"]})
+    if not review["routes"]:
+        if audience == "child" and ((age == 12 and kind == "outerwear" and layer == "third")
+                                    or (age == 36 and kind in {"underwear", "hosiery"} and layer == "first")):
+            questions.append("В строках разграничены «до» и «старше». Для возраста в пограничном месяце проверьте точный возраст и область документа.")
+        else:
+            questions.append("Сочетание кода, вида, слоя и возраста не подтверждено выбранными строками. Сверьте характеристики и код.")
+        return review
+    review["status"] = "CONDITIONAL_ROUTE"
+    if audience == "child" and kind in {"footwear", "coarse_felt_footwear"}:
+        review["limitations"].append("Раздел X перечня № 28 исключает спортивную, национальную и ортопедическую обувь. "
+                                     "№ 147, п. 8 подп. «в», отдельно изменил заголовок позиции 10 приложения 1 к ТР. "
+                                     "Для спортивного назначения сверяют фактическую функцию и статью 1.")
+    return review
+
+
+def evaluate_local_rules(code: str, description: str = "", *, direction: str | None = None, operation_date=None,
+                         document_count: int = 0, apparel_audience=None, apparel_kind=None, apparel_layer=None,
+                         apparel_age_months=None):
     data = _corpus()
     operation = _iso_date(operation_date)
     matches = []
@@ -96,6 +187,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
             matches.append({
                 **{key: rule[key] for key in ("id", "family", "description", "code_expression", "conditions",
                                                "exceptions", "document_types", "document_expression", "locator", "directions")},
+                **({"apparel": rule["apparel"]} if "apparel" in rule else {}),
                 "direction": rule["direction"], "act_title": act["title"], "edition": edition["label"],
                 "act_id": edition["act_id"], "edition_id": rule["edition_id"], "source_url": edition["source_url"],
                 "source_sha256": edition["sha256"], "valid_from": since, "valid_to": until,
@@ -110,5 +202,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
         "document_registries": data["document_registries"],
         "shipment_evidence": {"submitted_document_count": document_count, "registry_verified": False,
                               "shipment_verified": False},
+        "apparel_review": _apparel_review(code, matches, direction, operation, apparel_audience, apparel_kind,
+                                          apparel_layer, apparel_age_months, data["observed_on"]),
         "operation_direction": direction or "unknown", "operation_date": operation,
     }

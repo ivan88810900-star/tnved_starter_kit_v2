@@ -123,7 +123,8 @@ def html_tables(text):
 
 
 class CorpusBuilder:
-    def __init__(self, inputs):
+    def __init__(self, inputs, apparel_sources=None):
+        self.apparel_sources = apparel_sources or inputs
         self.inputs = inputs
         self.files = json.loads((inputs / "sources.json").read_bytes())
         self.acts, self.editions, self.rules, self.omissions = {}, {}, [], []
@@ -177,9 +178,96 @@ class CorpusBuilder:
                 self.add(name, "tr", f"{title}, таблица, строка {index}", desc, expr, documents=doc_types,
                          conditions=section, exceptions=" ".join(filter(None, (section_note, note))), document_expression=doc)
 
+    def apparel_amendments(self):
+        # Base tables supply the unchanged columns. Amendment dates delimit the old wording.
+        editions = [
+            ("235-rus.zip", "eec235", "2019-12-24", "2020-01-26", "335/4893", "83f66445d8facf75c06634be60495f17f58eabe28b552798c200d478a6f53aaa"),
+            ("136-2.zip", "eec136", "2022-10-04", "2022-11-06", "399/6965", "17222320e3f3bf232ffa4217737738583b02c0cb23398e1a30b20e6c4bdbeb1b"),
+        ]
+        for name, act, adopted, since, url, digest in editions:
+            if hashlib.sha256((self.apparel_sources / name).read_bytes()).hexdigest() != digest:
+                raise ValueError(f"Изменился текст поправки {name}")
+            title = "Решение Коллегии ЕЭК № " + act.removeprefix("eec")
+            self.acts[act] = {"title": title, "adopted": adopted}
+            self.editions[name] = {"act_id": act, "label": title + ", приложение",
+                                   "source_url": f"https://docs.eaeunion.org/documents/{url}/",
+                                   "sha256": digest, "effective_from": since}
+        patch = zip_member(self.apparel_sources / "235-rus.zip", "Изменения.docx")
+        with zipfile.ZipFile(io.BytesIO(patch)) as archive:
+            root = ET.fromstring(archive.read("word/document.xml"))
+        descriptions = {}
+        for paragraph in root.findall("./w:body/w:p", WORD):
+            value = clean("".join(n.text or "" for n in paragraph.findall(".//w:t", WORD))).strip("«»;")
+            match = re.match(r"^(8|9|10)\. ", value)
+            if match:
+                descriptions[int(match[1])] = value
+        if set(descriptions) != {8, 9, 10}:
+            raise ValueError("Не найдены все три замены в позициях 8–10.")
+        for number, description in descriptions.items():
+            row = next(r for r in self.rules if r["edition_id"] == "child28.pdf" and f"поз. {number}," in r["locator"])
+            row["valid_to"] = "2020-01-25"
+            self.add("235-rus.zip", "tr", f"Перечень № 28, поз. {number}, № 235 п. 2 подп. е; " + row["locator"].split(", ")[-1],
+                     description, row["code_expression"], documents=row["document_types"],
+                     conditions="Код и форма сохранены из перечня № 28.", exceptions=row["exceptions"],
+                     document_expression=row["document_expression"])
+
+        for r in self.rules:
+            if r["edition_id"] == "textile.zip" and r["locator"].split()[-1] in {"24", "25", "26"}:
+                r["valid_to"] = "2022-11-05"
+        table, = doc_tables(self.apparel_sources / "136-2.zip", "Приложение.docx")
+        for index, (_, description, expr, doc, note, _) in enumerate(table[1:], 1):
+            types = [d for d in ("декларация о соответствии", "сертификат соответствия") if d in doc]
+            self.add("136-2.zip", "tr", f"Перечень № 228, поз. 2; № 136, п. 2 подп. г, строка {index}",
+                     description, expr, documents=types, document_expression=doc,
+                     exceptions=clean(table[0][4] + " " + note.rstrip("»;")))
+        # The next row gains an exception in the same amendment (swimwear).
+        swim = next(r for r in self.rules if r["edition_id"] == "textile.zip" and r["locator"].endswith("строка 27"))
+        swim["valid_to"] = "2022-11-05"
+        self.add("136-2.zip", "tr", "Перечень № 228, поз. 2; № 136, п. 2 подп. г, абзац 16",
+                 swim["description"], swim["code_expression"], documents=swim["document_types"],
+                 document_expression=swim["document_expression"], exceptions=swim["exceptions"] + ", кроме простыней купальных")
+
+    def apparel_facts(self):
+        # These selectors describe the facts explicitly stated in a cited import-list row.
+        # Ages record completed months. At the exact threshold no route is selected.
+        child = {
+            8: ("outerwear", "third", 0, 11), 9: ("outerwear", "third", 13, 215),
+            10: ("outerwear", "second", 0, 215), 11: ("underwear", "first", 0, 35),
+            12: ("underwear", "first", 37, 215), 17: ("bed_linen", None, 0, 215),
+            21: ("outerwear", "third", 0, 11), 22: ("outerwear", "third", 13, 215),
+            23: ("outerwear", "second", 0, 215), 24: ("underwear", "first", 0, 35),
+            25: ("underwear", "first", 37, 215), 26: ("hosiery", "first", 0, 35),
+            27: ("hosiery", "first", 37, 215), 28: ("hosiery", "second", 0, 215),
+            35: ("footwear", None, 0, 215), 36: ("coarse_felt_footwear", None, 0, 215),
+        }
+        adult = {14: ("hosiery", ["first"]), 15: ("hosiery", ["second"]),
+                 18: ("outerwear", ["second", "third"]), 19: ("outerwear", ["second"]),
+                 20: ("outerwear", ["second", "third"]), 21: ("outerwear", ["second"]),
+                 22: ("outerwear", ["second"]), 39: ("footwear", [])}
+        for r in self.rules:
+            edition = r["edition_id"]
+            if edition in {"child28.pdf", "235-rus.zip"}:
+                number = int(r["description"].split(".")[0])
+                if number in child:
+                    kind, layer, lo, hi = child[number]
+                    r["apparel"] = {"audience": "child", "kinds": [kind], "layers": [layer] if layer else [],
+                                    "min_months": lo, "max_months": hi}
+            elif edition == "textile.zip":
+                number = int(r["locator"].split()[-1])
+                if number in adult:
+                    kind, layers = adult[number]
+                    kinds = [kind, "coarse_felt_footwear"] if number == 39 else [kind]
+                    r["apparel"] = {"audience": "adult", "kinds": kinds, "layers": layers}
+            elif edition == "136-2.zip":
+                number = int(r["locator"].split()[-1])
+                if number in {1, 2, 16}:
+                    r["apparel"] = {"audience": "adult", "kinds": ["bed_linen" if number == 2 else "underwear"],
+                                    "layers": [] if number == 2 else ["first"]}
+
     def child_goods(self):
         # Only complete, single-form rows bounded by a heading or the end of the physical page.
-        pages = {1: [1], 3: [5, 6], 4: [7, 8], 13: [40, 41]}
+        pages = {1: [1], 3: [5, 6], 4: [7, 8, 9], 5: [10, 11], 6: [12], 7: [17],
+                 8: [21, 22, 23], 9: [24, 25, 26, 27], 10: [28, 29], 11: [35], 12: [36], 13: [40, 41]}
         with pdfplumber.open(self.inputs / "child28.pdf") as pdf:
             for page_no, positions in pages.items():
                 pg = pdf.pages[page_no - 1]
@@ -193,12 +281,24 @@ class CorpusBuilder:
                         words = [w["text"] for w in pg.extract_words() if left <= w["x0"] < right
                                  and lines[start]["top"] - 0.5 <= w["top"] < stop - 0.5]
                         fields.append(clean(" ".join(words)))
+                    if pos == 9:
+                        tail = pdf.pages[page_no]
+                        after_header = next(l["bottom"] for l in tail.extract_text_lines(return_chars=False)
+                                            if l["text"] == "1 2 3 4")
+                        before_next = next(l["top"] for l in tail.extract_text_lines(return_chars=False)
+                                           if l["text"].startswith("10. "))
+                        for i, (left, right) in enumerate(((78, 335), (335, 458), (458, 650), (650, 800))):
+                            continuation = [w["text"] for w in tail.extract_words() if left <= w["x0"] < right
+                                            and after_header < w["top"] < before_next - 0.5]
+                            fields[i] = clean(" ".join([fields[i], *continuation]))
                     desc, expr, doc, note = fields
+                    if pos in {35, 36}:
+                        note = clean("Раздел X: кроме спортивной, национальной и ортопедической. " + note)
                     types = [d for d in ("свидетельство о государственной регистрации", "декларация о соответствии",
                                           "сертификат соответствия") if d in doc]
                     if not desc.startswith(f"{pos}.") or not types:
                         raise ValueError((page_no, pos, fields))
-                    self.add("child28.pdf", "tr", f"Перечень № 28, поз. {pos}, PDF с. {page_no}", desc, expr,
+                    self.add("child28.pdf", "tr", f"Перечень № 28, поз. {pos}, PDF с. {page_no}" + ("–5" if pos == 9 else ""), desc, expr,
                              documents=types, document_expression=doc, exceptions=note)
 
     def sanitary(self):
@@ -283,6 +383,8 @@ class CorpusBuilder:
     def build(self):
         self.conformity()
         self.child_goods()
+        self.apparel_amendments()
+        self.apparel_facts()
         self.sanitary()
         self.border_tables("vet.pdf", "vet")
         self.border_tables("phyto.pdf", "phyto")
@@ -313,7 +415,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sources", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--apparel-sources", type=Path, help="Папка с официальными 235-rus.zip и 136-2.zip")
     args = parser.parse_args()
-    result = CorpusBuilder(args.sources).build()
+    result = CorpusBuilder(args.sources, args.apparel_sources).build()
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     print({f["id"]: f["rule_count"] for f in result["families"]}, "unindexed", len(result["unindexed"]))

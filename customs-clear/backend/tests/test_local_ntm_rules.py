@@ -57,6 +57,60 @@ class LocalRuleCorpusTests(unittest.TestCase):
         self.assertIsNone(historical[0]["valid_from"])
         self.assertEqual(historical[0]["date_status"], "EDITION_AT_OPERATION_UNVERIFIED")
 
+    def test_apparel_forms_require_declared_facts_and_separate_the_age_boundaries(self):
+        def review(code, audience, kind, layer=None, age=None, **overrides):
+            fields = dict(direction="import", operation_date="2026-11-30", apparel_audience=audience,
+                          apparel_kind=kind, apparel_layer=layer, apparel_age_months=age)
+            return evaluate_local_rules(code, **{**fields, **overrides})["apparel_review"]
+
+        certificate = "сертификат соответствия"
+        for code, audience, kind, layer, age, expression in [
+            ("6109100000", "child", "underwear", "first", 35, "и декларация"),
+            ("6109100000", "child", "underwear", "first", 37, certificate),
+            ("6115950000", "child", "hosiery", "second", 36, certificate),
+            ("6202401000", "child", "outerwear", "third", 11, certificate),
+            ("6202401000", "child", "outerwear", "third", 13, "или сертификат"),
+            ("6403999900", "child", "footwear", None, 72, certificate),
+            ("6404199000", "child", "coarse_felt_footwear", None, 72, "или сертификат"),
+            ("6403999900", "adult", "footwear", None, None, "или сертификат"),
+            ("6302210000", "adult", "bed_linen", None, None, certificate),
+            ("6302210000", "child", "bed_linen", None, 18, certificate),
+        ]:
+            with self.subTest(code=code, audience=audience, kind=kind, age=age):
+                result = review(code, audience, kind, layer, age)
+                self.assertEqual(result["status"], "CONDITIONAL_ROUTE")
+                self.assertTrue(all(expression in r["label"] and r["source_url"] and r["rule_id"] for r in result["routes"]))
+        for code, audience, kind, layer, age in [
+            ("6109100000", "child", "underwear", "first", 36), ("6202401000", "child", "outerwear", "third", 12),
+            ("6109100000", "child", "clothing", "first", 18), ("6403999900", "child", "footwear", None, None),
+            ("6403999900", "adult", "footwear", None, 18), ("6406100000", "adult", "footwear", None, None),
+            ("6403999900", "child", "coarse_felt_footwear", None, 72), ("6302210000", "child", "footwear", None, 18),
+            ("6403999900", "adult", "special", None, None),
+        ]:
+            with self.subTest(code=code, kind=kind, age=age):
+                self.assertFalse(review(code, audience, kind, layer, age)["routes"])
+        for override in [dict(direction="export"), dict(direction=None), dict(operation_date=None),
+                         dict(operation_date="2026-04-25"), dict(operation_date="2026-12-01")]:
+            self.assertFalse(review("6403999900", "adult", "footwear", **override)["routes"])
+        self.assertIsNone(review("5208330000", "adult", "footwear"))
+
+    def test_import_list_amendments_replace_the_corresponding_source_rows_on_their_own_dates(self):
+        def positions(code, when):
+            return self.matches(code, "tr", direction="import", operation_date=when)
+
+        orig = positions("6302210000", "2022-11-05")
+        self.assertTrue(any(r["edition_id"] == "textile.zip" and "постельное, столовое" in r["description"] for r in orig))
+        new = positions("6302210000", "2022-11-06")
+        self.assertFalse(any("постельное, столовое" in r["description"] for r in new))
+        docs = {r["description"]: r["document_expression"] for r in new if r["edition_id"] == "136-2.zip"}
+        self.assertEqual(docs["белье постельное"], "сертификат соответствия")
+        self.assertIn("или", docs["белье столовое и кухонное, полотенца, простыни купальные"])
+        old9, = [r for r in positions("6202401000", "2020-01-25") if "поз. 9," in r["locator"]]
+        new9, = [r for r in positions("6202401000", "2020-01-26") if "поз. 9," in r["locator"]]
+        self.assertTrue("старше" in old9["description"] and "6209" in old9["code_expression"])
+        self.assertIn("не менее 40 процентов", new9["description"])
+        self.assertEqual(new9["code_expression"], old9["code_expression"])
+
     def test_empty_lookup_preserves_source_gaps(self):
         result = evaluate_local_rules("9999999999")
         self.assertEqual(result["matches"], [])

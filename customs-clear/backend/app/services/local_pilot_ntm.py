@@ -474,6 +474,8 @@ def archive_normative_block(
     publication_kind: str | None = None, reader_age_years: int | None = None,
     textile_use: str | None = None, textile_stage: str | None = None, textile_release_date: date | str | None = None,
     operation_direction: str | None = None, operation_date: date | str | None = None,
+    apparel_audience: str | None = None, apparel_kind: str | None = None,
+    apparel_layer: str | None = None, apparel_age_months: int | None = None,
 ) -> dict:
     # The catalog prefixes are lookup hints. Only cards present in the pinned
     # registry may be displayed, and none of them establish applicability.
@@ -496,7 +498,8 @@ def archive_normative_block(
     )
     block["rule_corpus"] = evaluate_local_rules(
         code, description, direction=operation_direction, operation_date=operation_date,
-        document_count=_unverified_submitted_documents(permits)["submitted_count"],
+        apparel_audience=apparel_audience, apparel_kind=apparel_kind, apparel_layer=apparel_layer,
+        apparel_age_months=apparel_age_months, document_count=_unverified_submitted_documents(permits)["submitted_count"],
     )
     positions = _tableware_candidates(code)
     child_age_given = tableware_age in {"under_3", "exactly_3", "over_3"}
