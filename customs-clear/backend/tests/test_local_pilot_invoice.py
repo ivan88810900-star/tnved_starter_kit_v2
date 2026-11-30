@@ -103,6 +103,36 @@ class LocalInvoiceTests(unittest.TestCase):
             own = find_candidates(catalog, "Издание", "Ноты в переплёте")[0]
             self.assertEqual([item["code"] for item in own], [notes["code"]])
 
+    def test_exercise_book_requires_content_and_keeps_notepads_separate(self):
+        rows = [
+            row("4820200000", "coded", ["Тетради, блокноты, канцелярские товары:", "тетради"]),
+            row("4820103000", "coded", ["Тетради, блокноты, канцелярские товары:", "блокноты"]),
+            row("4901990000", "coded", ["Печатные книги сброшюрованные", "прочие"]),
+        ]
+        login_declarant(self.client)
+        with patch.object(SmallCatalog, "rows", rows):
+            draft = self.client.post(self.base, json={"description": "Рабочая тетрадь"}).json()
+            address = self.base + "/" + draft["draft_id"]
+            line = address + "/lines/1"
+            for answer in ("", "Школьная тетрадь", "Для занятий", "Задания", "Разлиновка для записей и печатные задания",
+                           "Сброшюрованное печатное пособие с заданиями, преобладают картинки"):
+                payload = {"clarification": answer}
+                result = self.client.post(line + "/candidates", json=payload).json()
+                self.assertIn("на страницах", result["product_question"])
+                self.assertFalse(result["candidates"])
+                self.assertEqual(self.client.put(line + "/choice", json={**payload, "code": "4820200000"}).status_code, 422)
+            for answer, expected in [("Разлинованные страницы для записей", "4820200000"),
+                                     ("Образцы написания букв для копирования", "4820200000"),
+                                     ("Сброшюрованное печатное пособие с заданиями", "4901990000")]:
+                payload = {"clarification": answer}
+                result = self.client.post(line + "/candidates", json=payload).json()
+                self.assertEqual([c["code"] for c in result["candidates"]], [expected])
+                self.assertIsNone(result["selected_code"])
+                self.assertEqual(self.client.put(line + "/choice", json={**payload, "code": "4820103000"}).status_code, 422)
+            self.assertEqual(self.client.put(line + "/choice", json={**payload, "code": expected}).status_code, 200)
+            saved = self.client.get(address).json()["lines"][0]
+            self.assertEqual((saved["selected_code"], saved["clarification"]), (expected, answer))
+
     def test_child_book_audience_does_not_identify_content(self):
         rows = [row("4901990000", "coded", ["Печатные книги сброшюрованные", "прочие"]),
                 row("4903000000", "coded", ["Книги-картинки, книги для рисования или раскрашивания, детские"])]

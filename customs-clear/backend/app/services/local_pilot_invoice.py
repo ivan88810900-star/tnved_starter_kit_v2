@@ -77,7 +77,34 @@ BOOK_FORM_QUESTION = (
     "Уточните вид по самому изданию, например «печатные книги сброшюрованные», "
     "«книги-картинки» или «книги для раскрашивания»."
 )
-PRODUCT_QUESTIONS = {PRODUCT_KIND_QUESTION, BOOK_FORM_QUESTION}
+NOTEBOOK_FORM_QUESTION = (
+    "Что находится на страницах и для чего предназначено изделие? Уточните по экземпляру, "
+    "например «только разлиновка для самостоятельных записей» или "
+    "«сброшюрованное печатное пособие с текстовыми заданиями». Если основное содержание — "
+    "изображения для детей, укажите «детская книга-картинка»."
+)
+PRODUCT_QUESTIONS = {PRODUCT_KIND_QUESTION, BOOK_FORM_QUESTION, NOTEBOOK_FORM_QUESTION}
+_NOTEBOOK_SUBJECT = re.compile(r"^\s*(?:[а-я]+(?:ая|яя|ые|ие|ой|ей|ых|их|ую|юю)\s+)*тетрад(?:ь|и|ка|ки)\b")
+
+
+def _notebook_category(text: str) -> str | None:
+    """Translate confirmed page characteristics into search words, never a tariff code."""
+    normalized = _search_text(text)
+    writing_pages = bool(re.search(r"\b(?:разлиновк|разлинован|чисты[ех]|пусты[ех]|в (?:линейку|клетку))", normalized))
+    writing_use = bool(re.search(r"\b(?:запис|письм)", normalized))
+    exercises = bool(re.search(r"\b(?:задани|упражнен)", normalized))
+    printed = bool(re.search(r"\b(?:печатн|напечатан|типографск)", normalized))
+    bound = bool(re.search(r"\b(?:сброшюр|брошюр|переплет)", normalized))
+    publication = bool(re.search(r"\b(?:пособи|издани|книг|сборник|брошюр)", normalized))
+    pictures = bool(re.search(r"\b(?:картинк|рисунк|иллюстрац)", normalized))
+    if normalized in {"детская книга-картинка", "детские книги-картинки"}:
+        return "книги-картинки"
+    copied_letters = "образц" in normalized and "написани" in normalized and "копирован" in normalized
+    if (writing_pages and writing_use or copied_letters) and not exercises and not pictures:
+        return "тетради"
+    if publication and printed and exercises and bound and not writing_pages and not pictures:
+        return "печатные книги сброшюрованные"
+    return None
 
 
 def _needs_book_form(terms: list[str], description_terms: list[str]) -> bool:
@@ -91,11 +118,21 @@ def _needs_book_form(terms: list[str], description_terms: list[str]) -> bool:
 
 
 def find_candidates(store: TnvedRecoveryStore, description: str, clarification: str = "") -> tuple[list[dict], bool, str | None]:
+    source_terms = _terms(description)
+    answer_terms = _terms(clarification)
+    is_notebook = _NOTEBOOK_SUBJECT.match(_search_text(description)) or _NOTEBOOK_SUBJECT.match(_search_text(clarification))
     notice = _description_notice(description) or _description_notice(clarification)
     if notice:
         return [], False, notice
-    category = _terms(clarification)
-    description_terms = _terms(description)
+    notebook_category = None
+    if is_notebook:
+        notebook_category = _notebook_category(clarification or description)
+        if not notebook_category:
+            return [], False, NOTEBOOK_FORM_QUESTION
+    category = _terms(notebook_category) if notebook_category else answer_terms
+    # The original ambiguous noun also appears in lists of stationery. Once
+    # the user identifies the form, search only for that form in the catalog.
+    description_terms = [] if notebook_category else source_terms
     if _needs_book_form(category or description_terms, description_terms):
         return [], False, BOOK_FORM_QUESTION
     terms = list(dict.fromkeys([*category, *description_terms]))
@@ -128,6 +165,10 @@ def find_candidates(store: TnvedRecoveryStore, description: str, clarification: 
                 continue
             # The first label is the chapter title. It can list unrelated kinds
             # of goods and cannot establish a characteristic of every leaf.
+            # The actual notebook leaf bears this label. A heading listing
+            # notebooks alongside pads and binders does not qualify its siblings.
+            if notebook_category == "тетради" and _terms(item["label"]) != category:
+                continue
             product_path = item["path"][1:] or [item["label"]]
             positive_path = " ".join(_positive_label(label) for label in product_path)
             if any(not phrase.search(positive_path) for phrase in locative):
