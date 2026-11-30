@@ -10,6 +10,16 @@ from app.services.local_pilot_ntm import archive_normative_block
 
 
 class LocalNormativeBlockTests(unittest.TestCase):
+    @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
+    def test_corpus_works_without_an_archived_tr_card(self, lookup):
+        result = archive_normative_block("9503002100", "Кукла", operation_direction="import",
+                                        operation_date="2026-11-30")["normative_block"]
+        matches = result["rule_corpus"]["matches"]
+        self.assertTrue(any(m["edition_id"] == "toys76.zip" for m in matches))
+        self.assertEqual(result["assessment"], "INSUFFICIENT_EVIDENCE")
+        self.assertEqual(result["required_documents"], [])
+        self.assertEqual(result["archive_acts"], [])
+
     @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes")
     def test_archived_match_is_a_reference_only(self, lookup):
         lookup.return_value = [{"act_code": "009/2011", "short_name": "ТР", "source_revision": "archive",
