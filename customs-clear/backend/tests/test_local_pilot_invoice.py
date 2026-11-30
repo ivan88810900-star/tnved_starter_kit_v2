@@ -145,7 +145,8 @@ class LocalInvoiceTests(unittest.TestCase):
             self.assertEqual(self.client.put(line + "/choice", json={"code": "4820103000"}).status_code, 422)
         cover = row("4820900000", "coded", ["Обложки и тетради:", "обложки"])
         notebook = row("4820200000", "coded", ["Обложки и тетради:", "тетради"])
-        with patch.object(SmallCatalog, "rows", [cover, notebook]):
+        pad = row("4820103000", "coded", ["Обложки и тетради:", "блокноты"])
+        with patch.object(SmallCatalog, "rows", [cover, notebook, pad]):
             for text in ("Обложка для тетради", "Обложка для школьной тетради", "Обложки для школьных тетрадей",
                          "Обложка на тетрадь"):
                 draft = self.client.post(self.base, json={"description": text}).json()
@@ -153,6 +154,14 @@ class LocalInvoiceTests(unittest.TestCase):
                 result = self.client.post(line + "/candidates", json={}).json()
                 self.assertEqual([c["code"] for c in result["candidates"]], [cover["code"]], text)
                 self.assertEqual(self.client.put(line + "/choice", json={"code": notebook["code"]}).status_code, 422)
+                self.assertEqual(self.client.put(line + "/choice", json={"code": pad["code"]}).status_code, 422)
+
+        passport_cover = row("1234567890", "coded", ["Обложки для паспортов:", "из кожи"])
+        with patch.object(SmallCatalog, "rows", [passport_cover, notebook, pad]):
+            draft = self.client.post(self.base, json={"description": "Обложки для паспортов"}).json()
+            line = self.base + "/" + draft["draft_id"] + "/lines/1"
+            response = self.client.post(line + "/candidates", json={"clarification": "Обложки для паспортов из кожи"}).json()
+            self.assertEqual([c["code"] for c in response["candidates"]], [passport_cover["code"]])
 
     def test_child_book_audience_does_not_identify_content(self):
         rows = [row("4901990000", "coded", ["Печатные книги сброшюрованные", "прочие"]),

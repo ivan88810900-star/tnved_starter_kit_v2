@@ -99,6 +99,13 @@ def _names_notebook(text: str) -> bool:
     return bool(_NOTEBOOK_NOUN.search(_GOVERNED_NOTEBOOK.sub(" ", _search_text(text))))
 
 
+def _cover_product_label(label: str) -> bool:
+    # A dedicated heading may identify all of its children. A list naming
+    # covers beside unrelated products does not identify each child as a cover.
+    label = _search_text(label).strip(" :")
+    return bool(re.fullmatch(r"обложк[а-я]*", label) or re.match(r"^обложк[а-я]*\s+для\b", label))
+
+
 def _notebook_category(text: str) -> str | None:
     """Translate confirmed page characteristics into search words, never a tariff code."""
     normalized = _search_text(text)
@@ -136,6 +143,7 @@ def find_candidates(store: TnvedRecoveryStore, description: str, clarification: 
     source_terms = _terms(subject_text)
     answer_terms = _terms(clarification)
     is_notebook = _names_notebook(description) or (not mentions_notebook_as_use and _names_notebook(clarification))
+    cover = ("обложк" in source_terms and mentions_notebook_as_use) or _cover_product_label(description)
     notice = _description_notice(description) or _description_notice(clarification)
     if notice:
         return [], False, notice
@@ -182,11 +190,13 @@ def find_candidates(store: TnvedRecoveryStore, description: str, clarification: 
             # of goods and cannot establish a characteristic of every leaf.
             # The actual notebook leaf bears this label. A heading listing
             # notebooks alongside pads and binders does not qualify its siblings.
-            if mentions_notebook_as_use and _names_notebook(item["label"]):
-                continue
             if notebook_category == "тетради" and _terms(item["label"]) != category:
                 continue
             product_path = item["path"][1:] or [item["label"]]
+            if cover and not any(_cover_product_label(label) for label in product_path):
+                continue
+            if mentions_notebook_as_use and _names_notebook(item["label"]):
+                continue
             positive_path = " ".join(_positive_label(label) for label in product_path)
             if any(not phrase.search(positive_path) for phrase in locative):
                 continue
