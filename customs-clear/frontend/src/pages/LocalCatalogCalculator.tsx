@@ -66,7 +66,7 @@ function ProductPreview({ code, selection }: { code: string; selection?: Selecti
           </> : <p role="status">Загрузка строки…</p>}
       </section>}
       {detail.code === code && isRecoveredProduct(detail)
-        ? <SmartPaymentsBlock hsCode={code} description={detail.name} localPreview invoiceMeasure={invoice} />
+        ? <SmartPaymentsBlock hsCode={code} description={detail.name} localPreview invoiceMeasure={invoice} invoiceLine={invoice ? selection?.line : undefined} />
         : <p>Выберите конечную товарную позицию в справочнике.</p>}
     </>}
   </section>;

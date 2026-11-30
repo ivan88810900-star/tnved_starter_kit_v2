@@ -7,6 +7,7 @@ import {
   type PaymentLineStatus,
   type PaymentQuoteLineItem,
   type PaymentQuoteResponse,
+  type PaymentQuoteRequest,
 } from '../../api/paymentQuote';
 import { getUserFacingApiError } from '../../api/error';
 
@@ -65,9 +66,10 @@ type Props = {
   className?: string;
   localPreview?: boolean;
   invoiceMeasure?: InvoiceMeasure;
+  invoiceLine?: number;
 };
 
-export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, className, localPreview = false, invoiceMeasure }) => {
+export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, className, localPreview = false, invoiceMeasure, invoiceLine }) => {
   const [customsValue, setCustomsValue] = React.useState(localPreview ? '' : '100000');
   const [formula, setFormula] = React.useState(initialLocalInputs);
   const [manualDuty, setManualDuty] = React.useState('');
@@ -79,18 +81,25 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
   >('unknown');
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [savedInputs, setSavedInputs] = React.useState<PaymentQuoteRequest>();
   const [quote, setQuote] = React.useState<PaymentQuoteResponse | null>(null);
   const isLiveAnimalCode = /^010[2-5]\d{6}$/.test(hsCode.replace(/\D/g, ''));
 
   const loadQuote = React.useCallback(async () => {
-    const value = Number(customsValue.replace(/\s/g, '').replace(',', '.'));
-    if (!Number.isFinite(value) || value <= 0) {
+    const rawValue = customsValue.trim().replace(/\s/g, '').replace(',', '.');
+    const value = Number(rawValue);
+    if (!Number.isFinite(value) || value <= 0 || (localPreview && !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(rawValue))) {
       setError('Укажите таможенную стоимость больше 0.');
       return;
     }
     setLoading(true);
     setError(null);
     try {
+      const qty = quantity.trim().replace(',', '.');
+      if (localPreview && qty && (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(qty)
+          || !Number.isFinite(Number(qty)) || Number(qty) <= 0 || Number(qty) > Number.MAX_SAFE_INTEGER)) {
+        throw new Error('Проверьте количество товара.');
+      }
       const payload = {
         hs_code: hsCode,
         ...(localPreview ? localQuoteFields(formula, currency, formula.mode === 'specific' ? undefined : parseManualDutyPercent(manualDuty)) : {}),
@@ -105,6 +114,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
       if (import.meta.env.DEV && result.warnings.length > 0) {
         console.warn('[SmartPayments]', result.warnings);
       }
+      if (localPreview) setSavedInputs(payload);
       setQuote(result);
     } catch (e: unknown) {
       setQuote(null);
@@ -294,6 +304,17 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
             </table>
           </div>
 
+          {localPreview && savedInputs && <button type="button" className="cc-btn-secondary" onClick={() => {
+            const receipt = {format: 'tariff.local-quote.v1', status: 'Предварительный расчёт', invoice_line: invoiceLine ?? null,
+              inputs: savedInputs, result: quote};
+            const file = new Blob([JSON.stringify(receipt, null, 2) + '\n'], {type: 'application/json;charset=utf-8'});
+            const href = URL.createObjectURL(file);
+            const link = document.createElement('a');
+            link.href = href;
+            link.download = `Tariff-${quote.hs_code}-расчёт.json`;
+            link.click();
+            window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+          }}>Сохранить предварительный расчёт (JSON)</button>}
           {quote.warnings.length > 0 ? (
             <section aria-labelledby="payment-warnings-heading" className="space-y-2">
               <h4 id="payment-warnings-heading" className="text-sm font-semibold text-slate-800">

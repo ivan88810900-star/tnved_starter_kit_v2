@@ -63,7 +63,7 @@ def restore_local_drafts(previous: Path, current: Path) -> None:
         columns = tuple(r[1] for r in src.execute("PRAGMA table_info(draft_lines)"))
         clarified = (*base, "clarification")
         priced = (*clarified, "unit_price", "line_total", "currency")
-        if columns not in (base, clarified, priced) or src.execute("PRAGMA quick_check").fetchone() != ("ok",):
+        if columns not in (base, clarified, priced, (*priced, "quantity_confirmed_source")) or src.execute("PRAGMA quick_check").fetchone() != ("ok",):
             raise ValueError("Unrecognized or damaged local drafts")
         if dst.execute("SELECT 1 FROM draft_lines LIMIT 1").fetchone():
             raise ValueError("Fresh pilot drafts expected")
