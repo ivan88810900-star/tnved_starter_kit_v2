@@ -352,3 +352,43 @@ class LocalInvoiceTests(unittest.TestCase):
         self.assertEqual(self.client.post(addr + "/3/candidates", json={}).status_code, 404)
         for filename in ("bad.xlsx","other.txt"):
             self.assertEqual(self.client.post(upload, files={"file":(filename,b"bad")}).status_code, 422)
+
+    def test_textile_measurements_are_compared_with_the_official_path(self):
+        from app.services.local_pilot_invoice import find_candidates
+
+        title = "Ткани хлопчатобумажные, содержащие 85 мас.% или более хлопковых волокон, с поверхностной плотностью "
+        twill = "3- или 4-ниточного саржевого переплетения, включая обратную саржу"
+        low = row("1111111111", "coded", [title + "не более 192 г/м²:", "окрашенные:", twill])
+        high = row("2222222222", "coded", [title + "более 192 г/м²:", "окрашенные:", twill])
+        plain = row("3333333333", "coded", [title + "более 192 г/м²:", "окрашенные:", "полотняного переплетения"])
+        bleached = row("4444444444", "coded", [title + "более 192 г/м²:", "отбеленные:", twill])
+        with patch.object(SmallCatalog, "rows", [low, high, plain, bleached]):
+            catalog = SmallCatalog()
+            for description in ("Окрашенная хлопчатобумажная ткань", "Для пошива взрослой одежды: хлопчатобумажная ткань"):
+                matches, _, question = find_candidates(catalog, description)
+                self.assertEqual(matches, [], description)
+                self.assertIn("плотность", question)
+            accessory, _, question = find_candidates(catalog, "Чехол из хлопчатобумажной ткани")
+            self.assertFalse(accessory)
+            self.assertNotIn("плотность", question)
+            for density, expected in [("191,99", low), ("192", low), ("192.01", high)]:
+                facts = f"4-ниточная саржа; 85% хлопка; {density} г/м²; окрашенная после ткачества"
+                matches, limited, notice = find_candidates(catalog, "Для одежды: хлопковая ткань", facts)
+                self.assertEqual([r["code"] for r in matches], [expected["code"]], facts)
+                self.assertFalse(limited)
+                self.assertIsNone(notice)
+            for answer in ("", "100% хлопка, 201 г, окрашенная, 3-ниточная саржа",
+                           "окрашенная; 201 г/м²; полотняное переплетение",
+                           "85% хлопка; 90% хлопка; 198 г/м²; окрашенная; 3-ниточная саржа",
+                           "100% хлопка; 198–204 г/м²; окрашенная; 3-ниточная саржа",
+                           "100% хлопка; 198 г/м²; 204 г/м²; окрашенная; 3-ниточная саржа",
+                           "100% хлопка; 198 г/м²; не окрашенная; 3-ниточная саржа",
+                           "84,9% хлопка; 198 г/м²; окрашенная; 3-ниточная саржа",
+                           "100% хлопка; 198 г/м²; окрашенная набивная; 3-ниточная саржа"):
+                matches, _, prompt = find_candidates(catalog, "Рулон хлопчатобумажной ткани", answer)
+                self.assertFalse(matches, answer)
+                self.assertTrue(prompt, answer)
+            for finish, weave, expected in [("отбеленная", "3-ниточная саржа", bleached), ("окрашенная", "полотняное переплетение", plain)]:
+                facts = f"Хлопок 100%; 200 г/м2; {finish}; {weave}"
+                matches, _, _ = find_candidates(catalog, "Ткань из хлопка", facts)
+                self.assertEqual([r["code"] for r in matches], [expected["code"]])

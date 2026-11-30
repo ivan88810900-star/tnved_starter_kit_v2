@@ -8,6 +8,7 @@ import sqlite3
 import uuid
 import unicodedata
 from contextlib import closing
+from decimal import Decimal
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -83,7 +84,84 @@ NOTEBOOK_FORM_QUESTION = (
     "«сброшюрованное печатное пособие с текстовыми заданиями». Если основное содержание — "
     "изображения для детей, укажите «детская книга-картинка»."
 )
-PRODUCT_QUESTIONS = {PRODUCT_KIND_QUESTION, BOOK_FORM_QUESTION, NOTEBOOK_FORM_QUESTION}
+COTTON_QUESTION = (
+    "Укажите массовую долю хлопка, точную поверхностную плотность в г/м², отделку и переплетение. "
+    "Например «хлопок 95%; 180 г/м²; окрашенная; 4-ниточная саржа». Для полотняной ткани укажите "
+    "«полотняное переплетение»."
+)
+COTTON_SCOPE = (
+    "Для этого состава, вида ткани или отделки локальный подбор требует сверки с полным деревом. "
+    "Уточните характеристики по паспорту материала."
+)
+_COTTON_NOUN = r"(?:хлопчатобумажн[а-я]+|хлопков[а-я]+)"
+_FABRIC_NOUN = r"ткан(?:ь|и|ей)"
+_FABRIC_SUBJECT = re.compile(
+    rf"\b(?:рулон[а-я]*\s+)?(?:{_COTTON_NOUN}\s+)?{_FABRIC_NOUN}\b"
+)
+_GOVERNED_FABRIC = re.compile(rf"\b(?:из|для|по|к|на|с|под|в)\s+(?:[а-я-]+\s+){{0,3}}?{_FABRIC_NOUN}\b")
+_NUMBER = r"\d+(?:[,.]\d+)?"
+_GSM = r"г\s*/\s*м(?:²|\^?2)"
+_PCT = re.compile(
+    rf"(?P<before>{_NUMBER})\s*(?:мас\.\s*)?%\s*хлоп(?:ок|ка)\b|"
+    rf"\bхлоп(?:ок|ка)\s*[:–—-]?\s*(?P<after>{_NUMBER})\s*(?:мас\.\s*)?%"
+)
+_DENSITY = re.compile(rf"(?P<value>{_NUMBER})\s*{_GSM}")
+_FINISHES = {"окрашенн": "окрашенные", "неотбеленн": "неотбеленные", "отбеленн": "отбеленные", "напечатанн": "напечатанные"}
+_FINISH = re.compile(r"\b(" + "|".join(_FINISHES) + r")[а-я]*\b(?:\s+после ткачества)?")
+_WEAVE = re.compile(r"\b(?:полотнян[а-я]+\s+переплетени[а-я]*|[34]\s*[-‑–]?\s*ниточн[а-я]+\s+сарж[а-я]*(?:\s+переплетени[а-я]*)?)\b")
+_FABRIC_CONTEXT = re.compile(
+    rf"\b(?:{_COTTON_NOUN}|{_FABRIC_NOUN}|рулон[а-я]*|хлоп(?:ок|ка)|"
+    r"массовая доля|состав|с? ?поверхностн[а-я]+ плотност[а-яь]+|плотность|"
+    r"для (?:пошива |изготовления )?(?:взрослой |детской )?одежды|из)\b"
+)
+_DENSITY_BOUND = re.compile(rf"\b(не более|более)\s+({_NUMBER})\s*{_GSM}")
+_SHARE_BOUND = re.compile(rf"({_NUMBER})\s+мас\.%\s+или более хлопковых волокон")
+
+
+def _within_density(weight: Decimal, comparison: str, limit: str) -> bool:
+    bound = Decimal(limit.replace(",", "."))
+    return weight <= bound if comparison == "не более" else weight > bound
+
+
+def _cotton_candidates(store: TnvedRecoveryStore, text: str) -> tuple[list[dict], bool, str | None]:
+    """Compare measured properties with the bounds in the official catalog path."""
+    shares = {Decimal((m["before"] or m["after"]).replace(",", ".")) for m in _PCT.finditer(text)}
+    weights = {Decimal(m["value"].replace(",", ".")) for m in _DENSITY.finditer(text)}
+    finishes = {_FINISHES[m[1]] for m in _FINISH.finditer(text)}
+    weaves = {"полотняное" if m[0].startswith("полотнян") else m[0][0] for m in _WEAVE.finditer(text)}
+    if any(len(values) != 1 for values in (shares, weights, finishes, weaves)):
+        return [], False, COTTON_QUESTION
+    # Refuse unparsed qualifiers such as ranges, coatings, a second material,
+    # or a special construction. Dropping them could change the heading.
+    rest = text
+    for pattern in (_PCT, _DENSITY, _FINISH, _WEAVE, _FABRIC_CONTEXT):
+        rest = pattern.sub(" ", rest)
+    share, weight = next(iter(shares)), next(iter(weights))
+    if rest.strip(" \t\n.,;:()") or not 0 < share <= 100 or weight <= 0:
+        return [], False, COTTON_SCOPE
+    finish = next(iter(finishes))
+    weave = "полотняного переплетения" if next(iter(weaves)) == "полотняное" else "3- или 4-ниточного саржевого переплетения"
+    page = store.search_page("ткани хлопчатобумажные, содержащие", limit=200)
+    matches = []
+    for item in page["results"]:
+        code = item.get("code") or ""
+        if item["kind"] != "coded" or not re.fullmatch(r"\d{10}", code):
+            continue
+        path = [_search_text(label).strip(" :") for label in item["path"]]
+        bounds = _SHARE_BOUND.search(" ".join(path))
+        if not bounds or share < Decimal(bounds[1]) or finish not in path or not any(weave in label for label in path):
+            continue
+        limits = _DENSITY_BOUND.findall(" ".join(path))
+        if not limits or any(not _within_density(weight, op, number) for op, number in limits):
+            continue
+        if not store.has_children(code):
+            matches.append({"code": code, "label": item["label"], "path": item["path"]})
+    if page["has_more"]:
+        return [], True, COTTON_SCOPE
+    return matches, False, None if matches else COTTON_SCOPE
+
+
+PRODUCT_QUESTIONS = {PRODUCT_KIND_QUESTION, BOOK_FORM_QUESTION, NOTEBOOK_FORM_QUESTION, COTTON_QUESTION, COTTON_SCOPE}
 _NOTEBOOK_NOUN = re.compile(r"\bтетрад(?:ь|и|ка|ки)\b")
 # In a phrase such as "обложка для школьной тетради", the noun names the
 # intended use of another item. A leading "для занятий" describes context
@@ -138,6 +216,9 @@ def _needs_book_form(terms: list[str], description_terms: list[str]) -> bool:
 
 def find_candidates(store: TnvedRecoveryStore, description: str, clarification: str = "") -> tuple[list[dict], bool, str | None]:
     source_text = _search_text(description)
+    fabric_text = source_text + " " + _search_text(clarification)
+    if _FABRIC_SUBJECT.search(_GOVERNED_FABRIC.sub(" ", source_text)) and re.search(r"\bхлоп(?:чатобумажн|ков|ок\b|ка\b)", fabric_text):
+        return _cotton_candidates(store, fabric_text)
     subject_text = _GOVERNED_NOTEBOOK.sub(" ", source_text)
     mentions_notebook_as_use = source_text != subject_text and not _names_notebook(description)
     source_terms = _terms(subject_text)
