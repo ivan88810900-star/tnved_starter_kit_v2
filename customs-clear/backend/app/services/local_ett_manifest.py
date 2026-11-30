@@ -109,3 +109,124 @@ def load_display_manifest(manifest_path, expected_sha256):
                 raise ValueError("Invalid ETT source note scope")
     return sources
 
+
+
+
+def _write_new(path, data):
+    """Keep an existing reviewed candidate immutable on accidental reruns."""
+    if path.exists():
+        if path.read_bytes() != data:
+            raise ValueError(f"Different reviewed candidate already exists at {path.name}")
+        return
+    from tempfile import NamedTemporaryFile
+    import os
+    with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        temp = Path(stream.name)
+        stream.write(data)
+    try:
+        try:
+            os.link(temp, path)
+        except FileExistsError:
+            if path.read_bytes() != data:
+                raise ValueError(f"Different reviewed candidate already exists at {path.name}")
+    finally:
+        temp.unlink()
+
+
+def _write_json(path, value):
+    data = (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode()
+    _write_new(path, data)
+    return hashlib.sha256(data).hexdigest()
+
+
+def build_reviewed_manifests(candidate_dir, packages):
+    """Build pinned display and SQLite manifests from explicitly reviewed local packages.
+
+    Each package includes a proposed-pins file and an independently produced,
+    hash-pinned review receipt identifying the same ZIP. Raw capture checkpoints
+    do not have this package contract.
+    """
+    import zipfile
+
+    out = Path(candidate_dir)
+    data_dir = out / "data"
+    data_dir.mkdir(exist_ok=True, parents=True)
+    chapters, sources = {}, {}
+    for package in packages:
+        ch = package["chapter"]
+        if not _CHAPTER.fullmatch(ch) or ch == "77" or ch in chapters:
+            raise ValueError("Duplicate or unknown ETT chapter")
+        descriptor = Path(package["proposed"])
+        pin = json.loads(descriptor.read_bytes(), object_pairs_hook=_unique_object)
+        reviewed = Path(package["review"]).read_bytes()
+        if hashlib.sha256(reviewed).hexdigest() != _digest(package["review_sha256"]):
+            raise ValueError("Independent ETT receipt changed")
+        review = json.loads(reviewed)
+        if (review.get("archive_sha256") or review.get("bundle")) != pin["ZIP_sha256"]:
+            raise ValueError("Independent ETT receipt refers to another archive")
+        archive = _file(descriptor.parent, pin["ZIP"], ".zip")
+        with archive.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != _digest(pin["ZIP_sha256"]):
+                raise ValueError("Prepared ETT ZIP changed")
+        with zipfile.ZipFile(archive) as z:
+            root = f"chapter{ch}/"
+            def read(name):
+                return json.loads(z.read(root + name), object_pairs_hook=_unique_object)
+
+            source = read(f"sources/chapter-{ch}.provenance.json")
+            qa = read("qa.json")
+            ledger = read("ledger.json")
+            _official(source["url"])
+            _digest(source["sha256"])
+            for part, batch in zip(pin["parts"], qa["slices"], strict=True):
+                if batch["count"] > 86:
+                    raise ValueError("ETT package exceeds the bounded staging size")
+                content = z.read(root + batch["name"] + "/run-1/simulation.sqlite")
+                if hashlib.sha256(content).hexdigest() != _digest(part["sha256"]):
+                    raise ValueError("ETT SQLite part changed")
+                _write_new(_file(data_dir, part["file"], ".sqlite"), content)
+            forms = {}
+            for row in ledger:
+                code = row["hs_code"]
+                if code in forms or not _CODE.fullmatch(code) or not code.startswith(ch):
+                    raise ValueError("Invalid or duplicate ETT display code")
+                forms[code] = {
+                    "raw":row["duty_text"], "display":row.get("display"), "marker":row.get("superscript") or None,
+                    "unit":row["supplementary_unit"], "page":row["page_number"], "source_lines":row["rate_source_lines"],
+                    "source_line_sha256":row["source_line_sha256"], "form":row["rate_form"],
+                    "limitation":None if row.get("display") else "Проверенное представление ставки отсутствует.",
+                }
+            notes = []
+            for n in read("notes.json"):
+                targets = n.get("official_subsubheadings") or n.get("official_headings") or []
+                if targets:
+                    scope = "code_prefixes"
+                elif n.get("scope_detail") == "nomenclature" or n.get("official_scope") == "nomenclature":
+                    scope = "nomenclature"
+                else:
+                    scope = "scope_unchecked"
+                page = n["source_lines"][0]["page"]
+                notes.append({"number":n["number"], "scope":scope, "prefixes":targets, "page":page,
+                              "label":f"Примечание {n['number']} к группе {ch}",
+                              "source_url":source["url"] + f"#page={page}", "source_lines":n["source_lines"],
+                              "original_scope":{k:v for k,v in n.items() if k not in ("lines","source_lines")},
+                              "limitation":"Область применения не проверена." if scope=="scope_unchecked" else None})
+            sources[source["sha256"]] = {"chapter":ch, "source_url":source["url"], "rates":forms, "notes":notes}
+            chapters[ch] = {**pin, "state":"reviewed_local", "source":{"url":source["url"], "sha256":source["sha256"]},
+                            "legal_status":"UNVERIFIED","rows":len(forms)}
+    display_sha = _write_json(out/"display-manifest.json", {"schema_version":1, "sources":sources})
+    manifest_path = out/"reviewed-packages.json"
+    sha = _write_json(manifest_path, {"schema_version":1, "chapters":chapters,
+                                      "display":{"file":"display-manifest.json","sha256":display_sha}})
+    load_reviewed_packages(manifest_path,sha,data_dir)
+    load_display_manifest(manifest_path,sha)
+    return sha
+
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description="Build local manifests using frozen independent review receipts")
+    parser.add_argument("--input",type=Path,required=True,help="JSON list of chapters, proposed package paths and independent review receipts")
+    parser.add_argument("--out",type=Path,required=True)
+    args = parser.parse_args()
+    print(build_reviewed_manifests(args.out,json.loads(args.input.read_text())))

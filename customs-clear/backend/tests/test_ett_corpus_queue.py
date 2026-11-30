@@ -74,3 +74,38 @@ class ManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"content mismatch"):
             queue.verified_checkpoint(self.root,identity)
 
+    def test_one_failed_part_leaves_other_bounded_part_usable(self):
+        from unittest.mock import patch
+
+        rows = [{"anchor":True,"hs_code":f"0100{n:06d}"} for n in range(87)]
+        def stage(path, batch, first, *args):
+            if not first:
+                path.write_bytes(b"incomplete")
+                raise ValueError("independent rejection")
+            path.write_bytes(b"complete")
+        with patch.object(queue,"stage_part",side_effect=stage):
+            parts, errors = queue.stage_slices(self.root,None,b"",rows,None,{})
+        self.assertEqual((len(errors),len(errors[0]["codes"]),parts[0]["rows"]),(1,86,1))
+        self.assertEqual([p.name for p in self.root.glob("raw-*")], [parts[0]["file"]])
+
+    def test_same_code_in_description_is_retained_as_an_ordinary_reference(self):
+        from unittest.mock import patch
+
+        code = "0100000001"
+        nodes = [(code,"Товар",1,[{"page":1,"baseline":25,"text":"Товар"}])]
+        layout = b"0100 00 000 1  product  -  10\n                  0100 00 000 1"
+        class Parser:
+            StagingRawIngestError = ValueError
+
+            @staticmethod
+            def prepare_ett_staging_batch(line,**options):
+                if "product" not in line.decode():
+                    raise ValueError("No columns")
+                return {"batch":{"rows":[{"description":"product","supplementary_unit":"-","duty_text":"10"}]}}
+        def cell(text):
+            return [{"text":text,"size":12,"page":1,"baseline":25}]
+        with patch.object(queue,"geometry",return_value=({code:{"unit":cell("-"),"duty":cell("10")}},[])):
+            rows,issues,refs,_ = queue.capture("01",None,layout,nodes,Parser)
+        self.assertFalse(issues)
+        self.assertEqual((rows[0]["anchor"]["line"],refs[0]["line"]),(1,2))
+
