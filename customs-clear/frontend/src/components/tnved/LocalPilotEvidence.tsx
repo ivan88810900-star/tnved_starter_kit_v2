@@ -8,7 +8,7 @@ type Rate = {
   hs_code: string; original_duty_text: string; original_supplementary_unit: string;
   syntax_status: string; legal_status: string; page_number: number; line_number: number;
   source_url: string; source_revision: string; pdf_sha256: string;
-  display?: {text: string; note: string; limitation?: string | null};
+  display?: {text: string; note: string; unit?: string; limitation?: string | null};
   source_notes?: {label: string; page: number; scope: string; limitation?: string | null; source_url?: string; source_pdf_sha256?: string}[];
 };
 type Act = { act_code: string; short_name: string; full_title: string; source_revision: string; source_url: string };
@@ -44,7 +44,7 @@ export function LocalPilotEvidence({ code, simplified, children, canCalculate }:
     return () => controller.abort();
   }, [query]);
   const duty = rate && (rate.display ?? localDutyDisplay(rate.original_duty_text, rate.pdf_sha256));
-  const unit = rate?.original_supplementary_unit.trim();
+  const unit = (rate?.display?.unit ?? rate?.original_supplementary_unit)?.trim();
   return <section aria-label="Локальные источники" className="space-y-4">
     <div className="rounded-lg border border-cargo-border p-4">
       <h3 className="text-sm text-cargo-mid">Ввозная пошлина</h3>

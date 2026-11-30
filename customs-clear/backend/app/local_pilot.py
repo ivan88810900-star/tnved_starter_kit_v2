@@ -166,7 +166,7 @@ def create_app():
                     ):
                         raise ValueError("Display entry differs from the source row")
                     row["display"] = {"text": style["display"], "note": style["marker"] or "",
-                                      "limitation": style["limitation"]}
+                                      "limitation": style["limitation"], "unit": style.get("display_unit", style["unit"])}
                     row["source_notes"] = [
                         {key: note[key] for key in ("label", "page", "scope", "limitation", "source_url", "source_pdf_sha256") if key in note}
                         for note in doc["notes"] if note["scope"] != "code_prefixes"
@@ -210,6 +210,11 @@ def create_app():
             reader_age_years: Annotated[int, Field(strict=True, ge=0, le=18)] | None = None
             textile_use: Literal["unknown", "adult_clothing", "child_clothing", "technical"] = "unknown"
             textile_stage: Literal["unknown", "finished_fabric_roll", "greige_for_finishing", "raw_fibre", "finished_article"] = "unknown"
+            apparel_audience: Literal["unknown", "adult", "child"] = "unknown"
+            apparel_kind: Literal["unknown", "clothing", "underwear", "hosiery", "outerwear", "footwear",
+                                  "coarse_felt_footwear", "bed_linen", "special", "other"] = "unknown"
+            apparel_layer: Literal["unknown", "first", "second", "third"] = "unknown"
+            apparel_age_months: Annotated[int, Field(strict=True, ge=0, le=215)] | None = None
             operation_direction: Literal["unknown", "import", "export"] = "unknown"
             operation_date: date | None = None
             textile_release_date: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")] | None = None
@@ -240,6 +245,8 @@ def create_app():
                     publication_kind=item.publication_kind, reader_age_years=item.reader_age_years,
                     textile_use=item.textile_use, textile_stage=item.textile_stage,
                     textile_release_date=item.textile_release_date,
+                    apparel_audience=item.apparel_audience, apparel_kind=item.apparel_kind,
+                    apparel_layer=item.apparel_layer, apparel_age_months=item.apparel_age_months,
                 )
 
         app.include_router(auth_router, prefix="/api/auth")

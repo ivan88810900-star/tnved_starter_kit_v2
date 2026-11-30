@@ -9,7 +9,8 @@ type RuleMatch = { id: string; family: string; description: string; code_express
 type SourceEntry = { id: string; title: string; jurisdiction: string; published?: string | null;
   adopted?: string | null; effective_from?: string | null; effective_rule?: string | null; locator: string; source_url: string;
   operation_date_status: string; observed_on?: string; public_record?: {registry_id: string; designation: string; nice_class: string; protection_until: string} };
-type RuleCorpus = { match_count: number; matches: RuleMatch[]; families?: { id: string; source_journal?: {scope: string; limitation: string; entries: SourceEntry[]} }[] };
+type ApparelReview = {status: string; questions: string[]; limitations: string[]; routes: {label: string; condition: string; source_url: string; locator: string}[]};
+type RuleCorpus = { apparel_review?: ApparelReview | null; match_count: number; matches: RuleMatch[]; families?: { id: string; source_journal?: {scope: string; limitation: string; entries: SourceEntry[]} }[] };
 const sourceDateLabels: Record<string, string> = {
   DATE_UNKNOWN: 'дата не установлена', BEFORE_PUBLICATION: 'до публикации', PENDING_EFFECT: 'до вступления в силу',
   BOUNDARY_REQUIRES_CONFIRMATION: 'границу действия нужно подтвердить', WITHIN_SOURCE_WINDOW: 'в пределах дат источника',
@@ -26,6 +27,13 @@ export function LocalNormativeCheck({ code }: { code: string }) {
   const isStationery = code === '4820200000' || code === '4820103000';
   const asksProductKind = isBook || isStationery;
   const isCottonTwill = code === '5208330000' || code === '5209320000';
+  const apparelCode = /^(61|62|63|64)/.test(code);
+  const [audience, setAudience] = useState('unknown');
+  const [kind, setKind] = useState('unknown');
+  const [layer, setLayer] = useState('unknown');
+  const [months, setMonths] = useState('');
+  const ageMonthsValid = months === '' || (/^\d{1,3}$/.test(months) && Number(months) <= 215);
+  const showLayer = apparelCode && ['clothing','underwear','hosiery','outerwear'].includes(kind);
   const [textileUse, setTextileUse] = useState('unknown');
   const [textileStage, setTextileStage] = useState('unknown');
   const [textileDate, setTextileDate] = useState('');
@@ -51,6 +59,8 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     try {
       const { data } = await api.post<Reply>('/non_tariff/normative-block', { items: [{ hs_code: code, description: description.trim(), operation_direction: direction, operation_date: operationDate || null,
         ...(code.startsWith('7013') && { tableware_use: tablewareUse, tableware_age: age }),
+        ...(apparelCode && {apparel_audience: audience, apparel_kind: kind, apparel_layer: showLayer ? layer : 'unknown',
+          apparel_age_months: audience === 'child' && months !== '' ? Number(months) : null}),
         ...(isCottonTwill && { textile_use: textileUse, textile_stage: textileStage, textile_release_date: textileDate || null }),
         ...(asksProductKind && { publication_kind: publication, reader_age_years: readerAge === '' ? null : Number(readerAge) }),
         country: country.trim() || null, permits: documentNumber.trim() ? [{ type: documentType, number: documentNumber.trim() }] : [] }] });
@@ -68,7 +78,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     } finally {
       setBusy(false);
     }
-  }, [code, description, direction, operationDate, country, documentType, documentNumber, tablewareUse, age, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
+  }, [code, description, direction, operationDate, country, documentType, documentNumber, tablewareUse, age, apparelCode, audience, kind, showLayer, layer, months, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
 
   useEffect(() => {
     if (!needsLogin) return;
@@ -88,6 +98,32 @@ export function LocalNormativeCheck({ code }: { code: string }) {
       <input className="cc-input mt-1 w-full" value={description} maxLength={1000} disabled={busy}
         onChange={e => { setDescription(e.target.value); clearAssessment(); }} />
     </label>
+    {apparelCode && <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy}>
+      <label>Для кого изготовлен товар
+        <select className="cc-input mt-1 block" value={audience} onChange={e => {setAudience(e.target.value); setMonths(''); clearAssessment();}}>
+          <option value="unknown">Не указано</option><option value="adult">Для взрослых</option><option value="child">Для детей или подростков</option>
+        </select>
+      </label>
+      <label>Вид изделия по документам изготовителя
+        <select className="cc-input mt-1 block" value={kind} onChange={e => {setKind(e.target.value); setLayer('unknown'); clearAssessment();}}>
+          <option value="unknown">Не указан</option><option value="clothing">Одежда, вид нужно уточнить</option>
+          <option value="underwear">Нательное или купальное бельё</option><option value="hosiery">Чулочно-носочные изделия</option>
+          <option value="outerwear">Обычная одежда второго или третьего слоя</option><option value="footwear">Обычная неваляная обувь</option>
+          <option value="coarse_felt_footwear">Грубошерстная валяная обувь</option><option value="bed_linen">Постельное бельё</option>
+          <option value="special">Специальное, защитное или ортопедическое изделие</option><option value="other">Другой вид</option>
+        </select>
+      </label>
+      {showLayer && <label>Слой одежды по документам
+        <select className="cc-input mt-1 block" value={layer} onChange={e => {setLayer(e.target.value); clearAssessment();}}>
+          <option value="unknown">Не указан</option><option value="first">Первый</option><option value="second">Второй</option><option value="third">Третий</option>
+        </select>
+      </label>}
+      {audience === 'child' && <label>Возраст по маркировке, полных месяцев
+        <input className="cc-input mt-1 block" inputMode="numeric" value={months} maxLength={3} aria-invalid={!ageMonthsValid}
+          onChange={e => {setMonths(e.target.value); clearAssessment();}}/>
+        {!ageMonthsValid && <span role="alert">Укажите целое число от 0 до 215.</span>}
+      </label>}
+    </fieldset>}
     {isCottonTwill && <fieldset className="space-y-2" disabled={busy}>
       <label className="block">Назначение текстиля по сведениям изготовителя
         <select className="cc-input mt-1 block" value={textileUse} onChange={e => { setTextileUse(e.target.value); clearAssessment(); }}>
@@ -174,13 +210,21 @@ export function LocalNormativeCheck({ code }: { code: string }) {
         </label>
       </div>
     </details>
-    <button type="button" disabled={busy || !ageValid} onClick={check} className="rounded border px-3 py-1">
+    <button type="button" disabled={busy || !ageValid || !ageMonthsValid} onClick={check} className="rounded border px-3 py-1">
       {busy ? 'Идёт проверка…' : 'Проверить требования к товару'}
     </button>
     <div role="status" className="space-y-1">
       {message && <p>{message}{needsLogin && <> <button type="button" className="underline" onClick={openLoginDialog}>Войти и проверить</button></>}</p>}
       {block && <>
         <p className="font-medium">{block.empty_message}</p>
+        {block.rule_corpus?.apparel_review && <section className="space-y-1" aria-label="Требования к изделию">
+          {block.rule_corpus.apparel_review.questions.map(q => <p key={q}>{q}</p>)}
+          {block.rule_corpus.apparel_review.routes.map(r => <div key={r.label + r.locator}>
+            <strong>{r.label}</strong><p>{r.condition}</p>
+            {r.source_url.startsWith('https://') && <a className="underline" href={r.source_url} target="_blank" rel="noreferrer">{r.locator}</a>}
+          </div>)}
+          {block.rule_corpus.apparel_review.limitations.map(t => <p className="text-sm" key={t}>{t}</p>)}
+        </section>}
         {block.rule_corpus && <section aria-label="Совпадения с нормативными перечнями">
           {block.rule_corpus.match_count > 0 ? <details>
             <summary className="cursor-pointer">Совпадения с перечнями ({block.rule_corpus.match_count})</summary>

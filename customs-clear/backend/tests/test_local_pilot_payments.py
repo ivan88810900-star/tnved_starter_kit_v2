@@ -57,3 +57,26 @@ class LocalQuoteInputTests(unittest.TestCase):
             self.quote(duty_rate=2,formula={**rate,"kind":"specific"})
         self.assertEqual(self.quote(formula={**rate,"kind":"combined_max","percent":7.5}).formula.label(),
                          "7,5 % но не менее 2 RUB/кг")
+
+    def test_vehicle_fee_date_is_source_context_and_never_zero(self):
+        from datetime import date
+        from app.local_pilot_payments import LocalQuoteRequest, describe_vehicle_fee
+        from app.schemas.payment_quote import PaymentQuoteResponse, PaymentQuoteLineItem
+        for day, status in ((None, "DATE_UNKNOWN"), (date(2025,11,30), "BEFORE_AMENDMENT"), (date(2025,12,1), "ON_OR_AFTER_AMENDMENT")):
+            with self.subTest(day=day):
+                request = LocalQuoteRequest(hs_code="8703231910", customs_value=5000, operation_date=day)
+                result = PaymentQuoteResponse(status="OK", hs_code=request.hs_code, customs_value_rub=5000,
+                    invoice_currency="RUB", total_payable_rub=99, line_items=[
+                    PaymentQuoteLineItem(code="duty", label="Пошлина", amount_rub=12.34, status="manual_override")])
+                describe_vehicle_fee(request,result)
+                self.assertIsNone(result.line_items[-1].amount_rub)
+                self.assertEqual(result.sources[-1]["source_date_status"],status)
+                self.assertEqual(result.total_partial_rub,12.34)
+                self.assertIsNone(result.total_payable_rub)
+                self.assertEqual(result.status,"REVIEW_REQUIRED")
+
+    def test_vehicle_inputs_are_optional_and_typed(self):
+        from pydantic import ValidationError
+        for fields in ({"vehicle_is_new":"no"}, {"engine_volume":False}, {"engine_volume":0}, {"operation_date":"2025-13-01"}):
+            with self.subTest(fields=fields), self.assertRaises(ValidationError):
+                self.quote(**fields)

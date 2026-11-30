@@ -74,6 +74,10 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
   const [formula, setFormula] = React.useState(initialLocalInputs);
   const [manualDuty, setManualDuty] = React.useState('');
   const [currency, setCurrency] = React.useState('RUB');
+  const vehicle = localPreview && /^87(?:0[1-5]|11)/.test(hsCode);
+  const [vehicleAge, setVehicleAge] = React.useState('');
+  const [engineVolume, setEngineVolume] = React.useState('');
+  const [operationDate, setOperationDate] = React.useState('');
   const [country, setCountry] = React.useState('');
   const [quantity, setQuantity] = React.useState('');
   const [liveAnimalBreedingStatus, setLiveAnimalBreedingStatus] = React.useState<
@@ -100,8 +104,14 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
           || !Number.isFinite(Number(qty)) || Number(qty) <= 0 || Number(qty) > Number.MAX_SAFE_INTEGER)) {
         throw new Error('Проверьте количество товара.');
       }
+      if (vehicle && engineVolume !== '' && (!/^\d+$/.test(engineVolume)
+          || Number(engineVolume) < 1 || !Number.isSafeInteger(Number(engineVolume)))) {
+        throw new Error('Укажите рабочий объём двигателя в целых кубических сантиметрах.');
+      }
       const payload = {
         hs_code: hsCode,
+        ...(vehicle && {operation_date: operationDate || null, vehicle_is_new: vehicleAge ? vehicleAge === 'new' : null,
+          engine_volume: engineVolume ? Number(engineVolume) : null}),
         ...(localPreview ? localQuoteFields(formula, currency, formula.mode === 'specific' ? undefined : parseManualDutyPercent(manualDuty)) : {}),
         customs_value: value,
         invoice_currency: currency.trim().toUpperCase() || 'RUB',
@@ -122,7 +132,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
     } finally {
       setLoading(false);
     }
-  }, [hsCode, localPreview, formula, manualDuty, customsValue, currency, country, quantity, description, isLiveAnimalCode, liveAnimalBreedingStatus]);
+  }, [hsCode, localPreview, formula, manualDuty, customsValue, currency, country, quantity, description, vehicle, operationDate, vehicleAge, engineVolume, isLiveAnimalCode, liveAnimalBreedingStatus]);
 
   React.useEffect(() => {
     setQuote(null);
@@ -198,6 +208,16 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
             </label>
           </div>
 
+          {vehicle && <details className="mt-3">
+            <summary className="cursor-pointer">Данные транспортного средства для проверки утилизационного сбора</summary>
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              <label>Дата операции<input type="date" className="cc-input block" value={operationDate} onChange={e => setOperationDate(e.target.value)} /></label>
+              <label>Состояние ТС по документам<select className="cc-input block" value={vehicleAge} onChange={e => setVehicleAge(e.target.value)}>
+                <option value="">Не указано</option><option value="new">Новое</option><option value="used">Бывшее в употреблении</option>
+              </select></label>
+              <label>Рабочий объём двигателя, см³<input inputMode="numeric" className="cc-input block" value={engineVolume} onChange={e => setEngineVolume(e.target.value)}/></label>
+            </div>
+          </details>}
           {isLiveAnimalCode ? (
             <label className="mt-3 block text-xs">
               <span className="mb-1 block font-medium text-slate-700">Племенной статус животного</span>
@@ -260,6 +280,9 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
                         {item.reason.trim() ? (
                           <p className="mt-1 text-xs leading-relaxed text-slate-700">{item.reason}</p>
                         ) : null}
+                        {localPreview && item.code === 'recycling_fee' && quote.sources.filter(s => s.component === item.code
+                          && typeof s.url === 'string' && s.url.startsWith('https://www.nalog.gov.ru/')).map(s =>
+                          <a className="block text-xs underline" key={String(s.url)} href={String(s.url)} target="_blank" rel="noreferrer">{String(s.name)}</a>)}
                         {item.source.trim() ? (
                           <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
                             Источник: {item.source}

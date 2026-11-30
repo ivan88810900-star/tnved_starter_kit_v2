@@ -16,7 +16,7 @@ from sqlalchemy.schema import CreateTable
 from .api.calculator import CalculatorRequest, compute_checked
 from .services.payment_quote_service import build_payment_quote
 from .services.payment_engine import _FallbackDutyRule
-from .schemas.payment_quote import PaymentQuoteAssumption
+from .schemas.payment_quote import PaymentQuoteAssumption, PaymentQuoteLineItem
 from .db import Base, engine
 from .schemas.payment_quote import PaymentQuoteRequest, PaymentQuoteResponse
 from .services.tnved_presentation import PresentationIntegrityError
@@ -47,6 +47,9 @@ class LocalDutyFormula(BaseModel):
 
 
 class LocalQuoteRequest(PaymentQuoteRequest):
+    operation_date: date | None = None
+    vehicle_is_new: bool | None = Field(default=None, strict=True)
+    engine_volume: int | None = Field(default=None, gt=0, strict=True)
     formula: LocalDutyFormula | None = None
     fx_date: date | None = None
     manual_fx: dict[str, float] = Field(default_factory=dict)
@@ -70,6 +73,38 @@ class LocalQuoteRequest(PaymentQuoteRequest):
         if set(self.manual_fx) != required or bool(required) != bool(self.fx_date):
             raise ValueError("Для каждой валюты укажите ручной курс и его дату")
         return self
+
+
+def describe_vehicle_fee(req: LocalQuoteRequest, result: PaymentQuoteResponse) -> None:
+    # The pilot builds an empty, read-only economic store. The common engine uses
+    # vehicle age and displacement, but no dated fee table is pinned for admission.
+    if result.status == "EMBARGO" or result.hs_code[:4] not in {"8701", "8702", "8703", "8704", "8705", "8711"}:
+        return
+    source_url = "https://www.nalog.gov.ru/rn77/about_fts/about_nalog/16602625/"
+    effective = date(2025, 12, 1)
+    if req.operation_date is None:
+        timing = "Укажите дату операции для выбора редакции."
+        source_status = "DATE_UNKNOWN"
+    elif req.operation_date < effective:
+        timing = "На указанную дату требуется проверить более раннюю редакцию."
+        source_status = "BEFORE_AMENDMENT"
+    else:
+        timing = "Сверьте редакцию и коэффициент на дату операции. Для категории М1 требуется также подтвердить мощность в кВт."
+        source_status = "ON_OR_AFTER_AMENDMENT"
+    missing = " Уточните, новое ли транспортное средство." if req.vehicle_is_new is None else ""
+    reason = f"{timing}{missing} В локальном профиле отсутствует подтверждённый коэффициент."
+    result.line_items = [item for item in result.line_items if item.code != "recycling_fee"]
+    result.line_items.append(PaymentQuoteLineItem(code="recycling_fee", label="Утилизационный сбор",
+        status="manual_review_required", amount_rub=None, reason=reason,
+        source="ПП РФ №1291; сведения о поправке №1713 — письмо ФНС от 07.11.2025 № СД-4-3/10006@."))
+    result.sources.append({"name":"Письмо ФНС об утилизационном сборе", "url":source_url,
+        "operation_date":req.operation_date.isoformat() if req.operation_date else None,
+        "amendment_effective":effective.isoformat(), "source_date_status":source_status,
+        "scope":"Условия поправки и заполнение формы. Коэффициент для указанного ТС не установлен.",
+        "component":"recycling_fee", "verified_rate":False})
+    result.total_partial_rub = round(sum(x.amount_rub for x in result.line_items if x.amount_rub is not None), 2)
+    result.status = "REVIEW_REQUIRED"
+    result.total_payable_rub = None
 
 
 def catalog_code_issue(store: TnvedRecoveryStore, code: str) -> dict | None:
@@ -132,7 +167,7 @@ def pilot_payment_router(catalog: Path, check_snapshot: Callable[[], None], scra
             issue = catalog_code_issue(store, code)
             if issue:
                 raise HTTPException(422, issue["message"])
-            payload = req.model_dump(exclude={"manual_fx", "fx_date", "formula"}, exclude_none=True)
+            payload = req.model_dump(exclude={"manual_fx", "fx_date", "formula", "operation_date"}, exclude_none=True)
             payload["hs_code"] = code
             f = req.formula
             rule = _FallbackDutyRule(code, f.kind, f.percent, f.amount, f.currency, f.unit) if f else None
@@ -140,6 +175,7 @@ def pilot_payment_router(catalog: Path, check_snapshot: Callable[[], None], scra
                 result = build_payment_quote(payload, preview_rule=rule, preview_rates={"RUB": 1.0, **req.manual_fx})
             except ValueError as error:
                 raise HTTPException(422, str(error)) from error
+            describe_vehicle_fee(req, result)
             if f:
                 for item in result.line_items:
                     if item.code == "duty" and item.status == "manual_override":
