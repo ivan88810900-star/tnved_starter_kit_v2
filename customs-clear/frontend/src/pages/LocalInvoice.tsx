@@ -6,7 +6,8 @@ import { loginCompleted, logoutCompleted, openLoginDialog } from '../components/
 
 type Line = { clarification?: string; line: number; description: string; quantity?: number | null; unit?: string | null; selected_code: string | null };
 type Draft = { draft_id: string; lines: Line[] };
-type Match = { code: string; label: string; path: string[] };
+type Match = { code: string; label: string; path: string[]; evidence?: string[] };
+type Preview = { lines: (Choice & { line: number })[]; next_offset: number | null };
 type Choice = { product_question?: string | null; notice?: string; candidates: Match[]; question: { text: string; options: { value: string; label: string }[] } | null; limited: boolean; selected_code: string | null };
 
 function errorText(error: unknown) {
@@ -15,7 +16,7 @@ function errorText(error: unknown) {
   return 'Действие не выполнено. Проверьте вход и повторите попытку.';
 }
 
-function InvoiceLine({ draftId, item, onSaved }: { draftId: string; item: Line; onSaved: (line: Line) => void }) {
+function InvoiceLine({ draftId, item, preview, onSaved }: { draftId: string; item: Line; preview?: Choice; onSaved: (line: Line) => void }) {
   const [choices, setChoices] = useState<Choice>();
   const [clarification, setClarification] = useState(item.clarification || '');
   const [submitted, setSubmitted] = useState(item.clarification || '');
@@ -23,6 +24,16 @@ function InvoiceLine({ draftId, item, onSaved }: { draftId: string; item: Line; 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const path = '/local-invoice/drafts/' + draftId + '/lines/' + item.line;
+
+  useEffect(() => {
+    if (preview) {
+      setChoices(preview);
+      setAnswers([]);
+      setSubmitted(item.clarification || '');
+      setClarification(item.clarification || '');
+      setError('');
+    }
+  }, [preview, item.clarification]);
 
   async function search(next: string[], detail = submitted) {
     setBusy(true);
@@ -73,6 +84,7 @@ function InvoiceLine({ draftId, item, onSaved }: { draftId: string; item: Line; 
       <ul className="divide-y divide-cargo-border">{choices.candidates.map(c => <li key={c.code} className="space-y-1 py-2">
         <Link to={'/tnved?code=' + c.code} className="font-medium underline">{c.code} · {c.label}</Link>
         <p className="text-sm text-cargo-mid">{c.path.join(' › ')}</p>
+        {c.evidence?.length ? <p className="text-sm text-cargo-mid">Совпадения с описанием · {c.evidence.join(', ')}</p> : null}
         <button type="button" className="cc-btn-secondary" disabled={busy || clarification.trim() !== submitted} onClick={() => void save(c.code)}>Выбрать {c.code}</button>
       </li>)}</ul>
     </div>}
@@ -87,6 +99,7 @@ function DraftEditor({ username }: { username: string }) {
   const [message, setMessage] = useState('');
   const [description, setDescription] = useState('');
   const [file, setFile] = useState<File>();
+  const [previews, setPreviews] = useState<Record<number, Choice>>({});
   useEffect(() => {
     const controller = new AbortController();
     const id = sessionStorage.getItem(storageKey);
@@ -103,6 +116,51 @@ function DraftEditor({ username }: { username: string }) {
     return () => controller.abort();
   }, [storageKey]);
 
+  async function reviewAll() {
+    if (!draft) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      let offset: number | null = 0;
+      while (offset !== null) {
+        const { data }: { data: Preview } = await api.post<Preview>(
+          '/local-invoice/drafts/' + draft.draft_id + '/candidates', null, { params: { offset } });
+        setPreviews(previous => ({ ...previous, ...Object.fromEntries(data.lines.map(row => [row.line, row])) }));
+        offset = data.next_offset;
+      }
+    } catch (e) { setMessage(errorText(e)); }
+    finally { setBusy(false); }
+  }
+
+  async function download() {
+    if (!draft) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const { data } = await api.get<Blob>('/local-invoice/drafts/' + draft.draft_id + '/export.xlsx', { responseType: 'blob' });
+      const url = URL.createObjectURL(data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'tariff-invoice.xlsx';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) { setMessage(errorText(e)); }
+    finally { setBusy(false); }
+  }
+
+  async function readPhoto(photo: File) {
+    setBusy(true);
+    setMessage('');
+    try {
+      const form = new FormData();
+      form.set('file', photo);
+      const { data } = await api.post<{ text: string }>('/local-invoice/drafts/label-text', form);
+      setDescription(data.text);
+      setMessage('Проверьте распознанный текст перед открытием черновика.');
+    } catch (e) { setMessage(errorText(e)); }
+    finally { setBusy(false); }
+  }
+
   async function create(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -114,6 +172,7 @@ function DraftEditor({ username }: { username: string }) {
         ? await api.post<Draft>('/local-invoice/drafts/upload', form)
         : await api.post<Draft>('/local-invoice/drafts', { description: description.trim() });
       sessionStorage.setItem(storageKey, data.draft_id);
+      setPreviews({});
       setDraft(data);
     } catch (e) { setMessage(errorText(e)); }
     finally { setBusy(false); }
@@ -122,10 +181,21 @@ function DraftEditor({ username }: { username: string }) {
   return <div className="space-y-5">
     {draft ? <>
       <div className="flex items-center justify-between"><h2 className="font-semibold">Позиции инвойса</h2>
-        <button className="underline" onClick={() => { sessionStorage.removeItem(storageKey); setDraft(undefined); setFile(undefined); setDescription(''); setMessage(''); }}>Начать новый инвойс</button></div>
-      {draft.lines.map(item => <InvoiceLine key={draft.draft_id + '-' + item.line} draftId={draft.draft_id} item={item} onSaved={saved => setDraft(current => current?.draft_id === draft.draft_id ? { ...current, lines: current.lines.map(row => row.line === saved.line ? saved : row) } : current)} />)}
+        <button className="underline" disabled={busy} onClick={() => { setPreviews({}); sessionStorage.removeItem(storageKey); setDraft(undefined); setFile(undefined); setDescription(''); setMessage(''); }}>Начать новый инвойс</button></div>
+      <div className="flex flex-wrap gap-3">
+        <button className="cc-btn-secondary" disabled={busy} onClick={() => void reviewAll()}>Подобрать по всем строкам</button>
+        <button className="cc-btn-secondary" disabled={busy} onClick={() => void download()}>Скачать результат XLSX</button>
+      </div>
+      {draft.lines.map(item => <InvoiceLine key={draft.draft_id + '-' + item.line} draftId={draft.draft_id} item={item} preview={previews[item.line]} onSaved={saved => { setPreviews(old => { const next = { ...old }; delete next[item.line]; return next; }); setDraft(current => current?.draft_id === draft.draft_id ? { ...current, lines: current.lines.map(row => row.line === saved.line ? saved : row) } : current); }} />)}
     </> : <form className="max-w-2xl space-y-4" onSubmit={create}>
       <label className="block">Файл инвойса (.xlsx)<input type="file" accept=".xlsx" disabled={busy} className="mt-1 block" onChange={e => setFile(e.target.files?.[0])} /></label>
+      {!file && <label className="block">Прочитать текст с фото этикетки на этом Mac
+        <input type="file" accept="image/jpeg,image/png" disabled={busy} className="mt-1 block" onChange={e => {
+          const photo = e.target.files?.[0];
+          e.target.value = '';
+          if (photo) void readPhoto(photo);
+        }} />
+      </label>}
       {!file && <label className="block">Или описание позиции<textarea className="cc-input mt-1 w-full" rows={3} value={description} onChange={e => setDescription(e.target.value)} /></label>}
       <button type="submit" disabled={busy || (!file && !description.trim())} className="cc-btn-primary">Открыть черновик</button>
     </form>}

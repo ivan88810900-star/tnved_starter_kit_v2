@@ -214,7 +214,7 @@ def _needs_book_form(terms: list[str], description_terms: list[str]) -> bool:
     return bool(book & words and audience.intersection([*terms, *description_terms]) and words <= general)
 
 
-def find_candidates(store: TnvedRecoveryStore, description: str, clarification: str = "") -> tuple[list[dict], bool, str | None]:
+def find_candidates(store: TnvedRecoveryStore, description: str, clarification: str = "", index=None) -> tuple[list[dict], bool, str | None]:
     source_text = _search_text(description)
     fabric_text = source_text + " " + _search_text(clarification)
     if _FABRIC_SUBJECT.search(_GOVERNED_FABRIC.sub(" ", source_text)) and re.search(r"\bхлоп(?:чатобумажн|ков|ок\b|ка\b)", fabric_text):
@@ -239,12 +239,25 @@ def find_candidates(store: TnvedRecoveryStore, description: str, clarification: 
     description_terms = [] if notebook_category else source_terms
     if _needs_book_form(category or description_terms, description_terms):
         return [], False, BOOK_FORM_QUESTION
+    if index is not None and not (is_notebook or cover or mentions_notebook_as_use):
+        # Preserve the established relation/negation checks for explicit tree phrases.
+        if not clarification or not re.search(r"\b(?:в|во|кроме|исключая)\b", _search_text(clarification)):
+            if not clarification:
+                matches, truncated = index.search(description)
+                if matches:
+                    return matches, truncated, None
+            elif index.search(description)[0]:
+                matches, truncated = index.search(description + " " + clarification)
+                return matches, truncated, None if matches else PRODUCT_KIND_QUESTION
+            # An unknown article with a confirmed category still needs the
+            # original material/use for ranking. Use the existing contextual
+            # search below rather than discarding those invoice terms.
     terms = list(dict.fromkeys([*category, *description_terms]))
     if not terms or len(category or terms) > 8 or (clarification and not category):
         return [], False, PRODUCT_KIND_QUESTION
     # A word missing from the tree may be the product itself, anywhere in the
     # description. Matching only known modifiers cannot establish its category.
-    required = set(category)
+    required = set(category or (terms if index is not None else []))
     # In a supplied clarification, "в переплёте" describes the product's form.
     # Matching the noun in a list of separate goods (e.g. "съёмные переплёты")
     # does not establish that form. Match the stated relation as well as the word.
@@ -330,8 +343,15 @@ def narrow_candidates(candidates: list[dict], answers: list[str]) -> tuple[list[
         groups = _groups(candidates)
     question = None
     if groups:
+        shared = []
+        for labels in zip(*(candidate["path"] for candidate in candidates)):
+            if len(set(labels)) != 1:
+                break
+            shared.append(labels[0])
+        context = shared[-1].rstrip(":") if shared else ""
+        prompt = f"Какое описание подходит внутри ветви «{context}»?" if context else "Какая ветвь справочника описывает товар?"
         question = {
-            "text": "Какое описание в справочнике подходит вашему товару?",
+            "text": prompt,
             "options": [{"value": _option(label, codes), "label": label} for label, codes in groups.items()],
         }
     return candidates, question

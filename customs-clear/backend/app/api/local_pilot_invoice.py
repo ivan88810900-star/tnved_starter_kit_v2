@@ -1,18 +1,23 @@
 """Protected invoice lines and catalog choices for the local pilot only."""
+import io
 import math
+from threading import Lock
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, UploadFile
+from openpyxl import Workbook
 from pydantic import BaseModel, Field, StringConstraints
 
 from ..local_pilot_payments import pilot_catalog_reader
 from ..security import require_authenticated_user
 from ..services.declaration_draft_service import normalize_declaration_line
 from ..services.extractor import extract_invoice_and_packing_from_files
-from ..services.local_pilot_invoice import PRODUCT_QUESTIONS, PilotDrafts, find_candidates, narrow_candidates
+from ..services.local_catalog_candidates import CatalogCandidateIndex, read_label_text
+from ..services.tnved_recovery_store import TnvedRecoveryStore
+from ..services.local_pilot_invoice import PRODUCT_QUESTIONS, _positive_label, PilotDrafts, find_candidates, narrow_candidates
 
 
 class TextLine(BaseModel):
@@ -38,6 +43,25 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
     drafts = PilotDrafts(scratch)
     router = APIRouter(prefix="/api/local-invoice/drafts")
     owner_dep = Depends(_draft_owner)
+    index = None
+    index_lock = Lock()
+
+    def accepted_index(store):
+        nonlocal index
+        if not isinstance(store, TnvedRecoveryStore) or not store.navigation_enabled:
+            return None
+        with index_lock:
+            if index is None:
+                index = CatalogCandidateIndex.open(catalog, _positive_label)
+        return index
+
+    @router.post("/label-text")
+    async def label_text(file: UploadFile, owner: str = owner_dep):
+        if file.size is None or file.size > 4 * 1024 * 1024:
+            raise HTTPException(413, "Максимальный размер фотографии — 4 МБ.")
+        from starlette.concurrency import run_in_threadpool
+        return {"text": await run_in_threadpool(read_label_text, await file.read())}
+
 
     @router.post("")
     def create(body: TextLine, owner: str = owner_dep):
@@ -75,14 +99,47 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
     def restore(draft_id: str, owner: str = owner_dep):
         return drafts.read(owner, draft_id)
 
+    @router.get("/{draft_id}/export.xlsx")
+    def export(draft_id: str, owner: str = owner_dep):
+        draft = drafts.read(owner, draft_id)
+        book = Workbook()
+        sheet = book.active
+        sheet.title = "Инвойс"
+        sheet.append(["Описание", "Количество", "Единица", "Подтвержденный код", "Уточнение", "Состояние"])
+        for item in draft["lines"]:
+            sheet.append([item["description"], item["quantity"], item["unit"], item["selected_code"],
+                          item["clarification"], "Выбран" if item["selected_code"] else "Ожидает выбора"])
+            for cell in sheet[sheet.max_row]:
+                if isinstance(cell.value, str):
+                    cell.data_type = "s"
+        for column, width in {"A": 64, "B": 15, "C": 12, "D": 23, "E": 52, "F": 22}.items():
+            sheet.column_dimensions[column].width = width
+        sheet.freeze_panes = "A2"
+        data = io.BytesIO()
+        book.save(data)
+        book.close()
+        return Response(data.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": 'attachment; filename="tariff-invoice.xlsx"', "Cache-Control": "no-store"})
+
+    def evaluate(store, item, body):
+        matches, limited, notice = find_candidates(store, item["description"], body.clarification, accepted_index(store))
+        candidates, question = narrow_candidates(matches, body.answers)
+        return {"candidates": candidates, "question": question, "limited": limited,
+                "selected_code": item["selected_code"], "product_question": notice if notice in PRODUCT_QUESTIONS else None,
+                "notice": None if notice in PRODUCT_QUESTIONS else notice}
+
+    @router.post("/{draft_id}/candidates")
+    def preview(draft_id: str, offset: int = Query(0, ge=0), limit: int = Query(12, ge=1, le=20), owner: str = owner_dep):
+        lines = drafts.read(owner, draft_id)["lines"]
+        with pilot_catalog_reader(catalog, check_snapshot) as store:
+            results = [{"line": item["line"], **evaluate(store, item, TreeAnswers(clarification=item["clarification"]))}
+                       for item in lines[offset:offset + limit]]
+        return {"lines": results, "total": len(lines), "next_offset": offset + limit if offset + limit < len(lines) else None}
+
     def inspect_line(draft_id: str, number: int, owner: str, body: TreeAnswers) -> dict:
         line = drafts.line(owner, draft_id, number)
         with pilot_catalog_reader(catalog, check_snapshot) as store:
-            matches, limited, notice = find_candidates(store, line["description"], body.clarification)
-            candidates, question = narrow_candidates(matches, body.answers)
-        return {"candidates": candidates, "question": question, "limited": limited,
-                "selected_code": line["selected_code"], "product_question": notice if notice in PRODUCT_QUESTIONS else None,
-                "notice": None if notice in PRODUCT_QUESTIONS else notice}
+            return evaluate(store, line, body)
 
     @router.post("/{draft_id}/lines/{line}/candidates")
     def candidates(draft_id: str, line: int, body: TreeAnswers, owner: str = owner_dep):

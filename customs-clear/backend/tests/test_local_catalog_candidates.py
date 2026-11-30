@@ -1,0 +1,66 @@
+import io
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from zipfile import ZipFile
+
+from fastapi.testclient import TestClient
+from fastapi import FastAPI
+from openpyxl import load_workbook
+
+from app.api.local_pilot_invoice import pilot_invoice_router
+from app.api.auth import router as auth
+from app.services.local_catalog_candidates import CatalogCandidateIndex
+from app.services.local_pilot_invoice import _positive_label, narrow_candidates
+from tests.support_auth import login_admin, login_declarant
+
+
+class CatalogCandidatesTests(unittest.TestCase):
+    def test_synonyms_need_positive_catalog_wording(self):
+        rows = [
+            ("8471300000", "вычислительные машины портативные", ["Группа", "машины вычислительные", "вычислительные машины портативные"]),
+            ("8471800000", "приспособления прочие", ["Группа", "принадлежности (кроме портативных вычислительных машин)", "приспособления прочие"]),
+            ("1234000000", "аксессуары", ["Группа", "аксессуары"]),
+        ]
+        index = CatalogCandidateIndex(rows, _positive_label)
+        for term in ("лэптоп", "ноутбук", "laptop"):
+            candidates, limited = index.search(term)
+            self.assertEqual([c["code"] for c in candidates], ["8471300000"])
+            self.assertFalse(limited)
+            self.assertIn("→", candidates[0]["evidence"][0])
+        for term in ("не ноутбук", "чехол для ноутбука", "оборудование модель XYZ123", "QZXunknown"):
+            self.assertFalse(index.search(term)[0])
+
+    def test_question_uses_real_common_codeless_path(self):
+        rows = [{"code":"1111111111", "path":["Группа","Начинки плодовые","с сахаром"]},
+                {"code":"1111111112", "path":["Группа","Начинки плодовые","остальные"]}]
+        _, question=narrow_candidates(rows,[])
+        self.assertIn("Начинки плодовые", question["text"])
+        self.assertEqual([x["label"] for x in question["options"]],["с сахаром","остальные"])
+        result,_=narrow_candidates(rows,[question["options"][1]["value"]])
+        self.assertEqual([x["code"] for x in result],["1111111112"])
+
+    def test_export_is_owned_and_formula_like_descriptions_stay_text(self):
+        with TemporaryDirectory() as state:
+            root=FastAPI()
+            root.include_router(auth, prefix="/api/auth")
+            root.include_router(pilot_invoice_router(Path("unused"),lambda:None,Path(state)))
+            with TestClient(root) as client:
+                self.assertEqual(client.get("/api/local-invoice/drafts/no-id/export.xlsx").status_code,401)
+                login_declarant(client)
+                item=client.post("/api/local-invoice/drafts",json={"description":'=SUM(1,2)'}).json()
+                url="/api/local-invoice/drafts/"+item["draft_id"]+"/export.xlsx"
+                response=client.get(url)
+                self.assertEqual(response.status_code,200)
+                with ZipFile(io.BytesIO(response.content)) as package:
+                    self.assertFalse(any(x.startswith("xl/externalLinks/") for x in package.namelist()))
+                    self.assertNotIn(b"<f>",package.read("xl/worksheets/sheet1.xml"))
+                book=load_workbook(io.BytesIO(response.content),read_only=True)
+                cells=list(book.active.rows)[1]
+                self.assertEqual((cells[0].value,cells[0].data_type),("=SUM(1,2)","s"))
+                self.assertIsNone(cells[3].value)
+                self.assertEqual(cells[5].value,"Ожидает выбора")
+                book.close()
+                login_admin(client)
+                self.assertEqual(client.get(url).status_code,404)
+                self.assertEqual(client.post(url.replace("export.xlsx","candidates")).status_code,404)
