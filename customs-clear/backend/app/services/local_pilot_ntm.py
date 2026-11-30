@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi import HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 
+from .local_ntm_rules import evaluate_local_rules
 from .normative_requirements_block import build_normative_requirements_block
 from .normative_store import lookup_tr_ts_acts_by_codes
 from .tr_ts_catalog import get_tr_ts_requirements
@@ -472,6 +473,7 @@ def archive_normative_block(
     tableware_use: str | None = None, tableware_age: str | None = None,
     publication_kind: str | None = None, reader_age_years: int | None = None,
     textile_use: str | None = None, textile_stage: str | None = None, textile_release_date: date | str | None = None,
+    operation_direction: str | None = None, operation_date: date | str | None = None,
 ) -> dict:
     # The catalog prefixes are lookup hints. Only cards present in the pinned
     # registry may be displayed, and none of them establish applicability.
@@ -491,6 +493,10 @@ def archive_normative_block(
             {key: act[key] for key in ("act_code", "short_name", "source_revision", "source_url")}
             for act in acts if act["in_registry"]
         ],
+    )
+    block["rule_corpus"] = evaluate_local_rules(
+        code, description, direction=operation_direction, operation_date=operation_date,
+        document_count=_unverified_submitted_documents(permits)["submitted_count"],
     )
     positions = _tableware_candidates(code)
     child_age_given = tableware_age in {"under_3", "exactly_3", "over_3"}

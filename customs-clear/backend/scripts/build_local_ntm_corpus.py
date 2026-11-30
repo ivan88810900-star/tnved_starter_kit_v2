@@ -1,0 +1,319 @@
+"""Rebuild the local public rule corpus offline from its pinned source files on macOS."""
+import argparse
+import hashlib
+import io
+import json
+import re
+import subprocess
+import tempfile
+import zipfile
+from collections import Counter
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+import pdfplumber
+from lxml import html
+
+WORD = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+CODE = r"(?:\d{10}|\d{9}|\d{6}|\d{4}(?: \d{2}(?: \d{3}(?: \d)?)?)?|\d{2})(?!\d)"
+SPAN = re.compile(r"(?<!\d)(" + CODE + r")(?:\s*[-–—]\s*(?:из\s*)?(" + CODE + r"))?")
+FAMILIES = {
+    "tr": ("ТР ЕАЭС, СС и ДС", "Перечни одежды, мебели и игрушек. Применимость к конкретному изделию и последующие поправки проверяются отдельно."),
+    "rf_conformity": ("Национальные перечни РФ и ГОСТ", "Четыре позиции ПП № 2425. Области и обязательные пункты стандартов для остальных позиций не извлечены."),
+    "sanitary": ("Санитарные меры и СГР", "Товарные строки исходного раздела II № 299. Изменения, более поздние ТР, исключения раздела III и записи реестра требуют сверки."),
+    "crypto": ("Шифровальные средства и нотификации", "Раздел 2.19 исходного перечня. Нужны фактическая функция и применимая редакция приложения 9."),
+    "radio": ("РЭС и ВЧУ", "Три позиции раздела 2.16. Для модели проверяются диапазон, режим и перечень исключений приложения 2 к положению."),
+    "licensing": ("Лицензирование", "Извлечён частный товарный охват раздела 2.2. Форма и исключения разрешительного порядка требуют проверки."),
+    "vet": ("Ветеринарный контроль", "Строки единого перечня № 317. Маршрут, вид продукции и примечания проверяются отдельно."),
+    "phyto": ("Фитосанитарный контроль", "Перечень № 318 разделяет высокий и низкий риск. Условия конкретного ввоза и сертификаты проверяются отдельно."),
+    "pesticides": ("Пестициды", "Сфера раздела 2.2. Записи регистрации средства, состав и разрешённое использование не проверены."),
+    "export_control": ("Экспортный контроль", "Публичный 183-ФЗ устанавливает порядок идентификации и контроля. Нет проверенной товарной строки применимого контрольного списка."),
+    "marking": ("Обязательная маркировка", "Перечень обуви решения № 72. Территория и даты обязательной маркировки устанавливаются национальными мерами."),
+    "trois": ("Таможенные реестры интеллектуальной собственности", "Сверена процедура ведения реестра. Требуется проверить объект, правообладателя, срок и территорию."),
+}
+LIMITS = {
+    "tr": "Сверить назначение и вид изделия, границы регламента и документ в действующей редакции.",
+    "rf_conformity": "Сопоставить наименование и код, назначение, применимые стандарты, редакцию на дату и область доказательств.",
+    "sanitary": "Сопоставить пп. 1–11 раздела II, описание, код и первое изготовление в Союзе или первый ввоз. Отдельно проверить раздел III и последующие ТР.",
+    "crypto": "Сопоставить назначение и фактическую шифровальную функцию модели. Проверить выбранную процедуру по приложению 9 и запись нотификации, если применяется.",
+    "radio": "Проверить вместе код, радиофункцию и технические сведения модели, приложение 2 к положению, направление и процедуру.",
+    "licensing": "Проверить назначение вещества, вид перемещения и применимое положение о разрешительном порядке.",
+    "pesticides": "Уточнить назначение для защиты растений, конкретный препарат, регистрацию и условия применения.",
+    "vet": "Сверить описание, состав или вид товара, происхождение, маршрут, назначение и примечания к перечню.",
+    "phyto": "Проверить название, форму и степень обработки, маршрут, происхождение, категорию риска и карантинные условия.",
+    "marking": "Сверить страну и дату ввода в оборот, способ движения товара и национальные этапы маркировки.",
+}
+REGISTRIES = [
+    {"id": "conformity", "title": "Единый реестр сертификатов и деклараций", "source_url": "https://docs.eaeunion.org/documents/414/7397/", "entries_in_corpus": 0},
+    {"id": "sgr", "title": "Единый реестр свидетельств о государственной регистрации", "source_url": "https://docs.eaeunion.org/documents/211/8993/", "entries_in_corpus": 0},
+    {"id": "notifications", "title": "Единый реестр нотификаций", "source_url": "https://docs.eaeunion.org/documents/292/1553/", "entries_in_corpus": 0},
+    {"id": "trois", "title": "Единый таможенный реестр ОИС", "source_url": "https://docs.eaeunion.org/documents/253/140/", "entries_in_corpus": 0},
+]
+
+
+def clean(value):
+    return " ".join((value or "").split())
+
+
+def code_intervals(expression):
+    """Only index a complete expression in the supported grammar; keep the printed expression."""
+    text = clean(expression).lower()
+    positive, *negative = re.split(r"(?:за исключением|кроме)", text, maxsplit=1)
+    result = []
+    for fragment in (positive, *negative):
+        spans = []
+        for match in SPAN.finditer(fragment):
+            start = match[1].replace(" ", "")
+            end = (match[2] or match[1]).replace(" ", "")
+            if not all(1 <= int(v[:2]) <= 97 and v[:2] != "77" for v in (start, end)) or start > end.ljust(10, "9"):
+                return None
+            spans.append([start.ljust(10, "0"), end.ljust(10, "9")])
+        residue = SPAN.sub(" ", fragment)
+        residue = re.sub(r"\b(?:из|и|или|группы|групп|группа)\b|[\s,;().*]+", "", residue)
+        if residue or not spans:
+            return None
+        result.append(spans)
+    return result[0], result[1] if negative else []
+
+
+def zip_member(path, name):
+    with zipfile.ZipFile(path) as archive:
+        for member in archive.namelist():
+            try:
+                decoded = member.encode("cp437").decode("cp866")
+            except UnicodeError:
+                decoded = member
+            if decoded == name:
+                return archive.read(member)
+    raise ValueError(f"Отсутствует приложение {name} в {path.name}")
+
+
+def doc_tables(path, member):
+    raw = zip_member(path, member)
+    if member.endswith(".docx"):
+        with zipfile.ZipFile(io.BytesIO(raw)) as doc:
+            tree = ET.fromstring(doc.read("word/document.xml"))
+        result = []
+        for table in tree.findall(".//w:tbl", WORD):
+            rows = []
+            for tr in table.findall("w:tr", WORD):
+                cells = []
+                for tc in tr.findall("w:tc", WORD):
+                    lines = []
+                    for paragraph in tc.findall("w:p", WORD):
+                        text = "".join(n.text or "" if n.tag.endswith("}t") else " " for n in paragraph.iter()
+                                       if n.tag.rsplit("}", 1)[-1] in {"t", "br", "tab"})
+                        lines.append(text)
+                    cells.append(clean(" ".join(lines)))
+                rows.append(cells)
+            result.append(rows)
+        return result
+    with tempfile.TemporaryDirectory() as scratch:
+        source = Path(scratch) / "source.doc"
+        source.write_bytes(raw)
+        raw = subprocess.check_output(["/usr/bin/textutil", "-convert", "html", "-stdout", str(source)])
+    return html_tables(raw.decode())
+
+
+def html_tables(text):
+    document = html.fromstring(text)
+    return [[[clean(" ".join(cell.itertext())) for cell in row.xpath("./td|./th")]
+              for row in table.xpath("./tr|./thead/tr|./tbody/tr")]
+            for table in document.xpath("//table[not(.//table)]")]
+
+
+class CorpusBuilder:
+    def __init__(self, inputs):
+        self.inputs = inputs
+        self.files = json.loads((inputs / "sources.json").read_bytes())
+        self.acts, self.editions, self.rules, self.omissions = {}, {}, [], []
+        for name, source in sorted(self.files.items()):
+            if hashlib.sha256((inputs / name).read_bytes()).hexdigest() != source["sha256"]:
+                raise ValueError(f"Изменился файл {name}")
+            self.acts[source["act"]] = {"title": source["title"], "adopted": source["adopted"]}
+            self.editions[name] = {"act_id": source["act"], "label": source["edition"], "source_url": source["url"],
+                                   "sha256": source["sha256"], "effective_from": source["effective_from"]}
+
+    def add(self, edition, family, locator, description, expr, *, documents=(), conditions="", exceptions="",
+            direction="import", since=None, document_expression=None):
+        parsed = code_intervals(expr)
+        if not parsed:
+            self.omissions.append({"edition_id": edition, "locator": locator, "code_expression": expr,
+                                   "reason": "Неоднозначная запись кода"})
+            return
+        included, excluded = parsed
+        identity = f"{edition}|{family}|{locator}|{description}|{expr}"
+        self.rules.append({
+            "id": hashlib.sha256(identity.encode()).hexdigest()[:20], "edition_id": edition, "family": family,
+            "description": description, "code_expression": expr, "included": included, "excluded": excluded,
+            "direction": direction, "directions": ["import", "export"] if direction in {"both", "border_unspecified"} else ["import"],
+            "conditions": " ".join(filter(None, (LIMITS[family], conditions))), "exceptions": exceptions or None,
+            "document_types": list(documents), "document_expression": document_expression, "locator": locator, "valid_from": since, "valid_to": None,
+        })
+
+    def conformity(self):
+        sources = [
+            ("textile.zip", "Приложение к Реш. Коллегии № 228 - Перечень.doc", "Перечень № 228"),
+            ("toys76.zip", "Перечень продукции.docx", "Перечень № 76"),
+            ("furniture44.zip", "Приложение к Реш. Коллегии № 44 - Перечень.docx", "Перечень № 44"),
+        ]
+        for name, member, title in sources:
+            table = max(doc_tables(self.inputs / name, member), key=len)
+            section = section_note = ""
+            for index, cells in enumerate(table[2:], 3):
+                if len(cells) == 1 and cells[0]:
+                    section, section_note = cells[0], ""
+                    continue
+                if len(cells) != 4:
+                    continue
+                desc, expr, doc, note = cells
+                if not expr and desc:
+                    section, section_note = desc, note
+                if not expr or not desc or not doc:
+                    continue
+                doc_types = [d for d in ("декларация о соответствии", "сертификат соответствия") if d in doc.lower()]
+                if not doc_types:
+                    raise ValueError((name, index, doc))
+                self.add(name, "tr", f"{title}, таблица, строка {index}", desc, expr, documents=doc_types,
+                         conditions=section, exceptions=" ".join(filter(None, (section_note, note))), document_expression=doc)
+
+    def child_goods(self):
+        # Only complete, single-form rows bounded by a heading or the end of the physical page.
+        pages = {1: [1], 3: [5, 6], 4: [7, 8], 13: [40, 41]}
+        with pdfplumber.open(self.inputs / "child28.pdf") as pdf:
+            for page_no, positions in pages.items():
+                pg = pdf.pages[page_no - 1]
+                lines = pg.extract_text_lines(return_chars=False)
+                for pos in positions:
+                    start = next(i for i, line in enumerate(lines) if line["text"].startswith(f"{pos}. "))
+                    stop = next((line["top"] for line in lines[start + 1:]
+                                 if re.match(r"^(?:\d+\. |[IVX]+\. |Примечани)", line["text"])), pg.height)
+                    fields = []
+                    for left, right in ((78, 335), (335, 458), (458, 650), (650, 800)):
+                        words = [w["text"] for w in pg.extract_words() if left <= w["x0"] < right
+                                 and lines[start]["top"] - 0.5 <= w["top"] < stop - 0.5]
+                        fields.append(clean(" ".join(words)))
+                    desc, expr, doc, note = fields
+                    types = [d for d in ("свидетельство о государственной регистрации", "декларация о соответствии",
+                                          "сертификат соответствия") if d in doc]
+                    if not desc.startswith(f"{pos}.") or not types:
+                        raise ValueError((page_no, pos, fields))
+                    self.add("child28.pdf", "tr", f"Перечень № 28, поз. {pos}, PDF с. {page_no}", desc, expr,
+                             documents=types, document_expression=doc, exceptions=note)
+
+    def sanitary(self):
+        table = max(html_tables((self.inputs / "sanitary.html").read_text()), key=len)
+        group = ""
+        for index, cells in enumerate(table, 1):
+            if len(cells) == 1 and cells[0].startswith("Группа"):
+                group = cells[0]
+            elif len(cells) >= 2 and re.match(r"^(из\s*)?\d", cells[0], re.I) and cells[1]:
+                self.add("sanitary.html", "sanitary", f"Приложение 1, раздел II, {group[:9]}, строка {index}",
+                         cells[1], cells[0], documents=["свидетельство о государственной регистрации"])
+
+    def border_tables(self, name, family):
+        entries = []
+        risk = ""
+        with pdfplumber.open(self.inputs / name) as pdf:
+            for page in pdf.pages:
+                for table in page.extract_tables():
+                    for row_no, row in enumerate(table, 1):
+                        cells = [clean(c) for c in row]
+                        if family == "vet":
+                            expr, desc, note = cells
+                            if expr.startswith("Код ТН"):
+                                continue
+                        else:
+                            desc, expr = cells
+                            note = ""
+                            if desc.startswith(("I.", "II.")):
+                                risk = desc
+                                continue
+                            if desc == "Наименование":
+                                continue
+                        if not expr:
+                            if desc and entries:
+                                entries[-1]["desc"] += " " + desc
+                                entries[-1]["note"] += " " + note
+                                entries[-1]["end_page"] = page.page_number
+                            continue
+                        entries.append({"page": page.page_number, "end_page": page.page_number, "row": row_no,
+                                        "expr": expr, "desc": desc, "note": note, "risk": risk})
+        for e in entries:
+            if family == "phyto" and "для научно-" in e["desc"]:
+                self.omissions.append({"edition_id": name, "locator": f"PDF с. {e['page']}, строка {e['row']}",
+                                       "reason": "Исследовательские образцы вне обработанной товарной выборки"})
+                continue
+            pages = str(e["page"]) if e["end_page"] == e["page"] else f'{e["page"]}–{e["end_page"]}'
+            self.add(name, family, f'Единый перечень, PDF с. {pages}, строка таблицы {e["row"]}',
+                     e["desc"], e["expr"], conditions=e["risk"], exceptions=clean(e["note"]), direction="border_unspecified")
+
+    def additional(self):
+        table = max(doc_tables(self.inputs / "mark72.zip", "Приложение Перечень товаров (обувь).docx"), key=len)
+        for index, (expr, desc) in enumerate(table[1:], 1):
+            self.add("mark72.zip", "marking", f"Перечень обувных товаров, строка {index}", desc, expr, direction="market")
+        tables = doc_tables(self.inputs / "crypto.zip", "Приложение 2.doc")
+        crypto = next(t for t in tables if len(t)>1 and t[1][0].startswith("1. Принтеры, копировальные"))
+        for i, row in enumerate(crypto[1:], 1):
+            if len(row)==2 and row[1] and re.match(r"^\d+\.",row[0]):
+                self.add("crypto.zip", "crypto", f"Приложение 2, раздел 2.19, поз. {row[0].split('.')[0]}",
+                         row[0], row[1], direction="both")
+        # Values and exclusions are transcribed from these short official rows.
+        for family in ("pesticides", "licensing"):
+            self.add("pesticides.pdf", family, "Раздел 2.2, PDF с. 1, единственная строка",
+                     "Средства защиты растений (пестициды)", "из 3808 (за исключением 3808 94)",
+                     exceptions="Лента с липким слоем для защиты деревьев от насекомых.")
+        radios = [
+            ("Высокочастотные устройства промышленного, научного и медицинского назначения с высокочастотными генераторами", "из 8419, из 8514, из 8540, из 8543, из 9018, из 9027"),
+            ("Радиоэлектронные средства передачи или приёма голоса, изображения, данных или иных видов информации", "из 8470, из 8471, из 8517, из 8518, из 8519, из 8521, из 8525, из 8526, из 8527, из 8528, из 8531, из 90"),
+            ("Программно-аппаратные комплексы технического радиоконтроля и приёмная аппаратура для обнаружения источников радиоизлучения", "из 8526, из 8527"),
+        ]
+        for i, (desc, expr) in enumerate(radios, 1):
+            self.add("radio.pdf", "radio", f"Раздел 2.16, поз. {i}, PDF с. 1, примечания с. 1–2", desc, expr)
+        household = [
+            ("2.1", 219, "Стальная эмалированная хозяйственная посуда для взрослых", "7323 94 000 0"),
+            ("3.1", 221, "Хозяйственная посуда из коррозионностойкой стали для взрослых", "7323 93 000 0"),
+            ("4.1", 221, "Столовые приборы и кухонные принадлежности из коррозионностойкой стали, кроме изделий для детей", "7323 93 000 0 или из группы 82"),
+            ("47.1", 407, "Хозяйственная посуда из бесцветного жаростойкого стекла либо из ситаллов", "из 7013"),
+        ]
+        for pos, page, desc, expr in household:
+            self.add("rf642.pdf", "rf_conformity", f"ПП РФ № 642, поз. {pos}, PDF с. {page}, сноска 2 с. 670–671",
+                     desc, expr, documents=["декларация о соответствии"], direction="market", conditions="Сноска 2 требует протокол аккредитованной лаборатории.")
+
+    def build(self):
+        self.conformity()
+        self.child_goods()
+        self.sanitary()
+        self.border_tables("vet.pdf", "vet")
+        self.border_tables("phyto.pdf", "phyto")
+        self.additional()
+        counts = Counter(rule["family"] for rule in self.rules)
+        if len({r["id"] for r in self.rules}) != len(self.rules):
+            raise ValueError("Повтор идентификатора правила.")
+        families = [{"id": key, "title": title, "rule_count": counts[key], "limit": limit,
+                     "status": "PARTIAL" if counts[key] else "SOURCE_ONLY"} for key, (title, limit) in FAMILIES.items()]
+        family_editions = {key: set() for key in FAMILIES}
+        for rule in self.rules:
+            family_editions[rule["family"]].add(rule["edition_id"])
+        family_editions["export_control"].add("export.pdf")
+        family_editions["trois"].add("trois.html")
+        family_editions["crypto"].add("crypto-proc.pdf")
+        for family in families:
+            family["sources"] = [{
+                "edition_id": name, "source_url": self.editions[name]["source_url"],
+                "title": self.acts[self.editions[name]["act_id"]]["title"],
+            } for name in sorted(family_editions[family["id"]])]
+        registries = [dict(row) for row in REGISTRIES]
+        registries[-1]["source_url"] = self.editions["trois.html"]["source_url"]
+        return {"schema_version": 1, "observed_on": "2026-11-30", "acts": self.acts, "editions": self.editions,
+                "families": families, "rules": self.rules, "unindexed": self.omissions, "document_registries": registries}
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("sources", type=Path)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    result = CorpusBuilder(args.sources).build()
+    args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
+    print({f["id"]: f["rule_count"] for f in result["families"]}, "unindexed", len(result["unindexed"]))
