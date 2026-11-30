@@ -1,6 +1,6 @@
 import { parseManualDutyPercent } from '../../utils/dutyRate';
 import React from 'react';
-import { initialLocalInputs, LocalQuoteInputs, localQuoteFields } from './LocalQuoteInputs';
+import { initialLocalInputs, LocalQuoteInputs, localQuoteFields, type InvoiceMeasure } from './LocalQuoteInputs';
 import { Calculator } from 'lucide-react';
 import {
   fetchPaymentQuote,
@@ -64,9 +64,10 @@ type Props = {
   description?: string;
   className?: string;
   localPreview?: boolean;
+  invoiceMeasure?: InvoiceMeasure;
 };
 
-export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, className, localPreview = false }) => {
+export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, className, localPreview = false, invoiceMeasure }) => {
   const [customsValue, setCustomsValue] = React.useState(localPreview ? '' : '100000');
   const [formula, setFormula] = React.useState(initialLocalInputs);
   const [manualDuty, setManualDuty] = React.useState('');
@@ -157,7 +158,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
                 <option value="CNY">CNY</option>
               </select>
             </label>
-            {localPreview && <LocalQuoteInputs data={formula} invoice={currency} set={setFormula} />}
+            {localPreview && <LocalQuoteInputs data={formula} invoice={currency} set={next => { setQuote(null); setError(null); setFormula(next); }} source={invoiceMeasure} />}
             {localPreview && formula.mode !== 'specific' && <label className="block text-xs">
               <span className="mb-1 block font-medium text-slate-700">Ручная ставка пошлины, %</span>
               <input inputMode="decimal" value={manualDuty} onChange={e => setManualDuty(e.target.value)}

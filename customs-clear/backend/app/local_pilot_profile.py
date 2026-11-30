@@ -61,7 +61,9 @@ def restore_local_drafts(previous: Path, current: Path) -> None:
         if src.execute("SELECT type FROM sqlite_schema WHERE name='draft_lines'").fetchall() != [("table",)]:
             raise ValueError("Unexpected draft table")
         columns = tuple(r[1] for r in src.execute("PRAGMA table_info(draft_lines)"))
-        if columns not in (base, (*base, "clarification")) or src.execute("PRAGMA quick_check").fetchone() != ("ok",):
+        clarified = (*base, "clarification")
+        priced = (*clarified, "unit_price", "line_total", "currency")
+        if columns not in (base, clarified, priced) or src.execute("PRAGMA quick_check").fetchone() != ("ok",):
             raise ValueError("Unrecognized or damaged local drafts")
         if dst.execute("SELECT 1 FROM draft_lines LIMIT 1").fetchone():
             raise ValueError("Fresh pilot drafts expected")

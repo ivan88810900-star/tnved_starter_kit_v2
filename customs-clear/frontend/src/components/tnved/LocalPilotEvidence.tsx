@@ -1,5 +1,5 @@
 import { LocalNormativeCheck } from './LocalNormativeCheck';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import React from 'react';
 import { localDutyDisplay } from './localDutyDisplay';
 import { api } from '../../api/client';
@@ -9,13 +9,14 @@ type Rate = {
   syntax_status: string; legal_status: string; page_number: number; line_number: number;
   source_url: string; source_revision: string; pdf_sha256: string;
   display?: {text: string; note: string; limitation?: string | null};
-  source_notes?: {label: string; page: number; scope: string; limitation?: string | null}[];
+  source_notes?: {label: string; page: number; scope: string; limitation?: string | null; source_url?: string; source_pdf_sha256?: string}[];
 };
 type Act = { act_code: string; short_name: string; full_title: string; source_revision: string; source_url: string };
 
 type Props = React.PropsWithChildren<{ code: string; simplified: boolean; canCalculate: boolean }>;
 
 export function LocalPilotEvidence({ code, simplified, children, canCalculate }: Props) {
+  const { state } = useLocation();
   const [rate, setRate] = React.useState<Rate | null>();
   const [failed, setFailed] = React.useState(false);
   const [attempt, setAttempt] = React.useState(0);
@@ -58,7 +59,7 @@ export function LocalPilotEvidence({ code, simplified, children, canCalculate }:
           <p className="mt-1 text-xs text-cargo-mid">Справочно · применимость не подтверждена.</p>
         </div>}
     </div>
-    {canCalculate && <Link className="inline-block font-medium text-cargo-trust underline" to={`/calculator?code=${code}`}>
+    {canCalculate && <Link className="inline-block font-medium text-cargo-trust underline" to={`/calculator?code=${code}`} state={state?.invoiceSelection ? {invoiceSelection: state.invoiceSelection} : undefined}>
       Открыть калькулятор
     </Link>}
     <details className="border-t border-cargo-border pt-3">
@@ -74,7 +75,7 @@ export function LocalPilotEvidence({ code, simplified, children, canCalculate }:
           <a className="underline" href={rate.source_url.split('#')[0] + '#page=' + rate.page_number} target="_blank" rel="noreferrer">PDF ЕЭК, стр. {rate.page_number}</a>
           {rate.display?.limitation && <p>{rate.display.limitation}</p>}
           {rate.source_notes?.map(note => <p key={note.label}>
-            <a className="underline" href={rate.source_url.split('#')[0] + '#page=' + note.page} target="_blank" rel="noreferrer">{note.label}</a>
+            <a className="underline" href={note.source_url || rate.source_url.split('#')[0] + '#page=' + note.page} target="_blank" rel="noreferrer">{note.label}</a>
             {note.limitation && <> · {note.limitation}</>}
           </p>)}
           {rate.pdf_sha256 === 'bbf3618a251f6f77ba04ae264c655f195650c8fe1935c7a891e3a16738c89b96' && <ul aria-label="Примечания раздела XI">

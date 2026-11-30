@@ -168,7 +168,7 @@ def create_app():
                     row["display"] = {"text": style["display"], "note": style["marker"] or "",
                                       "limitation": style["limitation"]}
                     row["source_notes"] = [
-                        {key: note[key] for key in ("label", "page", "scope", "limitation")}
+                        {key: note[key] for key in ("label", "page", "scope", "limitation", "source_url", "source_pdf_sha256") if key in note}
                         for note in doc["notes"] if note["scope"] != "code_prefixes"
                         or any(code.startswith(prefix) for prefix in note["prefixes"])
                     ]

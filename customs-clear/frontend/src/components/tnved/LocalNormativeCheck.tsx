@@ -6,7 +6,15 @@ import { api } from '../../api/client';
 type ArchiveAct = { act_code: string; short_name: string; source_revision: string };
 type RuleMatch = { id: string; family: string; description: string; code_expression: string; conditions: string; exceptions?: string | null;
   document_types: string[]; document_expression?: string | null; locator: string; source_url: string; act_title: string; edition: string; valid_from?: string | null; valid_to?: string | null };
-type RuleCorpus = { match_count: number; matches: RuleMatch[] };
+type SourceEntry = { id: string; title: string; jurisdiction: string; published?: string | null;
+  adopted?: string | null; effective_from?: string | null; effective_rule?: string | null; locator: string; source_url: string;
+  operation_date_status: string; observed_on?: string; public_record?: {registry_id: string; designation: string; nice_class: string; protection_until: string} };
+type RuleCorpus = { match_count: number; matches: RuleMatch[]; families?: { id: string; source_journal?: {scope: string; limitation: string; entries: SourceEntry[]} }[] };
+const sourceDateLabels: Record<string, string> = {
+  DATE_UNKNOWN: 'дата не установлена', BEFORE_PUBLICATION: 'до публикации', PENDING_EFFECT: 'до вступления в силу',
+  BOUNDARY_REQUIRES_CONFIRMATION: 'границу действия нужно подтвердить', WITHIN_SOURCE_WINDOW: 'в пределах дат источника',
+  BEFORE_SNAPSHOT: 'до даты выписки', ON_SNAPSHOT: 'на дату выписки', AFTER_SNAPSHOT: 'после даты выписки',
+};
 type Block = { rule_corpus?: RuleCorpus; hs_code: string; assessment: string; empty_message: string; notes: string[]; archive_acts: ArchiveAct[]; product_review?: { product_documents: { comparison?: string }; edition: { scope_limit?: string; scope?: {locator: string; source_url: string}; decisions: { number: number; label?: string; general_effective_date?: string | null; source_url: string }[]; limit: string }; questions: string[]; source_routes: { document_type: string; condition: string; locator: string; source_url: string }[] } };
 type Reply = { items: { normative_block: Block }[] };
 
@@ -190,6 +198,24 @@ export function LocalNormativeCheck({ code }: { code: string }) {
             </li>)}</ul>
           </details> : <p>В подключённых перечнях совпадений по коду нет. Покрытие требований неполное.</p>}
         </section>}
+        {block.rule_corpus?.families?.some(f => f.source_journal?.entries.length) && <details>
+          <summary className="cursor-pointer">Редакции актов и открытые выписки</summary>
+          {block.rule_corpus.families.map(f => f.source_journal && <section key={f.id} className="mt-3">
+            <h4 className="font-medium">{f.source_journal.scope}</h4>
+            <p>{f.source_journal.limitation}</p>
+            <ul className="mt-2 space-y-2">{f.source_journal.entries.map(e => <li key={e.id}>
+              <strong>{e.title}</strong> · {e.jurisdiction}
+              {e.observed_on && <p>Выписка от {e.observed_on}</p>}
+              {e.published && <p>Опубликовано {e.published}</p>}
+              {e.effective_from && <p>Вступление в силу · {e.effective_from}</p>}
+              {e.effective_rule && <p>{e.effective_rule}</p>}
+              {e.public_record && <p>{e.public_record.designation} · № {e.public_record.registry_id} · класс МКТУ {e.public_record.nice_class}
+                {e.public_record.protection_until && <> · срок защиты по выписке до {e.public_record.protection_until}</>}</p>}
+              <p>Дата операции относительно источника · {sourceDateLabels[e.operation_date_status] ?? 'требует проверки'}</p>
+              {e.source_url.startsWith('https://') && <a className="underline" href={e.source_url} rel="noreferrer" target="_blank">{e.locator}</a>}
+            </li>)}</ul>
+          </section>)}
+        </details>}
         {block.notes.map(note => <p key={note}>{note}</p>)}
         {block.product_review && <section className="space-y-2">
           {block.product_review.product_documents.comparison === 'NUMBER_MATCH_ONLY' && <p>Номер найден в локальной выписке. Соответствие документа товару и поставке требует проверки.</p>}

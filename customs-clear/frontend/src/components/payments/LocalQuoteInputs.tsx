@@ -34,7 +34,15 @@ export function localQuoteFields(data: LocalInputs, invoice: string, percent?: n
   };
 }
 
-export function LocalQuoteInputs({data, invoice, set}: {data: LocalInputs; invoice: string; set: (next: LocalInputs) => void}) {
+export type InvoiceMeasure = { quantity: number | null; unit: string };
+const invoiceUnits: Record<string, Unit> = {
+  'шт': 'pcs', 'шт.': 'pcs', pcs: 'pcs', 'кг': 'kg', kg: 'kg', 'т': 't', t: 't',
+  'л': 'l', l: 'l', 'м2': 'm2', 'м²': 'm2', m2: 'm2', 'м3': 'm3', 'м³': 'm3', m3: 'm3',
+};
+
+export function LocalQuoteInputs({data, invoice, set, source}: {data: LocalInputs; invoice: string; set: (next: LocalInputs) => void; source?: InvoiceMeasure}) {
+  const canUseQuantity = source?.quantity != null && Number.isFinite(source.quantity) && source.quantity > 0
+    && invoiceUnits[source.unit.trim().toLowerCase()] === data.unit;
   const change = <K extends keyof LocalInputs>(key: K, value: LocalInputs[K]) => set({...data, [key]: value});
   return <>
     <label>Форма ручной ставки<select className="cc-input block" value={data.mode} onChange={e => change('mode', e.target.value as Mode)}>
@@ -44,9 +52,12 @@ export function LocalQuoteInputs({data, invoice, set}: {data: LocalInputs; invoi
       <label>Сумма за единицу<input className="cc-input block" inputMode="decimal" value={data.amount} onChange={e => change('amount', e.target.value)} /></label>
       <label>Валюта ставки<select className="cc-input block" value={data.rateCurrency} onChange={e => change('rateCurrency', e.target.value)}>
         {['RUB','USD','EUR','CNY'].map(c => <option key={c}>{c}</option>)}</select></label>
-      <label>Единица ставки<select className="cc-input block" value={data.unit} onChange={e => change('unit', e.target.value as Unit)}>
+      <label>Единица ставки<select className="cc-input block" value={data.unit} onChange={e => set({...data, unit: e.target.value as Unit, measure: ''})}>
         {Object.entries(units).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       <label>Количество для ставки, {units[data.unit]}<input className="cc-input block" inputMode="decimal" value={data.measure} onChange={e => change('measure', e.target.value)} /></label>
+      {canUseQuantity && <button type="button" className="text-sm underline" onClick={() => change('measure', String(source?.quantity))}>
+        {data.unit === 'kg' ? 'Подтвердить массу нетто' : 'Использовать количество из инвойса'} · {source?.quantity} {source?.unit}
+      </button>}
     </>}
     {currencies(data, invoice).map(c => <label key={c}>Ручной курс в рублях за 1 {c}
       <input className="cc-input block" inputMode="decimal" value={data.fx[c] || ''} onChange={e => change('fx', {...data.fx, [c]:e.target.value})}/></label>)}
