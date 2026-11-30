@@ -51,6 +51,8 @@ def check(port, config, root):
         codes.extend(["5001000000", "5007100000", "5007901000", "5007909000"])
     if "51" in config["partitioned_chapters"]:
         codes.extend(["5101110001", "5105290000", "5111110000", "5113000000"])
+    if "52" in config["partitioned_chapters"]:
+        codes.extend(["5201001000", "5205220000", "5207100000", "5208410000", "5209420000", "5211420000", "5212259000"])
     for code in codes:
         if code[:2] in pins["chapters"]:
             entry = pins["chapters"][code[:2]]

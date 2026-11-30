@@ -1,7 +1,7 @@
 {
   "catalog_and_rates": "evidence/2026-11-19-integration/r466/data",
   "additional_rates": "evidence/2026-11-23-ch37-pilot/r471/data",
-  "partitioned_rates": "evidence/2026-11-26-parallel/r487/ett/data",
+  "partitioned_rates": "evidence/2026-11-30-parallel/r488/ett/data",
   "partitioned_chapters": [
     "38",
     "39",
@@ -16,7 +16,8 @@
     "48",
     "49",
     "50",
-    "51"
+    "51",
+    "52"
   ],
   "frontend": "catalog-payments-worktree/customs-clear/frontend/dist"
 }
