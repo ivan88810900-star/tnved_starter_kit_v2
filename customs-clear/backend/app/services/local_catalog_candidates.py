@@ -21,14 +21,35 @@ _IDENTIFIERS = re.compile(r"\b(?:арт(?:икул)?\.?|модель)\s*[:№#-]
 _NEGATION = re.compile(r"\b(?:не|нет|без|кроме|исключая|not|without|except)\b", re.I)
 
 
+# A genitive adjective and an inflected property name describe a value, such
+# as a weave or density. Neither supplies the noun that the value qualifies.
+_PROPERTY_PHRASE = re.compile(
+    r"(?:[а-я-]+(?:ого|его|ой|ей|ых|их)\s+)+"
+    r"[а-я-]+(?:ения|ания|ости|ести|ины|оты|изны)$"
+)
+_ADJECTIVE = re.compile(r"(?:ая|ое|ые|ий|ый|ой|яя|ее|ие)$")
+
+
+def _normalize_title(text: str) -> str:
+    return " ".join(text.casefold().replace("ё", "е").split()).strip(" :")
+
+
+def _qualifier(normalized: str) -> bool:
+    words = _words(normalized)
+    return bool(
+        _PROPERTY_PHRASE.fullmatch(normalized)
+        or (":" not in normalized and re.match(r"^(?:из|для|с|со|без)\s+", normalized))
+        or (len(words) >= 2 and all(_ADJECTIVE.search(word) for word in words))
+    )
+
+
 def _specific_title(text: str) -> str | None:
     """An official title can anchor a product; a bare qualifier cannot."""
-    normalized = " ".join(text.casefold().replace("ё", "е").split()).strip(" :")
+    normalized = _normalize_title(text)
     words = _words(normalized)
     if len(words) < 2 or re.match(r"^(?:из|для|в|с|со|без|кроме|прочие)\b", normalized):
         return None
-    adjective = re.compile(r"(?:ая|ое|ые|ий|ый|ой|яя|ее|ие)$")
-    if all(adjective.search(word) or word in _GENERIC for word in words):
+    if _qualifier(normalized) or all(word in _GENERIC for word in words):
         return None
     return normalized
 
@@ -49,6 +70,7 @@ class CatalogCandidateIndex:
     def __init__(self, rows, positive_label):
         self.rows = []
         self.titles = defaultdict(list)
+        self.qualifiers = set()
         self.postings = defaultdict(dict)
         label_words = lru_cache(maxsize=None)(lambda label: set(map(_stem, _words(positive_label(label)))))
         for code, label, path in rows:
@@ -57,6 +79,8 @@ class CatalogCandidateIndex:
             title = _specific_title(label)
             if title:
                 self.titles[title].append(document)
+            elif _qualifier(_normalize_title(label)):
+                self.qualifiers.add(_normalize_title(label))
             for depth, name in enumerate(path[1:], 1):
                 # Closer labels are stronger evidence. Mark names from broad
                 # enumerations below short, dedicated labels at the same depth.
@@ -82,6 +106,14 @@ class CatalogCandidateIndex:
                  ORDER BY n.source_order"""
         with closing(sqlite3.connect(filename.resolve().as_uri()+"?mode=ro",uri=True)) as db:
             return cls(((code,label,json.loads(path)) for code,label,path in db.execute(sql)),positive_label)
+
+    def needs_product_name(self, text: str) -> bool:
+        name = _normalize_title(text)
+        # An attested bare leaf can ask for its governing subject. A longer
+        # free description may start with a purpose yet still name the item.
+        if name in self.qualifiers or _PROPERTY_PHRASE.fullmatch(name):
+            return True
+        return len(name.split()) == 2 and re.match(r"^(?:из|для|без)\s+", name) is not None
 
     def _prefix(self, prefix: str) -> dict[int,int]:
         if prefix in self.postings:
@@ -126,7 +158,7 @@ class CatalogCandidateIndex:
 
     def search(self, text: str, limit: int=40) -> tuple[list[dict],bool]:
         text = _IDENTIFIERS.sub(" ",text)
-        if _NEGATION.search(text) or re.search(r"\d",text):
+        if _NEGATION.search(text) or re.search(r"\d",text) or self.needs_product_name(text):
             return [],False
         words = list(dict.fromkeys(_words(text)))
         if not words or len(words)>12 or all(w in _GENERIC for w in words):
@@ -169,11 +201,17 @@ class CatalogCandidateIndex:
         ranked = sorted(common,key=lambda doc:(-sum(c[doc][0] for c in choices),self.rows[doc]["code"]))
         # Rank a complete, verbatim product title above indirect vocabulary
         # matches. Keep every homonymous leaf available for a tree question.
-        direct = self.titles.get(_specific_title(text), ())
+        direct = set(self.titles.get(_specific_title(text), ()))
         if direct:
-            ranked = list(dict.fromkeys([*direct, *ranked]))
+            # Preserve the existing order among ranked homonyms. Append other
+            # exact leaves after them so the question can reach every parent.
+            earlier = set(ranked)
+            exact = [doc for doc in ranked if doc in direct]
+            exact.extend(sorted(direct - earlier, key=lambda doc: self.rows[doc]["code"]))
+            ranked = exact + [doc for doc in ranked if doc not in direct]
+        retained = max(limit, len(direct))
         result = []
-        for doc in ranked[:limit]:
+        for doc in ranked[:retained]:
             row = self.rows[doc]
             vocabulary = [w for label in reversed(row["path"][1:]) for w in _words(label)]
             if doc in direct:
@@ -188,7 +226,7 @@ class CatalogCandidateIndex:
                     reason = source + " → " + " ".join(words)
                 reasons.append(reason)
             result.append({**row, "evidence": reasons})
-        return result,len(ranked)>limit
+        return result, len(ranked) > retained
 
 
 def read_label_text(content: bytes) -> str:
