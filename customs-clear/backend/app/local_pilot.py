@@ -83,6 +83,22 @@ def create_app():
     catalog_identity = file_identity(catalog_path)
     catalog = create_recovery_app(catalog_path, PINS["catalog"], Path(os.environ["TNVED_RECOVERY_FRONTEND"]))
     rate_parts = verified_rate_parts(data)
+    displays = {}
+    if any(os.environ.get("TARIFF_PILOT_REVIEWED_" + key) for key in ("MANIFEST", "SHA256", "DIRECTORY")):
+        from .services.local_ett_manifest import load_display_manifest, load_reviewed_packages
+
+        manifest = Path(os.environ["TARIFF_PILOT_REVIEWED_MANIFEST"])
+        fingerprint = os.environ["TARIFF_PILOT_REVIEWED_SHA256"]
+        directory = Path(os.environ["TARIFF_PILOT_REVIEWED_DIRECTORY"]).resolve(strict=True)
+        chapters = load_reviewed_packages(manifest, fingerprint, directory)
+        displays = load_display_manifest(manifest, fingerprint)
+        for chapter, item in chapters.items():
+            if chapter in rate_parts:
+                raise ValueError("duplicate chapter in reviewed manifest")
+            rate_parts[chapter] = [
+                (part["first"], part["last"], directory / part["file"], verify(directory / part["file"], part["sha256"]))
+                for part in item["parts"]
+            ]
     # The production reader sets SQLite WAL pragmas. Give it its own disposable
     # copy of the public registry table, without job tables, users or client data.
     registry = data / "public-acts.sqlite"
@@ -139,7 +155,24 @@ def create_app():
                 ).fetchall()
                 if len(rows) > 1:
                     raise ValueError("Multiple candidates")
-                return {"rate": dict(rows[0]) if rows else None}
+                if not rows:
+                    return {"rate": None}
+                row = dict(rows[0])
+                doc = displays.get(row["pdf_sha256"])
+                if doc is not None:
+                    style = doc["rates"].get(code)
+                    if not style or (style["raw"], style["unit"], style["page"]) != (
+                        row["original_duty_text"], row["original_supplementary_unit"], row["page_number"]
+                    ):
+                        raise ValueError("Display entry differs from the source row")
+                    row["display"] = {"text": style["display"], "note": style["marker"] or "",
+                                      "limitation": style["limitation"]}
+                    row["source_notes"] = [
+                        {key: note[key] for key in ("label", "page", "scope", "limitation")}
+                        for note in doc["notes"] if note["scope"] != "code_prefixes"
+                        or any(code.startswith(prefix) for prefix in note["prefixes"])
+                    ]
+                return {"rate": row}
         except (OSError, sqlite3.Error, ValueError) as error:
             raise HTTPException(503, "Требуется проверить локальную копию партии ЕТТ") from error
 
@@ -177,6 +210,8 @@ def create_app():
             reader_age_years: Annotated[int, Field(strict=True, ge=0, le=18)] | None = None
             textile_use: Literal["unknown", "adult_clothing", "child_clothing", "technical"] = "unknown"
             textile_stage: Literal["unknown", "finished_fabric_roll", "greige_for_finishing", "raw_fibre", "finished_article"] = "unknown"
+            operation_direction: Literal["unknown", "import", "export"] = "unknown"
+            operation_date: date | None = None
             textile_release_date: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")] | None = None
             tableware_use: Literal["unknown", "child_food_glass", "child_drinking_cup"] = "unknown"
             tableware_age: Literal["unknown", "under_3", "over_3", "exactly_3", "adult"] = "unknown"
@@ -199,6 +234,7 @@ def create_app():
                     raise HTTPException(422, issue["message"])
                 return archive_normative_block(
                     code, item.description, country=item.country,
+                    operation_direction=item.operation_direction, operation_date=item.operation_date,
                     permits=[permit.model_dump() for permit in item.permits],
                     tableware_use=item.tableware_use, tableware_age=item.tableware_age,
                     publication_kind=item.publication_kind, reader_age_years=item.reader_age_years,

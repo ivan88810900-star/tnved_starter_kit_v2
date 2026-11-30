@@ -4,7 +4,10 @@ import { loginCompleted, openLoginDialog } from '../AuthBar';
 import { api } from '../../api/client';
 
 type ArchiveAct = { act_code: string; short_name: string; source_revision: string };
-type Block = { hs_code: string; assessment: string; empty_message: string; notes: string[]; archive_acts: ArchiveAct[]; product_review?: { product_documents: { comparison?: string }; edition: { scope_limit?: string; scope?: {locator: string; source_url: string}; decisions: { number: number; label?: string; general_effective_date?: string | null; source_url: string }[]; limit: string }; questions: string[]; source_routes: { document_type: string; condition: string; locator: string; source_url: string }[] } };
+type RuleMatch = { id: string; family: string; description: string; code_expression: string; conditions: string; exceptions?: string | null;
+  document_types: string[]; locator: string; source_url: string; act_title: string; edition: string; valid_from?: string | null; valid_to?: string | null };
+type RuleCorpus = { match_count: number; matches: RuleMatch[] };
+type Block = { rule_corpus?: RuleCorpus; hs_code: string; assessment: string; empty_message: string; notes: string[]; archive_acts: ArchiveAct[]; product_review?: { product_documents: { comparison?: string }; edition: { scope_limit?: string; scope?: {locator: string; source_url: string}; decisions: { number: number; label?: string; general_effective_date?: string | null; source_url: string }[]; limit: string }; questions: string[]; source_routes: { document_type: string; condition: string; locator: string; source_url: string }[] } };
 type Reply = { items: { normative_block: Block }[] };
 
 export function LocalNormativeCheck({ code }: { code: string }) {
@@ -21,6 +24,8 @@ export function LocalNormativeCheck({ code }: { code: string }) {
   const [publication, setPublication] = useState('unknown');
   const [readerAge, setReaderAge] = useState('');
   const ageValid = readerAge === '' || (/^\d{1,2}$/.test(readerAge) && Number(readerAge) <= 18);
+  const [direction, setDirection] = useState('unknown');
+  const [operationDate, setOperationDate] = useState('');
   const [country, setCountry] = useState('');
   const [documentType, setDocumentType] = useState('СГР');
   const [documentNumber, setDocumentNumber] = useState('');
@@ -36,7 +41,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     setBlock(undefined);
     setMessage('');
     try {
-      const { data } = await api.post<Reply>('/non_tariff/normative-block', { items: [{ hs_code: code, description: description.trim(),
+      const { data } = await api.post<Reply>('/non_tariff/normative-block', { items: [{ hs_code: code, description: description.trim(), operation_direction: direction, operation_date: operationDate || null,
         ...(code.startsWith('7013') && { tableware_use: tablewareUse, tableware_age: age }),
         ...(isCottonTwill && { textile_use: textileUse, textile_stage: textileStage, textile_release_date: textileDate || null }),
         ...(asksProductKind && { publication_kind: publication, reader_age_years: readerAge === '' ? null : Number(readerAge) }),
@@ -55,7 +60,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     } finally {
       setBusy(false);
     }
-  }, [code, description, country, documentType, documentNumber, tablewareUse, age, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
+  }, [code, description, direction, operationDate, country, documentType, documentNumber, tablewareUse, age, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
 
   useEffect(() => {
     if (!needsLogin) return;
@@ -138,7 +143,13 @@ export function LocalNormativeCheck({ code }: { code: string }) {
         </select>
       </label>}
     </fieldset>}
-    <details><summary className="cursor-pointer">Страна и реквизиты для проверки</summary>
+    <details><summary className="cursor-pointer">Операция, страна и реквизиты для проверки</summary>
+      <label className="mt-2 block">Направление операции<select className="cc-input mt-1 block" value={direction} disabled={busy}
+        onChange={e => {setDirection(e.target.value); clearAssessment();}}>
+        <option value="unknown">Не указано</option><option value="import">Ввоз</option><option value="export">Вывоз</option>
+      </select></label>
+      <label className="mt-2 block">Дата операции<input className="cc-input mt-1 block" type="date" value={operationDate} disabled={busy}
+        onChange={e => {setOperationDate(e.target.value); clearAssessment();}} /></label>
       <div className="mt-2 space-y-2">
         <label className="block">Страна происхождения
           <input className="cc-input mt-1 w-full" maxLength={100} value={country} disabled={busy} onChange={e => { setCountry(e.target.value); clearAssessment(); }} />
@@ -162,6 +173,18 @@ export function LocalNormativeCheck({ code }: { code: string }) {
       {message && <p>{message}{needsLogin && <> <button type="button" className="underline" onClick={openLoginDialog}>Войти и проверить</button></>}</p>}
       {block && <>
         <p className="font-medium">{block.empty_message}</p>
+        {block.rule_corpus && <section aria-label="Совпадения с нормативными перечнями">
+          {block.rule_corpus.match_count > 0 ? <details>
+            <summary className="cursor-pointer">Совпадения с перечнями ({block.rule_corpus.match_count})</summary>
+            <p>Уточните описание, исключения и редакцию на дату операции.</p>
+            <ul className="space-y-2">{block.rule_corpus.matches.map(rule => <li key={rule.id}>
+              <strong>{rule.description}</strong> · {rule.code_expression}
+              <p>{rule.conditions}</p>{rule.exceptions && <p>Исключения · {rule.exceptions}</p>}
+              {rule.document_types.length > 0 && <p>{rule.document_types.join(', ')}</p>}
+              {rule.source_url.startsWith('https://') && <a className="underline" href={rule.source_url} target="_blank" rel="noreferrer">{rule.act_title} · {rule.locator}</a>}
+            </li>)}</ul>
+          </details> : <p>В подключённых перечнях совпадений по коду нет. Покрытие требований неполное.</p>}
+        </section>}
         {block.notes.map(note => <p key={note}>{note}</p>)}
         {block.product_review && <section className="space-y-2">
           {block.product_review.product_documents.comparison === 'NUMBER_MATCH_ONLY' && <p>Номер найден в локальной выписке. Соответствие документа товару и поставке требует проверки.</p>}

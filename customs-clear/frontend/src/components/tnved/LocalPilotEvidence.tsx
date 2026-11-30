@@ -8,6 +8,8 @@ type Rate = {
   hs_code: string; original_duty_text: string; original_supplementary_unit: string;
   syntax_status: string; legal_status: string; page_number: number; line_number: number;
   source_url: string; source_revision: string; pdf_sha256: string;
+  display?: {text: string; note: string; limitation?: string | null};
+  source_notes?: {label: string; page: number; scope: string; limitation?: string | null}[];
 };
 type Act = { act_code: string; short_name: string; full_title: string; source_revision: string; source_url: string };
 
@@ -40,7 +42,7 @@ export function LocalPilotEvidence({ code, simplified, children, canCalculate }:
     }
     return () => controller.abort();
   }, [query]);
-  const duty = rate && localDutyDisplay(rate.original_duty_text, rate.pdf_sha256);
+  const duty = rate && (rate.display ?? localDutyDisplay(rate.original_duty_text, rate.pdf_sha256));
   const unit = rate?.original_supplementary_unit.trim();
   return <section aria-label="Локальные источники" className="space-y-4">
     <div className="rounded-lg border border-cargo-border p-4">
@@ -70,6 +72,11 @@ export function LocalPilotEvidence({ code, simplified, children, canCalculate }:
           {duty.note && <p>Сноска {duty.note} относится к ставке. Условия её применения не проверены.</p>}
           <p>Редакция {rate.source_revision} · строка {rate.line_number} · {rate.legal_status}</p>
           <a className="underline" href={rate.source_url.split('#')[0] + '#page=' + rate.page_number} target="_blank" rel="noreferrer">PDF ЕЭК, стр. {rate.page_number}</a>
+          {rate.display?.limitation && <p>{rate.display.limitation}</p>}
+          {rate.source_notes?.map(note => <p key={note.label}>
+            <a className="underline" href={rate.source_url.split('#')[0] + '#page=' + note.page} target="_blank" rel="noreferrer">{note.label}</a>
+            {note.limitation && <> · {note.limitation}</>}
+          </p>)}
           {rate.pdf_sha256 === 'bbf3618a251f6f77ba04ae264c655f195650c8fe1935c7a891e3a16738c89b96' && <ul aria-label="Примечания раздела XI">
             <li><a className="underline" href={rate.source_url.split('#')[0] + '#page=1'} target="_blank" rel="noreferrer">Примечания к разделу XI (1–15)</a></li>
             <li><a className="underline" href={rate.source_url.split('#')[0] + '#page=6'} target="_blank" rel="noreferrer">Примечания к субпозициям раздела XI (1–2)</a></li>

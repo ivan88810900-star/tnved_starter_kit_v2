@@ -1177,7 +1177,7 @@ def _resolve_antidumping(
     raise AssertionError("unreachable antidumping type")
 
 
-def compute_payments(payload: dict[str, Any]) -> dict[str, Any]:
+def compute_payments(payload: dict[str, Any], *, preview_rule: _FallbackDutyRule | None = None) -> dict[str, Any]:
     manual_duty_rate = _manual_nonnegative_number(
         payload, "duty_rate", "Ручная ставка пошлины"
     )
@@ -1205,7 +1205,7 @@ def compute_payments(payload: dict[str, Any]) -> dict[str, Any]:
     )
     assert freight is not None
     country = str(payload.get("country") or "").upper().strip() or None
-    manual_duty_rate_supplied = manual_duty_rate is not None
+    manual_duty_rate_supplied = manual_duty_rate is not None or preview_rule is not None
 
     # Геополитика: эмбарго и подмена ставки (geo_special_duties)
     geo_meta: dict[str, Any] = {
@@ -1323,7 +1323,11 @@ def compute_payments(payload: dict[str, Any]) -> dict[str, Any]:
     )
 
     # Duty (структурированные правила hs_duty_rules + fallback на историческую ставку)
-    if manual_duty_rate is not None:
+    if preview_rule is not None:
+        if manual_duty_rate is not None:
+            raise ValueError("Укажите только одну форму ручной пошлины")
+        duty_rule, duty_rule_match_len = preview_rule, 0
+    elif manual_duty_rate is not None:
         # Manual override is authoritative for this calculation. Do not parse or
         # admit an otherwise unused automatic rule/source value.
         duty_rule, duty_rule_match_len = None, 0
@@ -1349,7 +1353,7 @@ def compute_payments(payload: dict[str, Any]) -> dict[str, Any]:
     tariff_pref = get_tariff_preference(country) if country else None
     tariff_pref_meta: dict[str, Any] = {"applied": False}
     user_duty_rate = manual_duty_rate
-    if tariff_pref and user_duty_rate is None and geo_meta.get("duty_override_rate") is None:
+    if tariff_pref and preview_rule is None and user_duty_rate is None and geo_meta.get("duty_override_rate") is None:
         coeff = tariff_pref.duty_coefficient
         if coeff != 1.0:
             duty = duty * coeff
@@ -1643,7 +1647,9 @@ def compute_payments(payload: dict[str, Any]) -> dict[str, Any]:
         "antidumping_status": antidumping_status,
     }
 
-    if manual_duty_rate_supplied:
+    if preview_rule is not None:
+        duty_basis = "Предварительный расчёт по формуле, введённой пользователем."
+    elif manual_duty_rate_supplied:
         percent = str(duty_rate).removesuffix(".0").replace(".", ",")
         duty_basis = f"Введённая вручную ставка пошлины {percent} %."
     elif geo_meta.get("duty_override_applied"):

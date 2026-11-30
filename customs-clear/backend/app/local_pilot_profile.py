@@ -87,7 +87,7 @@ def main():
     if not 1 <= args.port <= 65535:
         parser.error("invalid loopback port")
     config = json.loads(args.config.read_text())
-    if set(config) != set(PATH_FIELDS) | {"partitioned_chapters"}:
+    if set(config) - {"reviewed_packages"} != set(PATH_FIELDS) | {"partitioned_chapters"}:
         parser.error("unexpected pilot configuration")
     env = {
         "PATH": "/usr/bin:/bin",
@@ -102,6 +102,13 @@ def main():
         if not path.is_dir():
             parser.error(f"expected a directory for {field}")
         env[variable] = str(path)
+    if "reviewed_packages" in config:
+        reviewed = config["reviewed_packages"]
+        if set(reviewed) != {"directory", "manifest", "sha256"}:
+            parser.error("invalid reviewed package configuration")
+        env["TARIFF_PILOT_REVIEWED_DIRECTORY"] = str((args.root / reviewed["directory"]).resolve(strict=True))
+        env["TARIFF_PILOT_REVIEWED_MANIFEST"] = str((args.root / reviewed["manifest"]).resolve(strict=True))
+        env["TARIFF_PILOT_REVIEWED_SHA256"] = reviewed["sha256"]
     if not (Path(env["TNVED_RECOVERY_FRONTEND"]) / "index.html").is_file():
         parser.error("build the local pilot frontend first")
     env["TARIFF_PILOT_PARTITIONED_CHAPTERS"] = ",".join(config["partitioned_chapters"])

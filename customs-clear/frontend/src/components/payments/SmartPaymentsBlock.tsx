@@ -1,5 +1,6 @@
 import { parseManualDutyPercent } from '../../utils/dutyRate';
 import React from 'react';
+import { initialLocalInputs, LocalQuoteInputs, localQuoteFields } from './LocalQuoteInputs';
 import { Calculator } from 'lucide-react';
 import {
   fetchPaymentQuote,
@@ -67,6 +68,7 @@ type Props = {
 
 export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, className, localPreview = false }) => {
   const [customsValue, setCustomsValue] = React.useState(localPreview ? '' : '100000');
+  const [formula, setFormula] = React.useState(initialLocalInputs);
   const [manualDuty, setManualDuty] = React.useState('');
   const [currency, setCurrency] = React.useState('RUB');
   const [country, setCountry] = React.useState('');
@@ -90,7 +92,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
     try {
       const payload = {
         hs_code: hsCode,
-        duty_rate: localPreview ? parseManualDutyPercent(manualDuty) : undefined,
+        ...(localPreview ? localQuoteFields(formula, currency, formula.mode === 'specific' ? undefined : parseManualDutyPercent(manualDuty)) : {}),
         customs_value: value,
         invoice_currency: currency.trim().toUpperCase() || 'RUB',
         country: country.trim().toUpperCase() || null,
@@ -109,7 +111,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
     } finally {
       setLoading(false);
     }
-  }, [hsCode, localPreview, manualDuty, customsValue, currency, country, quantity, description, isLiveAnimalCode, liveAnimalBreedingStatus]);
+  }, [hsCode, localPreview, formula, manualDuty, customsValue, currency, country, quantity, description, isLiveAnimalCode, liveAnimalBreedingStatus]);
 
   React.useEffect(() => {
     setQuote(null);
@@ -125,7 +127,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
           <h3 className="text-sm font-bold uppercase tracking-wide text-blue-800">Расчёт платежей</h3>
         </div>
         <p className="mb-4 text-xs text-slate-600">
-          {localPreview ? 'Ставка из справочника не подставляется автоматически. Для предварительного расчёта можно указать процент вручную.'
+          {localPreview ? 'Ставка из справочника не подставляется автоматически. Для предварительного расчёта введите ставку и, при необходимости, курс на выбранную дату.'
             : 'Пошлина, НДС, таможенный сбор и акциз по указанной таможенной стоимости.'}
         </p>
 
@@ -144,7 +146,6 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
             <label className="block text-xs">
               <span className="mb-1 block font-medium text-slate-700">Валюта</span>
               <select
-                disabled={localPreview}
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
                 className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
@@ -155,7 +156,8 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
                 <option value="CNY">CNY</option>
               </select>
             </label>
-            {localPreview && <label className="block text-xs">
+            {localPreview && <LocalQuoteInputs data={formula} invoice={currency} set={setFormula} />}
+            {localPreview && formula.mode !== 'specific' && <label className="block text-xs">
               <span className="mb-1 block font-medium text-slate-700">Ручная ставка пошлины, %</span>
               <input inputMode="decimal" value={manualDuty} onChange={e => setManualDuty(e.target.value)}
                 placeholder="Например, 7,55" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />

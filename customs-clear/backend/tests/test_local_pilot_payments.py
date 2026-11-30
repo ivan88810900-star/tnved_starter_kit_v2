@@ -32,3 +32,28 @@ class CatalogProductSelectionTests(unittest.TestCase):
         with self.assertRaises(HTTPException) as missing:
             catalog_code_issue(self.store, "9900999987")
         self.assertEqual(missing.exception.status_code, 404)
+
+
+class LocalQuoteInputTests(unittest.TestCase):
+    def quote(self, **values):
+        from app.local_pilot_payments import LocalQuoteRequest
+        return LocalQuoteRequest(hs_code="5301100000", customs_value=2000, **values)
+
+    def test_foreign_value_requires_explicit_dated_fx(self):
+        from pydantic import ValidationError
+        for fields in ({}, {"manual_fx":{"USD":90}}, {"fx_date":"2026-11-20","manual_fx":{"USD":True}},
+                       {"fx_date":"2026-11-20","manual_fx":{"EUR":90}}, {"manual_fx":{"USD":0},"fx_date":"2026-11-20"}):
+            with self.subTest(fields=fields), self.assertRaises(ValidationError):
+                self.quote(invoice_currency="USD", **fields)
+        self.quote(invoice_currency="USD",manual_fx={"USD":90},fx_date="2026-11-20")
+
+    def test_specific_and_combined_operands_have_distinct_meaning(self):
+        from pydantic import ValidationError
+        rate = {"amount": 2, "currency":"RUB", "unit":"kg"}
+        for kind, percent in (("specific",10),("combined_add",None)):
+            with self.assertRaises(ValidationError):
+                self.quote(formula={**rate,"kind":kind,"percent":percent})
+        with self.assertRaises(ValidationError):
+            self.quote(duty_rate=2,formula={**rate,"kind":"specific"})
+        self.assertEqual(self.quote(formula={**rate,"kind":"combined_max","percent":7.5}).formula.label(),
+                         "7,5 % но не менее 2 RUB/кг")

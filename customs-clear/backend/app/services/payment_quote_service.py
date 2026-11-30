@@ -356,7 +356,7 @@ def _build_assumptions(payload: dict[str, Any], raw: dict[str, Any]) -> list[Pay
     return assumptions
 
 
-def build_payment_quote(payload: dict[str, Any]) -> PaymentQuoteResponse:
+def build_payment_quote(payload: dict[str, Any], *, preview_rule=None, preview_rates: dict[str, float] | None = None) -> PaymentQuoteResponse:
     """Собирает product-facing quote поверх compute_payments без изменения расчётной семантики."""
     hs_code = str(payload.get("hs_code") or "").strip()
     description = (
@@ -365,7 +365,7 @@ def build_payment_quote(payload: dict[str, Any]) -> PaymentQuoteResponse:
     invoice_currency = str(payload.get("invoice_currency") or "RUB").upper().strip()
     user_excise = float(payload["excise"]) if payload.get("excise") is not None else None
 
-    rates = get_rates_map()
+    rates = get_rates_map() if preview_rates is None else preview_rates
     if invoice_currency not in rates:
         raise ValueError(f"Неизвестная валюта инвойса: {invoice_currency}")
 
@@ -377,7 +377,7 @@ def build_payment_quote(payload: dict[str, Any]) -> PaymentQuoteResponse:
     calc_payload["_fx_rates"] = rates
     calc_payload["invoice_currency"] = invoice_currency
 
-    raw = compute_payments(calc_payload)
+    raw = compute_payments(calc_payload) if preview_rule is None else compute_payments(calc_payload, preview_rule=preview_rule)
     breakdown = raw.get("breakdown") or {}
     country = raw.get("country") or (str(payload.get("country") or "").upper().strip() or None)
     dq = raw.get("data_quality") or {}
@@ -435,7 +435,7 @@ def build_payment_quote(payload: dict[str, Any]) -> PaymentQuoteResponse:
             geo=geo,
         )
 
-    manual_duty = payload.get("duty_rate") is not None
+    manual_duty = payload.get("duty_rate") is not None or preview_rule is not None
     geo_duty = bool((raw.get("geo") or {}).get("duty_override_applied"))
     manual_vat = payload.get("vat_rate") is not None
     duty_source_pending = duty_rule_source_pending or (rate_source_pending and not manual_duty)
@@ -489,7 +489,7 @@ def build_payment_quote(payload: dict[str, Any]) -> PaymentQuoteResponse:
     )
     percent = breakdown.get("duty_rate")
     duty_label = None
-    if percent_known and percent is not None:
+    if percent_known and percent is not None and preview_rule is None:
         duty_label = str(percent).removesuffix(".0").replace(".", ",") + " %"
     vat_source = (
         "ручной ввод ставки НДС"
