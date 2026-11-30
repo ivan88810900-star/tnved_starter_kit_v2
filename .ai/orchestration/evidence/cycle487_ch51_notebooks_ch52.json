@@ -1,0 +1,430 @@
+{
+  "cycle": 487,
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "trigger_subtype": "UNKNOWN",
+  "automation_id": "tariff",
+  "native_turn_id": "01a22bba-7382-7812-b2bb-d7e704a97a23",
+  "thread_id": "01a1b044-0f10-7941-b8a5-999cf67f41cc",
+  "host": "MacBook-Air-Flint.local",
+  "cwd": "/Users/fl/Documents/ChatGPT/Tariff",
+  "check_in": "2026-11-30T09:12:49.279Z",
+  "start": "2026-11-30T09:12:49.000Z",
+  "interrupted_prior_turn": "01a216fb-af07-7900-ab73-0720913c6024",
+  "start_product": "85ebd51a50c0a2bce07bcccbcd408badadca268d",
+  "product": "337f3567b98ae5cd3fc1cad4b45ad1a1a61445a5",
+  "tree": "59c6a192823552cd07fea452ef64d0f440da10f6",
+  "main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+  "catalog": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+  "working_frontend": {
+    "assets/index-CWNGi6DF.js": "efedd6ab107c81dcbb747f72f8501172ecc440d7a7214b7aec90ac75248f8a9a",
+    "assets/index-DYYbGiB6.css": "3fd445d90afd002e24c5b46f313d2e99ff3c3db94eb20a80a6de53282b620dc7",
+    "favicon.ico": "4fe1ff53a3c444f7e347fb4b2356c2987b08e312ea467709d8377d7ccdf29271",
+    "favicon.svg": "02e525afaa6826cba9d242f06c385e03cf912c78286ad80e7910bdf087030da8",
+    "index.html": "347f30d2493b1ec318418ee715180747118bacb077bd763d9a259fc738d004b4"
+  },
+  "workers": [
+    {
+      "id": "/root/ett",
+      "head": "29c9e8fa681b906d19c853ccd544bee3d1f7f788",
+      "independent_review": "Фактический инвойс и аксессуары на конечном HTTP."
+    },
+    {
+      "id": "/root/ntm",
+      "head": "5770f00cbe66731a72b6cba3db2289eef003e06b",
+      "independent_review": "Все 75 карточек главы 51 до и после, все 149 строк и повторное восстановление главы 52."
+    },
+    {
+      "id": "/root/invoice",
+      "head": "d6921969e5491489fde83e91acb0eecd0867639c",
+      "independent_review": "Условия, сроки и семь состояний НТМ, в том числе офисное назначение и пособие."
+    }
+  ],
+  "worker_assignments": {
+    "ett": {
+      "dir": "ett-worker-worktree",
+      "branch": "agent/mac-ett-51-52",
+      "files": [
+        "customs-clear/backend/data/local_pilot_pins.json",
+        "customs-clear/backend/data/local_pilot_profile.example.json",
+        "customs-clear/backend/scripts/run_local_catalog_pilot.sh",
+        "customs-clear/backend/tests/local_pilot_smoke.py"
+      ]
+    },
+    "ntm": {
+      "dir": "ntm-worker-worktree",
+      "branch": "agent/mac-school-notebooks",
+      "files": [
+        "customs-clear/backend/app/services/local_pilot_ntm.py",
+        "customs-clear/backend/tests/test_local_pilot_ntm.py",
+        "docs/operations/NTM_SOURCE_COVERAGE_RU.md"
+      ]
+    },
+    "invoice": {
+      "dir": "invoice-worker-worktree",
+      "branch": "agent/mac-exercise-books-invoice",
+      "files": [
+        "customs-clear/backend/app/services/local_pilot_invoice.py",
+        "customs-clear/backend/app/api/local_pilot_invoice.py",
+        "customs-clear/backend/tests/test_local_pilot_invoice.py"
+      ]
+    }
+  },
+  "ci": {
+    "id": 46396069263,
+    "url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/46396069263",
+    "head": "337f3567b98ae5cd3fc1cad4b45ad1a1a61445a5",
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      [
+        141770265932,
+        "offline-safety",
+        "completed",
+        "success"
+      ],
+      [
+        141770266344,
+        "payment-regression",
+        "completed",
+        "success"
+      ]
+    ],
+    "steps": [
+      [
+        "Run payment regression slice",
+        "success"
+      ],
+      [
+        "Run local pilot regression slice",
+        "success"
+      ]
+    ],
+    "sums": [
+      "612 passed, 2 warnings, 229 subtests passed in 30.86s",
+      "36 passed, 1 warning, 66 subtests passed in 2.18s"
+    ]
+  },
+  "local_regressions": 36,
+  "connected": {
+    "chapters": 22,
+    "parts": 36,
+    "rows": 1984,
+    "counts": {
+      "PARSED": 1762,
+      "AMBIGUOUS": 222
+    },
+    "admitted": 0,
+    "verified": 0,
+    "legal": [
+      "UNVERIFIED"
+    ]
+  },
+  "ports": [
+    18016,
+    18018
+  ],
+  "chapter51": {
+    "input": {
+      "ZIP": "Tariff-ETT-Chapter51-offline-20261126.zip",
+      "ZIP_sha256": "0f982c019c33768ceb356ebcd45fb1049e7b7e71b45c240a0b17f87290d0adad",
+      "parts": [
+        {
+          "first": "5101110001",
+          "last": "5113000000",
+          "file": "51-001-075.sqlite",
+          "sha256": "dabcc6740b50662eafca5946ecaac5e2f4fb8051971cc2c507aa303579d11041"
+        }
+      ]
+    },
+    "runtimes": {
+      "18016": {
+        "commit": "337f3567b98ae5cd3fc1cad4b45ad1a1a61445a5",
+        "http": {
+          "file": "runtime-20261130T100213129996Z-18016/http.json",
+          "sha256": "2a5336857d7c5d584cb241615573198371b6f65bcafe9acf9d4464d3d43047a5"
+        },
+        "ui": {
+          "file": "runtime-20261130T100213129996Z-18016/cards-51-18016.json",
+          "sha256": "7e59c559dc82e9b2c188adef2cc3fe10b7f4649e021d7a7e6ac5d08e9ed83dcb"
+        },
+        "screenshot": {
+          "file": "runtime-20261130T100213129996Z-18016/card-51-18016.png",
+          "sha256": "120ff8aa9a5396c3448b0c69182ceb461ab9f69607720c0d9a8961d7ac25968f"
+        },
+        "note": {
+          "file": "runtime-20261130T100213129996Z-18016/note-provenance.json",
+          "sha256": "081b7a726ab2c5512a1d62852b495cf08adf503fd2db6c2d789ac1150a026c6b"
+        },
+        "rows": 75,
+        "areas": 20,
+        "dashes": 55,
+        "qualified": 4,
+        "ui_exceptions": 0
+      },
+      "18017": {
+        "commit": "290c2db8b330aa20649084c94e088a52f002c5c5",
+        "http": {
+          "file": "runtime-20261130T095428271245Z-18017/http.json",
+          "sha256": "7191a1fc091d738c7c6458a2af11b82a4ac4ab7fef082e54dce9f0a235d5ebd4"
+        },
+        "ui": {
+          "file": "runtime-20261130T095428271245Z-18017/cards-51-18017.json",
+          "sha256": "92489c24fd97c4bdfab5108bdce6dc9fbe6296618edb6b481545fec1cf4db486"
+        },
+        "screenshot": {
+          "file": "runtime-20261130T095428271245Z-18017/card-51-18017.png",
+          "sha256": "6776711da768712225d0b78a9d4d18f9c0ff677735edd7cd7b27fcb82e468f69"
+        },
+        "note": {
+          "file": "runtime-20261130T095428271245Z-18017/note-provenance.json",
+          "sha256": "081b7a726ab2c5512a1d62852b495cf08adf503fd2db6c2d789ac1150a026c6b"
+        },
+        "rows": 75,
+        "areas": 20,
+        "dashes": 55,
+        "qualified": 4,
+        "ui_exceptions": 0
+      }
+    },
+    "initial_failure": {
+      "file": "runtime-20261130T091734960626Z-18017/ui-failure.json",
+      "sha256": "abec21c3a0ac404c736bc03174b770c9cd2d16bf0174e8948174a648f22cefbf"
+    },
+    "verified_legal": 0,
+    "official_pdf": "ba5550a5cb109903ab86c093200cbffd117e24d22bcc62680cd209659d75dbc7",
+    "rates": {
+      "3%": 17,
+      "5%": 38,
+      "10%": 20
+    },
+    "independent": "ntm/fixed-290c2db8-18017/chrome-comparison.json",
+    "independent_commit": "290c2db8b330aa20649084c94e088a52f002c5c5"
+  },
+  "chapter52": {
+    "package": {
+      "file": "ch52/Tariff-ETT-Chapter52-offline-20261130.zip",
+      "sha256": "ac233709d1fdf0fd13627c96c18100dca119ca55e3a65df0c883f3b09197d869"
+    },
+    "pins": {
+      "ZIP": "Tariff-ETT-Chapter52-offline-20261130.zip",
+      "ZIP_sha256": "ac233709d1fdf0fd13627c96c18100dca119ca55e3a65df0c883f3b09197d869",
+      "parts": [
+        {
+          "first": "5201001000",
+          "last": "5208591000",
+          "file": "52-001-086.sqlite",
+          "sha256": "f980d3e4946375c1dcee9b8693c56909b361d62b0315fee03c25dad988e561fa"
+        },
+        {
+          "first": "5208599000",
+          "last": "5212259000",
+          "file": "52-087-149.sqlite",
+          "sha256": "ea43282acd960d503d062f18652ba06f5cbca2292de7f608f8703e9b90153ad3"
+        }
+      ]
+    },
+    "source": {
+      "source_records": 149,
+      "pdf": "4b19108a916debb82a65ff59b64519e3b7313896332e6a104555236d4a72e0fd",
+      "layout": "d04217c84d05d549bbf7539e55b244144911e7cd9f94fbc20bcaaa520de3120c",
+      "catalog": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+      "parser_input_sha256": "d04217c84d05d549bbf7539e55b244144911e7cd9f94fbc20bcaaa520de3120c",
+      "parser_input_kind": "full untouched official layout",
+      "physical_lines": 758,
+      "source_pages": 16,
+      "per_page": {
+        "1": 9,
+        "2": 6,
+        "3": 8,
+        "4": 5,
+        "5": 5,
+        "6": 7,
+        "7": 6,
+        "8": 5,
+        "9": 7,
+        "10": 10,
+        "11": 14,
+        "12": 14,
+        "13": 18,
+        "14": 15,
+        "15": 12,
+        "16": 8
+      },
+      "roles": {
+        "title": 2,
+        "note_heading": 1,
+        "note": 6,
+        "blank": 2,
+        "table_header": 176,
+        "hierarchy_context": 144,
+        "active_row": 149,
+        "continuation": 262,
+        "page_break": 16
+      },
+      "main_counts": {
+        "0": 6,
+        "5": 51,
+        "10": 92
+      },
+      "rate_forms": {
+        "percent": 149
+      },
+      "units": {
+        "–": 56,
+        "м²": 93
+      },
+      "footnote_counts": {
+        "63С)": 2,
+        "41С)": 1
+      },
+      "without_note": 146,
+      "unqualified_percent": 146,
+      "notes_by_scope": {
+        "chapter_52_subheading": 1
+      },
+      "multiline_rates": [],
+      "prefixes": []
+    },
+    "outcomes": {
+      "PARSED": 146,
+      "AMBIGUOUS": 3
+    },
+    "notes": {
+      "numbers": [
+        "520942",
+        "521142"
+      ],
+      "source_page": 1,
+      "lines": 6
+    },
+    "ambiguities": [
+      {
+        "code": "5205220000",
+        "printed": "563С)",
+        "display": "5 %",
+        "footnote": "63С)"
+      },
+      {
+        "code": "5207100000",
+        "printed": "563С)",
+        "display": "5 %",
+        "footnote": "63С)"
+      },
+      {
+        "code": "5208410000",
+        "printed": "1041С)",
+        "display": "10 %",
+        "footnote": "41С)"
+      }
+    ],
+    "negative_tests": 695,
+    "fresh_replay": {
+      "file": "ch52/fresh-replay.json",
+      "sha256": "16392e0daf83dc2355bf148e155fa8ba40b524e29fd37551abc72731213a6f4a"
+    },
+    "raw_replay_changes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "independent_reports": [
+      {
+        "file": "../ntm/review-ch52.json",
+        "sha256": "6b06072874bead1f59a0848d6843caac5fcf0747433058d1eabda498515ad477"
+      }
+    ],
+    "verified_legal": 0,
+    "admitted": 0,
+    "connected": false,
+    "independent_review": "ntm/review-ch52.json",
+    "independent_replay": "ntm/replay-ch52.json"
+  },
+  "invoice": {
+    "head": "337f3567b98ae5cd3fc1cad4b45ad1a1a61445a5",
+    "port": "18018",
+    "cards": [
+      "4820200000",
+      "4901990000"
+    ],
+    "rows": [
+      {
+        "code": "4820200000",
+        "quantity": 12
+      },
+      {
+        "code": "4901990000",
+        "quantity": 5
+      }
+    ],
+    "generic_form_asked": true,
+    "confirmation_separate": true,
+    "restored_after_reload": true,
+    "errors": [],
+    "synthetic_xlsx_sha256": "4bcad81c6d5e27a14de5d6a8aaa4394eed4eac2d2412017ad5d63a8288f52019",
+    "accessory_and_word_order": "ett/notebook-stage-337f3567.json"
+  },
+  "ntm": {
+    "reviewer": "/root/invoice",
+    "source_file": "ntm/sources.json",
+    "browser": "invoice/review-notebook-ntm-ui-290c2db8.json",
+    "at_commit": "290c2db8b330aa20649084c94e088a52f002c5c5",
+    "family": "EAEU_SCHOOL_NOTEBOOK",
+    "forms_verified_for_shipment": 0
+  },
+  "payments": [
+    {
+      "code": "5105290000",
+      "duty": "5 %",
+      "note": "63С)",
+      "blank_duty": null,
+      "entered_percent": "5",
+      "manual_rub": 5000,
+      "total": null
+    },
+    {
+      "code": "5101110001",
+      "duty": "3 %",
+      "note": "",
+      "blank_duty": null,
+      "entered_percent": "3",
+      "manual_rub": 3000,
+      "total": null
+    }
+  ],
+  "limits": [
+    "DB HOLD. Изолированные локальные профили.",
+    "Все 1 984 строки UNVERIFIED. Допущенных ставок 0.",
+    "Восстановление прежних временных черновиков после утраты привязки не проверено. Новые учебные строки сохранены после перезагрузки.",
+    "До полного покрытия ЕТТ остаются 74 главы. Темп трёх последних блоков — по одной подключённой главе. Полная версия в ноябре недостижима при этом темпе. Нет подтверждённой даты для полного НТМ и всех платежей."
+  ],
+  "next": {
+    "primary": "Подключить отдельно проверенные части 1–86 и 87–149 главы 52 в новую локальную копию; проверить все 149 карточек через HTTP и Chrome, включая 93 м², знаки 63С) и 41С) и примечание к субпозициям 5209 42 и 5211 42 на стр. 1 PDF.",
+    "rates": {
+      "chapter": 52,
+      "stage": "READY_TO_CONNECT_INDEPENDENT_SOURCE_QA_PASS",
+      "records": 149,
+      "parsed": 146,
+      "ambiguous": 3,
+      "parts": [
+        86,
+        63
+      ],
+      "zip": "evidence/2026-11-26-parallel/r487/ett/ch52/Tariff-ETT-Chapter52-offline-20261130.zip",
+      "sha256": "ac233709d1fdf0fd13627c96c18100dca119ca55e3a65df0c883f3b09197d869"
+    },
+    "ntm": "Разобрать по официальным источникам применимость требований к хлопчатобумажному текстильному материалу в зависимости от назначения, стадии переработки и даты. Уточнить, где отдельные требования возникают для готового изделия. Не переносить требования по одному коду ткани.",
+    "invoice": "Пройти учебные позиции хлопчатобумажной ткани с разным поверхностным весом: уточнить состав, плотность и отделку. Проверить возможные ветви в принятом справочнике и сохранение явного выбора.",
+    "parallel_execution": "A0 и до трёх работников, включая независимого проверяющего."
+  },
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7274733113",
+  "local_manifest": "evidence/2026-11-26-parallel/r487/MANIFEST.json",
+  "local_manifest_sha256": "733d7ef7e4b75c39ceb1962b1b472f48f08a01f636ac9cb64d562de47c1f0082",
+  "manifest_count": 128,
+  "lease_generation": 487,
+  "acquisition_commit": "5f88d4494c0f2d2296b91b3b0cc7c44e8c7dbe4c",
+  "renewals": [
+    "ff39015eea2c3b724e564e854efe945a87e7a1c6",
+    "e414c33c0bed251d39621bfa13c659e12a1d28b9"
+  ]
+}
