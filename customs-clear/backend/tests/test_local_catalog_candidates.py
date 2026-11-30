@@ -31,6 +31,21 @@ class CatalogCandidatesTests(unittest.TestCase):
         for term in ("не ноутбук", "чехол для ноутбука", "оборудование модель XYZ123", "QZXunknown"):
             self.assertFalse(index.search(term)[0])
 
+    def test_exact_product_title_keeps_homonyms_but_bare_qualifiers_do_not_override(self):
+        name = "Механизм часовой"
+        paths = [
+            ("1011111111", name, ["Группа", "Карманные изделия", name]),
+            ("1011111112", name, ["Группа", "Наручные изделия", name]),
+            ("1011111113", "из стали", ["Группа", "Детали и механизмы часовые", "из стали"]),
+        ]
+        index = CatalogCandidateIndex(paths, _positive_label)
+        found, _ = index.search(name.lower())
+        self.assertEqual({x["code"] for x in found[:2]}, {"1011111111", "1011111112"})
+        self.assertEqual(found[0]["evidence"], ["Точное наименование в справочнике"])
+        self.assertTrue(narrow_candidates(found, [])[1])
+        material, _ = index.search("из стали")
+        self.assertTrue(all("Точное наименование в справочнике" not in x["evidence"] for x in material))
+
     def test_question_uses_real_common_codeless_path(self):
         rows = [{"code":"1111111111", "path":["Группа","Начинки плодовые","с сахаром"]},
                 {"code":"1111111112", "path":["Группа","Начинки плодовые","остальные"]}]
