@@ -289,6 +289,18 @@
           "sha256": "ba16ca830c603b861dd665a6873c0dca870550c9519b596de6a9932ee6c0c140"
         }
       ]
+    },
+    "51": {
+      "ZIP": "Tariff-ETT-Chapter51-offline-20261126.zip",
+      "ZIP_sha256": "0f982c019c33768ceb356ebcd45fb1049e7b7e71b45c240a0b17f87290d0adad",
+      "parts": [
+        {
+          "first": "5101110001",
+          "last": "5113000000",
+          "file": "51-001-075.sqlite",
+          "sha256": "dabcc6740b50662eafca5946ecaac5e2f4fb8051971cc2c507aa303579d11041"
+        }
+      ]
     }
   }
 }
