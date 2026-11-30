@@ -21,6 +21,18 @@ _IDENTIFIERS = re.compile(r"\b(?:арт(?:икул)?\.?|модель)\s*[:№#-]
 _NEGATION = re.compile(r"\b(?:не|нет|без|кроме|исключая|not|without|except)\b", re.I)
 
 
+def _specific_title(text: str) -> str | None:
+    """An official title can anchor a product; a bare qualifier cannot."""
+    normalized = " ".join(text.casefold().replace("ё", "е").split()).strip(" :")
+    words = _words(normalized)
+    if len(words) < 2 or re.match(r"^(?:из|для|в|с|со|без|кроме|прочие)\b", normalized):
+        return None
+    adjective = re.compile(r"(?:ая|ое|ые|ий|ый|ой|яя|ее|ие)$")
+    if all(adjective.search(word) or word in _GENERIC for word in words):
+        return None
+    return normalized
+
+
 def _stem(word: str) -> str:
     word = word.casefold().replace("ё", "е")
     stem = _ENDING.sub("", word)
@@ -36,11 +48,15 @@ class CatalogCandidateIndex:
 
     def __init__(self, rows, positive_label):
         self.rows = []
+        self.titles = defaultdict(list)
         self.postings = defaultdict(dict)
         label_words = lru_cache(maxsize=None)(lambda label: set(map(_stem, _words(positive_label(label)))))
         for code, label, path in rows:
             document = len(self.rows)
             self.rows.append({"code": code, "label": label, "path": path})
+            title = _specific_title(label)
+            if title:
+                self.titles[title].append(document)
             for depth, name in enumerate(path[1:], 1):
                 # Closer labels are stronger evidence. Mark names from broad
                 # enumerations below short, dedicated labels at the same depth.
@@ -151,10 +167,18 @@ class CatalogCandidateIndex:
             current.append(profile)
         common = [doc for doc in common if tuple(c[doc][0] for c in choices) in best_in_heading[self.rows[doc]["code"][:4]]]
         ranked = sorted(common,key=lambda doc:(-sum(c[doc][0] for c in choices),self.rows[doc]["code"]))
+        # Rank a complete, verbatim product title above indirect vocabulary
+        # matches. Keep every homonymous leaf available for a tree question.
+        direct = self.titles.get(_specific_title(text), ())
+        if direct:
+            ranked = list(dict.fromkeys([*direct, *ranked]))
         result = []
         for doc in ranked[:limit]:
             row = self.rows[doc]
             vocabulary = [w for label in reversed(row["path"][1:]) for w in _words(label)]
+            if doc in direct:
+                result.append({**row, "evidence": ["Точное наименование в справочнике"]})
+                continue
             reasons = []
             for choice in choices:
                 reason = choice[doc][1]
