@@ -108,4 +108,3 @@ class ManifestTests(unittest.TestCase):
             rows,issues,refs,_ = queue.capture("01",None,layout,nodes,Parser)
         self.assertFalse(issues)
         self.assertEqual((rows[0]["anchor"]["line"],refs[0]["line"]),(1,2))
-
