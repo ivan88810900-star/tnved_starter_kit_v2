@@ -1,0 +1,276 @@
+{
+  "cycle": 489,
+  "mode": "MANUAL_OWNER_REQUEST",
+  "native_turn_id": "01a22c10-dd8d-7180-b40e-751ecbbb2b54",
+  "thread_id": "01a1b044-0f10-7941-b8a5-999cf67f41cc",
+  "start": "2026-11-30T10:47:12Z",
+  "main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+  "start_product": "00702a7c78d36211eebe74916e2a42515bddb644",
+  "product": "bed836220dddc04f857b3ec6283210e28fba9b55",
+  "tree": "becddc1ed727e3916671ed20ba75ebfd4cc04e6d",
+  "catalog": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+  "frontend": {
+    "assets/index-DYYbGiB6.css": "3fd445d90afd002e24c5b46f313d2e99ff3c3db94eb20a80a6de53282b620dc7",
+    "assets/index-j_IKEy0N.js": "a89fa30280c46fe25533a0e92e6d298c97fee6c02b50ab9e897c17a626f652b2",
+    "favicon.ico": "4fe1ff53a3c444f7e347fb4b2356c2987b08e312ea467709d8377d7ccdf29271",
+    "favicon.svg": "02e525afaa6826cba9d242f06c385e03cf912c78286ad80e7910bdf087030da8",
+    "index.html": "3e5ff91a85b39b873c86c379b42315e37d805e9bcfe29a541fc869b0adbb5839"
+  },
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7276309057",
+  "scheduler": {
+    "native_turn_487_interrupted": "2026-11-26T08:34:16Z",
+    "shutdown_local": "2026-11-26 11:34 +03:00",
+    "next_reboot_local": "2026-11-30 09:58 +03:00",
+    "evidence": [
+      "native lifecycle",
+      "last reboot shutdown",
+      "Codex host log directories 26,30 November, none for 27–29"
+    ],
+    "schedule": "tariff",
+    "interval_hours": 1,
+    "active": true,
+    "matches": 1,
+    "prompt_sha256": "6d8960b1023721cb98f69d2b47135e6a35e35ccd41186176940efa382e8b96d9",
+    "recovery_cycles": [
+      487,
+      488
+    ],
+    "current_trigger": "manual owner request"
+  },
+  "workers": [
+    {
+      "id": "/root/ett",
+      "branch": "agent/mac-bulk-ett-corpus",
+      "integrated": "2378ebc392bd861a85e4d72b84c8f2c892ac026a",
+      "range_adapter": "a08bc4d77933374ac70b8c0feb448a0c1e37e55c",
+      "review": "invoice HTTP and six rows, exact worktree 0594e665"
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-bulk-ntm-rules",
+      "integrated": "edfe983b6de63942a7860bfd25ae22035664a98c",
+      "review": "PDFium: all 8167 new numerals, all 196 exceptional units; complete chapter 54 text/notes and all 90 display values, immutable parts and replay; staging v2 gate"
+    },
+    {
+      "id": "/root/invoice",
+      "branch": "agent/mac-catalog-semantic-invoice",
+      "integrated": "0594e66563628494c69f780e58380e95a6daba3c",
+      "next_candidate": "5b3900bc86957e3456ab40f6c09684b8bd00e256",
+      "review": "five original rule documents, dates, manual payment formulas and UI; separate staging v3 review",
+      "pending_candidate": {
+        "sha": "cf8b939adfda9757c0c14f6a07e7f0877d2ecf25",
+        "previous": "5b3900bc86957e3456ab40f6c09684b8bd00e256",
+        "scope": "Separate worker candidate after review of incomplete homonym sets and bare product attributes; no replacement of bed83622 active runtime",
+        "tests": 21,
+        "synthetic_paths": 62,
+        "stable_user_benchmark": {
+          "top1": 22,
+          "top5": 24,
+          "negatives": 4
+        }
+      }
+    }
+  ],
+  "ett": {
+    "reference_codes": 13294,
+    "chapters": 96,
+    "existing": 2257,
+    "new_raw": 11037,
+    "missing_by_reference": 0,
+    "new_raw_parts": 166,
+    "references_outside_product_rows": 155,
+    "candidate_technical_rows": 10620,
+    "additional_plain": 8167,
+    "additional_unit_resolved": 196,
+    "remaining_complex_or_unit": 2674,
+    "raw_registry": "f7137a6eb429d6b579ffc9fed16ca84f7bcca2eb9fa9a6d95ecb138d3ea4ad87",
+    "candidate_plain_sha256": "2723e9fb21b3da16927fbe60d3aaa4295eaaeb009cd836da85503024c6063b89",
+    "legal_verified": 0,
+    "admitted": 0,
+    "local_profile_rows": 2257,
+    "local_profile_chapters": 25,
+    "local_profile_parts": 41,
+    "archive_index": "332db81363ee05a86c8bc11ca2c151f4ba64d5da776a7dbb2bd076c9b8fd942b",
+    "syntax_status": {
+      "PARSED": 10357,
+      "AMBIGUOUS": 263
+    },
+    "units_source_review": "6a4bf8175931ce4f4d6241268627a25a45e80f97ead21cf341abd5d2ec2ffedd"
+  },
+  "ntm": {
+    "rows": 544,
+    "acts": 12,
+    "editions": 15,
+    "families_with_rules": 10,
+    "families": 12,
+    "unindexed": 4,
+    "source_only": [
+      "export_control",
+      "trois"
+    ],
+    "candidate_sha256": "dc0ffc3f8044bd9bfb1e060aa245cd681cd3e4614f809968ced2da643233380a",
+    "sources_for_two_missing_families": "fe9239be6c91d75bdd7b0e21816d26dc89e8e782c8c6c25880302424a7d6f887"
+  },
+  "invoice": {
+    "positive": 26,
+    "top1": [
+      14,
+      22
+    ],
+    "top5": [
+      17,
+      24
+    ],
+    "negative_correct": 4,
+    "chapter_sample_96": {
+      "before": {
+        "exact_top1": 46,
+        "exact_top5": 58,
+        "heading_any": 75
+      },
+      "after": {
+        "exact_top1": 55,
+        "exact_top5": 74,
+        "heading_any": 89
+      }
+    },
+    "count": 6,
+    "selected": 5,
+    "undetermined": 1,
+    "local_ocr": "label text only",
+    "export": "XLSX, codes as strings, no formulas/external links",
+    "next_candidate_review": {
+      "sha": "cf8b939adfda9757c0c14f6a07e7f0877d2ecf25",
+      "source_labels_96": [
+        51,
+        63,
+        68
+      ],
+      "descriptions_asking_for_product": 24,
+      "all_medical_paths_restored": 62,
+      "unreleased": true,
+      "independent_proof": "2498a2326b1354065ba01c42d7afa3e22b14d7b43e054b495f480a0e8976347d"
+    }
+  },
+  "payments": {
+    "forms": 5,
+    "dated_fx": true,
+    "unknown_total": null,
+    "integrated_profile": true
+  },
+  "staging": {
+    "code": "890fdfe46a4d510f76e5cb8a436669ddfe092303",
+    "branch": "agent/mac-ett-staging-bundle",
+    "archive": "a708a46f13dcb623b07cea3555704c87a63e805763e6aad9b669b48c97baaf9d",
+    "bytes": 11559161,
+    "counts": {
+      "ett_collected_rows": 2257,
+      "ett_normalization_results": 2257,
+      "ingest_runs": 41,
+      "source_objects": 25
+    },
+    "parts": 41,
+    "projected_rows": 1559,
+    "crosswalk": "b47b72e719cd0c3e0c2629564e86f900a8f34c555b6b1bfa74eee81d05fb4bec",
+    "repeat_writes": 0,
+    "historical_target": {
+      "29": 533,
+      "01": 86
+    },
+    "fresh_target": "NOT_READ",
+    "offline_sql": "owner proposal only",
+    "independent_replay": "9cb2b0b4c382becb3e4c5798168b05cc2bd6366e3f7923dd16001d19531c6101",
+    "known_baseline_compatibility": "historical 01/29; no common chapters with requested 30–54; target rows for current candidate unknown"
+  },
+  "qa": {
+    "ci": {
+      "id": 46406665756,
+      "url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/46406665756",
+      "head": "bed836220dddc04f857b3ec6283210e28fba9b55",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        [
+          141806690680,
+          "offline-safety",
+          "completed",
+          "success"
+        ],
+        [
+          141806691083,
+          "payment-regression",
+          "completed",
+          "success"
+        ]
+      ],
+      "steps": [
+        [
+          "Run payment regression slice",
+          "success"
+        ],
+        [
+          "Run local pilot regression slice",
+          "success"
+        ]
+      ],
+      "sums": [
+        "612 passed, 2 warnings, 229 subtests passed in 19.51s",
+        "41 passed, 1 warning, 83 subtests passed in 1.76s"
+      ]
+    },
+    "local_tests": 76,
+    "local_skipped": 6,
+    "rows_http": 124,
+    "browser_profiles": [
+      18016,
+      18017,
+      18018
+    ],
+    "transfer_fields": 8,
+    "abrupt_process_recovery": {
+      "product": "bed836220dddc04f857b3ec6283210e28fba9b55",
+      "forced_process_termination": true,
+      "synthetic_lines": 7,
+      "selected_codes": 5,
+      "fields_checked": 8,
+      "saved_origin_survived": true,
+      "old_bytes_unchanged": true,
+      "restarted_and_read_back": true,
+      "scope": "committed drafts, private original intact after abrupt exit, no pending journal"
+    },
+    "staging_ordinal_tests": 5,
+    "staging_ci": {
+      "id": 46408165506,
+      "conclusion": "success"
+    },
+    "invoice_candidate_ci": {
+      "id": 46408049355,
+      "conclusion": "success"
+    }
+  },
+  "limits": [
+    "archived ETT not admitted",
+    "full legal, source-update and assistant release gates open",
+    "no target PostgreSQL, no Neon",
+    "conditional reference matches do not establish shipment requirements",
+    "power-off, lost scratch directory or disk are outside the crash test"
+  ],
+  "next": {
+    "primary": "Сформировать один манифест для семи полностью технически нормализованных глав 14, 66, 67, 79, 88, 92 и 97, связать каждую отображаемую единицу и примечание с PDF. Проверить весь пакет SQLite → HTTP и выбрать браузерные сценарии по риску. Параллельно разбирать 2 674 сложные строки ЕТТ, журнал четырёх поправок ПП №1299 и публичную дату/объём защиты записи ТРОИС, затем квалификаторы и неоднозначные полные названия в поиске. Отдельно учесть редакции валют и платежей, ОПИ и сквозной сохранённый расчёт.",
+    "forecast": "Second and third accelerated releases measure net new complex rows, independently dated acts and integrated product scenarios. Recalculate eight calendar windows after 491."
+  },
+  "late": {
+    "normalized_units": 196,
+    "unit_candidate_sha256": "b17bf689e4384ea94875090ff44b51ca0b8aa333067f570a08cb40a655272325",
+    "unit_replay_sha256": "9def39af0e8bfad6ae09839353b0003bf6b64f252224431ea5e9d90c4bb1acb9",
+    "staging_ci": 46408165506,
+    "search_candidate_ci": 46408049355,
+    "next": "Сформировать один манифест для семи полностью технически нормализованных глав 14, 66, 67, 79, 88, 92 и 97, связать каждую отображаемую единицу и примечание с PDF. Проверить весь пакет SQLite → HTTP и выбрать браузерные сценарии по риску. Параллельно разбирать 2 674 сложные строки ЕТТ, журнал четырёх поправок ПП №1299 и публичную дату/объём защиты записи ТРОИС, затем квалификаторы и неоднозначные полные названия в поиске. Отдельно учесть редакции валют и платежей, ОПИ и сквозной сохранённый расчёт."
+  },
+  "forecast_artifact": "FORECAST_RU.md",
+  "lease_generation": 489,
+  "acquire": "c76ed7558549b4501766381c2fd6469c0a2c43d1",
+  "local_manifest": "evidence/2026-11-30-parallel/r489/MANIFEST.json",
+  "manifest_sha256": "f8a20ef95b733286d756da9dbd07ab8472e2abbf6aea473fdfa1aa1b4b4c660f",
+  "manifest_count": 175
+}
