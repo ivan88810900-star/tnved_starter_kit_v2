@@ -170,7 +170,8 @@ def create_app():
 
         class LocalNormativeItem(NormativeBlockItemIn):
             publication_kind: Literal[
-                "unknown", "child_printed_book", "child_picture_book", "child_coloring_book", "textbook", "toy_book"
+                "unknown", "child_printed_book", "child_picture_book", "child_coloring_book", "textbook", "toy_book",
+                "school_exercise_book", "office_notepad", "printed_workbook",
             ] = "unknown"
             reader_age_years: Annotated[int, Field(strict=True, ge=0, le=18)] | None = None
             tableware_use: Literal["unknown", "child_food_glass", "child_drinking_cup"] = "unknown"
