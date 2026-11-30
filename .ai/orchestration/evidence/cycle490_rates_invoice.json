@@ -1,0 +1,314 @@
+{
+  "cycle": 490,
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "native_turn_id": "01a22c3d-2962-7721-af18-4c362808d12a",
+  "automation_id": "tariff",
+  "thread_id": "01a1b044-0f10-7941-b8a5-999cf67f41cc",
+  "check_in": "2026-11-30T11:35:35.519Z",
+  "start": "2026-11-30T11:35:35Z",
+  "host": "local",
+  "cwd": "/Users/fl/Documents/ChatGPT/Tariff",
+  "main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+  "start_product": "bed836220dddc04f857b3ec6283210e28fba9b55",
+  "product": "6e4d2b08658cf7a59df149817d8e5f63f93a217e",
+  "tree": "849b96ead69fa4f7823c124c88b676bf7f5619c2",
+  "catalog": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+  "lease_generation": 490,
+  "acquire": "fea07e513426eba13271e87ed51ef3f655739be8",
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7277615483",
+  "previous_checkpoint": "a9c89351ce7a2d30641fc17bc9c965c07255bdb0",
+  "previous_release": "1d6c581ada6e608eab2e3ca8a8712e83af47e8e2",
+  "workers": [
+    {
+      "id": "/root/ett",
+      "branch": "agent/mac-ett-seven-reviewed",
+      "worker_commit": "4fb32a04283cb91c5fb963d9a2c86307c1ce127a",
+      "integrated": "b2c2b933",
+      "scope": "ЕТТ, новые партии и staging. Независимая проверка источников НТМ."
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-ntm-editions-public-scope",
+      "worker_commit": "c019e3ac60f29314e2bdea348811f8e0e9d15bfb",
+      "integrated": "bcd9aa21",
+      "scope": "Редакции актов и публичный реестр. Независимая проверка ЕТТ и количества инвойса."
+    },
+    {
+      "id": "/root/invoice",
+      "branch": "agent/mac-invoice-selection-handoff",
+      "worker_commit": "a9d76cb38ebc660c63f57abd2f1c4a6856aa112b",
+      "integrated": "6e4d2b08658cf7a59df149817d8e5f63f93a217e",
+      "scope": "Уточнение кода, защищённый переход к калькулятору, Chrome и независимая сверка журнала."
+    }
+  ],
+  "scheduler": {
+    "id": "tariff",
+    "status": "ACTIVE",
+    "frequency_hours": 1,
+    "prompt_sha256": "6d8960b1023721cb98f69d2b47135e6a35e35ccd41186176940efa382e8b96d9",
+    "recovery": "Цикл 487 был прерван при выключении Mac 26 ноября. Завершение восстановления зафиксировано в квитанции 489.",
+    "previous_manual_receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7276309057"
+  },
+  "limits": [
+    "Постоянный staging и Neon не читались и не изменялись. Сведения о перекрытиях ограничены сохранённой квитанцией по главам 01 и 29.",
+    "Архивные ставки не имеют правового допуска, источник, редакция и применимость на дату операции требуют отдельной проверки.",
+    "Пока нет полного расчёта платежей, подтверждения нетарифных требований конкретной поставки и универсального поиска по изображению.",
+    "Российский публичный реестр ТРОИС при обращении не ответил. Запись Казахстана действует как пример архивной выписки в его юрисдикции."
+  ],
+  "next": {
+    "primary": "Подключить через единый загрузчик первую крупную партию глав 61–64 (519 кодов). Сопоставить каждый код с одним из сохранённых наборов, проверить геометрию ссылок и единицы; публиковать только прошедшие SQLite → HTTP строки. Для смешанных форм сохранять структуру и ограничения при показе. Собрать очередь остальных 10 841 ещё не подключённых кодов без дубликатов.",
+    "ntm": "Выделить применимые условия, исключения и редакции для потребительских товаров глав 61–64 из уже сохранённых официальных текстов; отдельно зафиксировать непокрытые требования и границы юрисдикции.",
+    "invoice_payments": "Проверить два промаха поиска на кроссовках и зонтах, улучшить поиск без ручного повышения конкретного кода. В общей продуктовой ветке продолжить сверку статусов утилизационного сбора с существующим расчётным механизмом и источником на дату. Для помощника — сценарий ответа с проверяемой официальной ссылкой и уточняющим вопросом.",
+    "forecast": "После третьего ускоренного цикла 491 пересчитать календарные интервалы по восьми блокам. Для ЕТТ отдельно считать подготовку исходных ячеек и подключение проверенных строк к приложению."
+  },
+  "frontend_js": "f3f5bfd81ced7fa70f596a2183acb6f1ea78fdf7b87759fa50d0f90aa8971654",
+  "frontend_index": "1d42fe99ebc52b7349bff887a17561e331fe9498e711237a3e94a0ce67f72d2d",
+  "ett": {
+    "catalog_codes": 13294,
+    "prior_technical_codes": 10620,
+    "previous_syntax": {
+      "PARSED": 10357,
+      "AMBIGUOUS": 263
+    },
+    "new_source_bound_candidates": {
+      "bulk": 1703,
+      "percent-notes": 947,
+      "last24": 24
+    },
+    "new_codes_total": 2674,
+    "remaining_from_2674": 0,
+    "unique_in_technical_layers": 13294,
+    "active_reference_cards": 2453,
+    "active_chapters": 32,
+    "not_yet_active": 10841,
+    "active_new_complex_rows": 0,
+    "verified_for_calculation": 0,
+    "normalized_to_database_this_pass": false,
+    "code_set_sha256": "881cb999b4f96a51fd22016afb5a2eab3d58339d8bcf0db236963cf674df60a3",
+    "new_active_cards": 196,
+    "chapters_added": {
+      "14": 6,
+      "66": 8,
+      "67": 8,
+      "79": 12,
+      "88": 112,
+      "92": 31,
+      "97": 19
+    },
+    "manifest_sha256": "a7e5b53181af83b2524ef8872faeb1f23124944f14cf7f28509db788120cf7bc",
+    "display_sha256": "2df79389be30b4f8d08e8d9621f74403696294310d0373ebe822529672660f86",
+    "candidate_zip_sha256": {
+      "bulk": "149223900b37d510dbb61dc2e84cff32849d7b490b0b7a5899e4015e1f743b0a",
+      "last24": "b86b2d5a6180b05bcb63cd8c422d35d999ae7bd93b9ed9f1625c0da4841e37e3",
+      "percent-notes": "b0b6c6bd3daf7d2d916f40c6b591fef752f156f3b29c77ce20ff62b8aa2d631b"
+    },
+    "review_sha256": {
+      "review-last-24": "167d402818c9c561345b464ff2cbf3f03f793c01fc9d8d6b190cdd80899580c3",
+      "review-complex": "d42483b058837dc09b3370a70b99ae784b66fe3bbbb1bf1bcffb677190656547",
+      "review-percent-947": "63d9e92636cb7d3225813396c309317bd430fca169ac9875813b5bad097afe17",
+      "review-seven": "adc3ff6ad974b25d71e265f1faf19483c35003d4c376141a3b53122740630d50",
+      "review-seven-v2-delta": "c29ffa5b9a566f72b71022c32a6a84423db2c69b028f2cbb8314cf43af457288"
+    },
+    "summary": "Арифметика прочитана для всех 2 674 сложных исходных строк. Их три отдельные партии не включены в рабочие ставки. 263 ранее помеченные записи продолжают требовать разрешения неоднозначности. Юридический допуск 0."
+  },
+  "staging": {
+    "sha256": "85e68532bd3ad0aa925794a690acff1e9e53de288401fd5c7b6f07d97d9a9f41",
+    "inner_sha256": "f44b0d302e03a4d6bd3e3b5f6ab70e85a78432784b5e3b93a1731c8997cce6c0",
+    "chapters": 32,
+    "parts": 49,
+    "pdfs": 32,
+    "unique_codes": 2453,
+    "counts": {
+      "ett_collected_rows": 2453,
+      "ett_normalization_results": 2453,
+      "ingest_runs": 49,
+      "source_objects": 32
+    },
+    "rehearsal": {
+      "conflict_rejected": true,
+      "engine": "SQLite",
+      "inserted": 4987,
+      "interrupted_rollback": true,
+      "replay_changes": 0,
+      "restored_and_replayed": true
+    },
+    "historical_overlap": {
+      "source": "TARIFF_MASTER_HANDOFF.md §4, cycle430/431",
+      "historical_rows": 619,
+      "recorded_chapters": {
+        "29": 533,
+        "01": 86
+      },
+      "master_sha256": "f0c9334804a159488be12ccd5c5bde93ff7818dbdb1df19f9d7a88a5d8b9797a",
+      "candidate_chapters": [
+        "14",
+        "30",
+        "31",
+        "32",
+        "33",
+        "34",
+        "35",
+        "36",
+        "37",
+        "38",
+        "39",
+        "40",
+        "41",
+        "42",
+        "43",
+        "44",
+        "45",
+        "46",
+        "47",
+        "48",
+        "49",
+        "50",
+        "51",
+        "52",
+        "53",
+        "54",
+        "66",
+        "67",
+        "79",
+        "88",
+        "92",
+        "97"
+      ],
+      "candidate_distinct_codes": 2453,
+      "overlap_with_recorded_chapters": [],
+      "scope": "Историческая квитанция 01 и 29. Фактическое содержимое постоянной БД на 30 ноября неизвестно.",
+      "fresh_database_read": false,
+      "minimal_read_sql_sha256": "d4c961ba144f9c5c2606c9907fc884343481fbfd043c0c7d808e7a9ea57a7be6"
+    },
+    "target_contacted": false
+  },
+  "ntm": {
+    "base_rules": 544,
+    "families_with_partial_rows": 10,
+    "families_tracked": 12,
+    "acts_in_source_journal": 8,
+    "public_dated_registry_examples": 1,
+    "archive_as_of": "2026-11-27",
+    "foreign_registry_jurisdiction": "Казахстан",
+    "legal_inference_for_shipment": false,
+    "snapshot_source_file_sha256": "fe589430e7a37097aec471653257976aad2918b553c5faa628249273e7a5a533",
+    "registry_limitation": "Russian public registry endpoint timed out"
+  },
+  "invoice": {
+    "natural_case_summary": {
+      "positive": 26,
+      "top1": 22,
+      "top5": 24,
+      "any_rank": 24,
+      "controls_without_candidates": 4,
+      "seconds": 2.788
+    },
+    "catalog_96_counts": {
+      "before": {
+        "exact_top1": 46,
+        "exact_top5": 58,
+        "heading_any": 75
+      },
+      "after": {
+        "exact_top1": 51,
+        "exact_top5": 63,
+        "heading_any": 68
+      }
+    },
+    "unidentifiable_without_product": 24,
+    "download_sha256": "27f5d68936619ada59002e318359f1a8802056695d450def7a2f9898e92ba0c8",
+    "synthetic_browser": {
+      "customs_value_rub": 5000,
+      "explicitly_confirmed_net_kg": 17,
+      "specific_rate_rub_kg": 2,
+      "duty_rub": 34,
+      "duty_status": "manual_override",
+      "total_payable_rub": null,
+      "status": "REVIEW_REQUIRED"
+    },
+    "legacy_schema_fields": [
+      7,
+      8,
+      11,
+      12
+    ],
+    "independent_negative_cases_and_controls": 18,
+    "fix_worker_commit": "a9d76cb38ebc660c63f57abd2f1c4a6856aa112b"
+  },
+  "qa": {
+    "ci": {
+      "id": 46414337607,
+      "url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/46414337607",
+      "head": "6e4d2b08658cf7a59df149817d8e5f63f93a217e",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        [
+          141833091541,
+          "payment-regression",
+          "completed",
+          "success"
+        ],
+        [
+          141833091948,
+          "offline-safety",
+          "completed",
+          "success"
+        ]
+      ],
+      "steps": [
+        [
+          "Run payment regression slice",
+          "success"
+        ],
+        [
+          "Run local pilot regression slice",
+          "success"
+        ]
+      ],
+      "sums": [
+        "612 passed, 2 warnings, 229 subtests passed in 20.01s",
+        "44 passed, 1 warning, 93 subtests passed in 2.09s"
+      ]
+    },
+    "core_local_collected": 87,
+    "core_local_passed": 81,
+    "core_local_skipped": 6,
+    "builds_identical": true,
+    "browser_ports": [
+      18016,
+      18017,
+      18018
+    ],
+    "rates_http_ports": [
+      18017,
+      18018
+    ],
+    "profile_swap": {
+      "previous_private_draft_keys_present": true,
+      "verified_original_fields": 8
+    },
+    "staging_rollback_replay": {
+      "conflict_rejected": true,
+      "engine": "SQLite",
+      "inserted": 4987,
+      "interrupted_rollback": true,
+      "replay_changes": 0,
+      "restored_and_replayed": true
+    },
+    "previous_11_column_migration": 11,
+    "new_12_column_restart_compared": true
+  },
+  "throughput": {
+    "accelerated_cycle": 2,
+    "raw_captured_net_new": 0,
+    "rates_added_to_working": 196,
+    "new_distinct_complex_source_rows": 2674,
+    "new_working_chapters": 7,
+    "next_reforecast_after_cycle": 491,
+    "prior_forecast": "evidence/2026-11-30-parallel/r489/FORECAST_RU.md"
+  },
+  "local_manifest": "evidence/2026-11-30-parallel/r490/MANIFEST.json",
+  "manifest_sha256": "13b3a3aa8fd3acb794474d77855b668b43af00d5c9bb03e0581fa0b1c15a5aee",
+  "manifest_files": 180
+}
