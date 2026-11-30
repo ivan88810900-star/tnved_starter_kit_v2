@@ -39,11 +39,11 @@ class LocalDutyFormula(BaseModel):
 
     def label(self):
         unit = {"kg":"кг", "pcs":"шт.", "l":"л", "m2":"м²", "m3":"м³", "t":"т"}[self.unit]
-        amount = f"{self.amount:g}".replace(".", ",") + f" {self.currency}/{unit}"
+        amount = str(self.amount).removesuffix(".0").replace(".", ",") + f" {self.currency}/{unit}"
         if self.percent is None:
             return amount
         join = {"combined_add":"плюс", "combined_max":"но не менее", "combined_min":"но не более"}[self.kind]
-        return f"{self.percent:g}".replace(".", ",") + f" % {join} {amount}"
+        return str(self.percent).removesuffix(".0").replace(".", ",") + f" % {join} {amount}"
 
 
 class LocalQuoteRequest(PaymentQuoteRequest):

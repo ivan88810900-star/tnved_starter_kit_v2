@@ -181,6 +181,11 @@ export function LocalNormativeCheck({ code }: { code: string }) {
               <strong>{rule.description}</strong> · {rule.code_expression}
               <p>{rule.conditions}</p>{rule.exceptions && <p>Исключения · {rule.exceptions}</p>}
               {rule.document_types.length > 0 && <p>{rule.document_expression || rule.document_types.join(', ')}</p>}
+              <p className="text-xs">{rule.edition}
+                {rule.valid_from && <> · действует с <time dateTime={rule.valid_from}>{rule.valid_from.split('-').reverse().join('.')}</time></>}
+                {rule.valid_to && <> по <time dateTime={rule.valid_to}>{rule.valid_to.split('-').reverse().join('.')}</time></>}
+                {!rule.valid_from && <> · дата вступления требует проверки</>}
+              </p>
               {rule.source_url.startsWith('https://') && <a className="underline" href={rule.source_url} target="_blank" rel="noreferrer">{rule.act_title} · {rule.locator}</a>}
             </li>)}</ul>
           </details> : <p>В подключённых перечнях совпадений по коду нет. Покрытие требований неполное.</p>}
