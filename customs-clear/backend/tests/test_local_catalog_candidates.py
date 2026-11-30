@@ -11,7 +11,7 @@ from openpyxl import load_workbook
 from app.api.local_pilot_invoice import pilot_invoice_router
 from app.api.auth import router as auth
 from app.services.local_catalog_candidates import CatalogCandidateIndex
-from app.services.local_pilot_invoice import _positive_label, narrow_candidates
+from app.services.local_pilot_invoice import PRODUCT_KIND_QUESTION, _positive_label, find_candidates, narrow_candidates
 from tests.support_auth import login_admin, login_declarant
 
 
@@ -45,6 +45,35 @@ class CatalogCandidatesTests(unittest.TestCase):
         self.assertTrue(narrow_candidates(found, [])[1])
         material, _ = index.search("из стали")
         self.assertTrue(all("Точное наименование в справочнике" not in x["evidence"] for x in material))
+
+    def test_tree_question_uses_all_homonyms_before_limiting_display(self):
+        name = "Автомобили специального назначения"
+        rows = [
+            (f"870300{i:04d}", name, ["Группа", f"Ветвь {i // 10}", name])
+            for i in range(53)
+        ]
+        index = CatalogCandidateIndex(reversed(rows), _positive_label)
+        found, limited = index.search(name)
+        self.assertFalse(limited)
+        self.assertEqual([x["code"] for x in found], [r[0] for r in rows])
+        _, question = narrow_candidates(found, [])
+        self.assertEqual(len(question["options"]), 6)
+        last_branch = next(x["value"] for x in question["options"] if x["label"] == "Ветвь 5")
+        after, _ = narrow_candidates(found, [last_branch])
+        self.assertEqual([x["code"] for x in after], [r[0] for r in rows[-3:]])
+
+    def test_single_property_needs_the_product_before_offering_a_code(self):
+        prop = "полотняного переплетения"
+        rows = [
+            ("1111111111", prop, ["Группа", "шелковые ткани", prop]),
+            ("2222222222", prop, ["Группа", "хлопковые ткани", prop]),
+        ]
+        index = CatalogCandidateIndex(rows, _positive_label)
+        for property_only in (prop, "низкой плотности", "из шелка"):
+            found, limited, notice = find_candidates(None, property_only, "", index)
+            self.assertEqual((found, limited, notice), ([], False, PRODUCT_KIND_QUESTION))
+        results, _, _ = find_candidates(None, prop, "шелковые ткани", index)
+        self.assertEqual([r["code"] for r in results], ["1111111111"])
 
     def test_question_uses_real_common_codeless_path(self):
         rows = [{"code":"1111111111", "path":["Группа","Начинки плодовые","с сахаром"]},

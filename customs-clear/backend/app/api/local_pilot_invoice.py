@@ -124,7 +124,10 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
     def evaluate(store, item, body):
         matches, limited, notice = find_candidates(store, item["description"], body.clarification, accepted_index(store))
         candidates, question = narrow_candidates(matches, body.answers)
-        return {"candidates": candidates, "question": question, "limited": limited,
+        # A broad, verbatim label can have more than 40 paths. Render only the
+        # first page after building the question from every matching parent.
+        page_size = 40
+        return {"candidates": candidates[:page_size], "question": question, "limited": limited or len(candidates) > page_size,
                 "selected_code": item["selected_code"], "product_question": notice if notice in PRODUCT_QUESTIONS else None,
                 "notice": None if notice in PRODUCT_QUESTIONS else notice}
 

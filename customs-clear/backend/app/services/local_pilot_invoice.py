@@ -240,6 +240,11 @@ def find_candidates(store: TnvedRecoveryStore, description: str, clarification: 
     if _needs_book_form(category or description_terms, description_terms):
         return [], False, BOOK_FORM_QUESTION
     if index is not None and not (is_notebook or cover or mentions_notebook_as_use):
+        if index.needs_product_name(description):
+            if not clarification or index.needs_product_name(clarification):
+                return [], False, PRODUCT_KIND_QUESTION
+            matches, truncated = index.search(clarification + " " + description)
+            return matches, truncated, None if matches else PRODUCT_KIND_QUESTION
         # Preserve the established relation/negation checks for explicit tree phrases.
         if not clarification or not re.search(r"\b(?:в|во|кроме|исключая)\b", _search_text(clarification)):
             if not clarification:
