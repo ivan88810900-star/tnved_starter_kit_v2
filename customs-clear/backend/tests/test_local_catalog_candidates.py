@@ -91,7 +91,10 @@ class CatalogCandidatesTests(unittest.TestCase):
         ]
         index = CatalogCandidateIndex(rows, _positive_label)
         candidates, _, _ = find_candidates(None, "Мужские кроссовки", "", index)
-        self.assertEqual([c["code"] for c in candidates], ["6404110000", "6403190000"])
+        for wording in ("Мужские кроссовки", "Спортивная обувь", "Обувь спортивная"):
+            candidates, _, _ = find_candidates(None, wording, "", index)
+            self.assertEqual([c["code"] for c in candidates], ["6404110000", "6403190000"])
+            self.assertTrue(all(c["needs_branch"] for c in candidates))
         _, question = narrow_candidates(candidates, [])
         selected = next(o["value"] for o in question["options"] if o["label"] == textile)
         narrowed, confirm = narrow_candidates(candidates, [selected])
@@ -103,6 +106,20 @@ class CatalogCandidatesTests(unittest.TestCase):
         opposite, _, _ = find_candidates(None, "Кроссовки", "с верхом из резины и подошвой из текстильных материалов", index)
         self.assertFalse(opposite)
         self.assertNotIn("мужск", _positive_label("Обувь, которая не может быть идентифицирована как мужская или женская"))
+
+    def test_simple_heading_names_whole_product_instead_of_accessories_and_raw_materials(self):
+        heading = "Зонты и солнцезащитные зонты (включая зонты-трости):"
+        rows = [
+            ("6601910000", "имеющие раздвижной стержень", ["Группа", heading, "прочие:", "имеющие раздвижной стержень"]),
+            ("6601100000", "садовые зонты", ["Группа", heading, "садовые зонты"]),
+            ("6603200000", "каркасы для зонтов", ["Группа", "Части и принадлежности", "каркасы для зонтов"]),
+            ("4404100001", "прочие", ["Группа", "Древесина для производства зонтов", "прочие"]),
+        ]
+        index = CatalogCandidateIndex(rows, _positive_label)
+        for wording in ("Зонт", "Зонты"):
+            matches, _, _ = find_candidates(None, wording, "", index)
+            self.assertEqual([r["code"] for r in matches], ["6601910000", "6601100000"])
+            self.assertTrue(all(r["needs_branch"] for r in matches))
 
     def test_single_property_needs_the_product_before_offering_a_code(self):
         prop = "полотняного переплетения"

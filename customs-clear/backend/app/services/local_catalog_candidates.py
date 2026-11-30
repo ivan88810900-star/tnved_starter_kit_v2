@@ -88,12 +88,20 @@ class CatalogCandidateIndex:
         self.titles = defaultdict(list)
         self.sources = {}
         self.trade_branches = {}
+        self.named_headings = defaultdict(list)
         self.qualifiers = set()
         self.postings = defaultdict(dict)
         label_words = lru_cache(maxsize=None)(lambda label: set(map(_stem, _words(positive_label(label)))))
         for code, label, path in rows:
             document = len(self.rows)
             self.rows.append({"code": code, "label": label, "path": path})
+            if len(path) > 2:
+                # A simple heading "X" or "X and [adjective] X" actually names
+                # the product. An intended-use or parts heading cannot qualify.
+                head = re.split(r"[(:;]", path[1].casefold(), maxsplit=1)[0].strip()
+                named = re.fullmatch(r"([а-яё-]+)(?: и [а-яё-]+ \1)?", head)
+                if named:
+                    self.named_headings[_stem(named[1])].append(document)
             title = _specific_title(label)
             if title:
                 self.titles[title].append(document)
@@ -115,6 +123,14 @@ class CatalogCandidateIndex:
             for variant in variants:
                 if re.fullmatch("[a-z]{3,}", variant):
                     self.aliases.setdefault(variant, [keyword, *variants])
+
+        self.trade_terms = {}
+        for stem, variants in self.aliases.items():
+            if stem in self.postings or sum(v.isdigit() for v in variants) < 2:
+                continue
+            terms = tuple(dict.fromkeys(_stem(v) for v in variants if re.fullmatch("[а-яё]+", v)))
+            if len(terms) >= 2:
+                self.trade_terms[stem] = terms
 
     @classmethod
     def open(cls, filename: Path, positive_label):
@@ -219,19 +235,31 @@ class CatalogCandidateIndex:
         if _NEGATION.search(description) or _NEGATION.search(clarification):
             return None
         words = list(dict.fromkeys(_words(description + " " + clarification)))
-        for word in subject:
-            stem = _stem(word)
-            variants = self.aliases.get(stem, ())
-            if stem in self.postings or sum(x.isdigit() for x in variants) < 2:
-                continue
-            terms = list(dict.fromkeys(_stem(v) for v in variants if re.fullmatch("[а-яё]+", v)))
-            if len(terms) < 2:
+        if len(_words(initial)) == 1:
+            named = self.named_headings.get(_stem(initial), ())
+            if len(named) > 1:
+                required = _words(clarification)
+                if re.search(r"\d", clarification):
+                    return []
+                evidence = [self._evidence(w, False) for w in required]
+                return [{**self.rows[doc], "needs_branch": True,
+                         "evidence": [self.rows[doc]["path"][1].rstrip(":"), *required]}
+                        for doc in named if all(doc in hits for hits in evidence)]
+        subject_stems = {_stem(v) for v in subject}
+        for alias, terms in self.trade_terms.items():
+            # A commercial synonym and the same official product description
+            # in either word order lead to the same material and purpose question.
+            if alias in subject_stems:
+                matched = [w for w in subject if _stem(w) == alias]
+            elif set(terms) <= subject_stems:
+                matched = [w for w in subject if _stem(w) in terms]
+            else:
                 continue
             pool = self._trade_paths(terms)
             if len({self.rows[doc]["code"][:4] for doc, _ in pool}) < 2:
                 continue
             # Audience alone cannot establish a material or intended use.
-            required = [w for w in words if w != word and _stem(w) not in {"мужск","женск","взросл"}]
+            required = [w for w in words if w not in matched and _stem(w) not in {"мужск","женск","взросл"}]
             if any(re.search(r"\d", text) for text in (description, clarification)):
                 return []
             evidence = [self._evidence(w, False) for w in required]
@@ -250,7 +278,7 @@ class CatalogCandidateIndex:
                        for role, terms in relevant.items()):
                     continue
                 result.append({**self.rows[doc], "needs_branch": True,
-                               "evidence": [f"{word} → {label.rstrip(':')}", *required]})
+                               "evidence": [f"{' '.join(matched)} → {label.rstrip(':')}", *required]})
             return result
         return None
 
