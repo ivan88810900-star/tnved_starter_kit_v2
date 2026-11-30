@@ -53,10 +53,24 @@ def check(port, config, root):
         codes.extend(["5101110001", "5105290000", "5111110000", "5113000000"])
     if "52" in config["partitioned_chapters"]:
         codes.extend(["5201001000", "5205220000", "5207100000", "5208410000", "5209420000", "5211420000", "5212259000"])
+    reviewed = {}
+    if "reviewed_packages" in config:
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from app.services.local_ett_manifest import load_display_manifest, load_reviewed_packages
+        details = config["reviewed_packages"]
+        manifest = root / details["manifest"]
+        reviewed_directory = root / details["directory"]
+        reviewed = load_reviewed_packages(manifest, details["sha256"], reviewed_directory)
+        for source in load_display_manifest(manifest, details["sha256"]).values():
+            codes.extend(source["rates"])
     for code in codes:
         if code[:2] in pins["chapters"]:
             entry = pins["chapters"][code[:2]]
             db = root / config["catalog_and_rates"] / (code[:2] + ".sqlite")
+        elif code[:2] in reviewed:
+            entry = next(p for p in reviewed[code[:2]]["parts"] if p["first"] <= code <= p["last"])
+            db = reviewed_directory / entry["file"]
         else:
             entry = next(p for p in pins["partitioned_chapters"][code[:2]]["parts"] if p["first"] <= code <= p["last"])
             db = root / config["partitioned_rates"] / entry["file"]
