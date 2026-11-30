@@ -1,4 +1,5 @@
 import unittest
+from datetime import date
 from unittest.mock import AsyncMock, patch
 
 from fastapi import FastAPI, HTTPException
@@ -312,6 +313,48 @@ class LocalNormativeBlockTests(unittest.TestCase):
                 rv = check(code, kind, age)
                 self.assertEqual(rv["source_routes"], [])
                 self.assertIn(text, rv["questions"][0])
+
+    @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
+    def test_finished_clothing_fabric_requires_use_stage_and_reviewed_edition(self, lookup):
+        def block(code="5208330000", use="adult_clothing", stage="finished_fabric_roll", released="2026-04-26"):
+            return archive_normative_block(
+                code, "Хлопчатобумажная саржа", textile_use=use, textile_stage=stage,
+                textile_release_date=released, permits=[{"type": "ДС", "number": "УЧЕБНЫЙ"}],
+            )["normative_block"]
+
+        for code, released in (("5208330000", "2026-04-26"), ("5209320000", date(2026, 11, 30))):
+            review = block(code, released=released)["product_review"]
+            self.assertEqual(review["family"], "EAEU_COTTON_CLOTHING_FABRIC")
+            routes = review["source_routes"]
+            self.assertEqual(len(routes), 2)
+            self.assertIn("4д", routes[0]["condition"])
+            self.assertIn("5 лет", routes[0]["condition"])
+            self.assertIn("срок не устанавливается", routes[0]["condition"])
+            self.assertIn("по выбору", routes[1]["document_type"])
+            self.assertIn("26.04.2026", review["edition"]["limit"])
+            self.assertFalse(review["product_documents"]["shipment_verified"])
+
+        for opts, expected in [
+            ({"stage": "greige_for_finishing"}, "суровая"),
+            ({"stage": "raw_fibre"}, "волокно"),
+            ({"stage": "finished_article"}, "Готовое изделие"),
+            ({"stage": None}, "стадии"),
+            ({"use": "technical"}, "технического назначения"),
+            ({"use": "child_clothing"}, "детей"),
+            ({"use": "unknown"}, "назначение"),
+            ({"released": None}, "дату"),
+            ({"released": "2026-02-30"}, "дату"),
+            ({"released": "2026-04-25"}, "прежней редакции"),
+            ({"released": "2026-12-01"}, "позже"),
+            ({"code": "5208329900"}, "код"),
+        ]:
+            with self.subTest(opts=opts):
+                evidence = block(**opts)
+                self.assertEqual(evidence["assessment"], "INSUFFICIENT_EVIDENCE")
+                self.assertEqual(evidence["required_documents"], [])
+                review = evidence["product_review"]
+                self.assertEqual(review["source_routes"], [])
+                self.assertIn(expected, review["questions"][0])
 
     def test_standard_route_keeps_authenticated_default_checker(self):
         from app.api import auth, non_tariff

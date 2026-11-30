@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+from datetime import date
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -399,10 +400,78 @@ def _school_notebook_review(code: str, kind: str | None, age: int | None, permit
     }
 
 
+_TEXTILE_CODES = {"5208330000", "5209320000"}
+_TEXTILE_REGULATION = "https://eec.eaeunion.org/comission/department/deptexreg/tr/bezopProductLegkProm.php"
+_TEXTILE_LIST = "https://docs.eaeunion.org/documents/251/195/"
+_TEXTILE_EDITION = "https://docs.eaeunion.org/documents/447/10247/"
+_TEXTILE_TRANSITION = "https://docs.eaeunion.org/documents/463/10609/"
+_TEXTILE_REVIEW_DATE = date(2026, 11, 30)
+
+
+def _cotton_textile_review(code: str, use: str | None, stage: str | None,
+                          released: date | None, permits: list[dict] | None) -> dict:
+    routes = []
+    questions = []
+    if code not in _TEXTILE_CODES:
+        questions.append("Сверьте код и описание. Закреплённые примеры относятся к двум позициям окрашенной хлопчатобумажной саржи.")
+    elif stage == "greige_for_finishing":
+        questions.append("В строке одежных материалов перечня № 228 исключена суровая ткань для дальнейшей заключительной обработки, например крашения. Сверьте технологическую карту и код: обе выбранные тарифные позиции описывают уже окрашенную ткань.")
+    elif stage == "raw_fibre":
+        questions.append("Хлопковое волокно ещё не образует ткань. Сверьте стадию производства и классификацию исходного сырья.")
+    elif stage == "finished_article":
+        questions.append("Готовое изделие оценивают по его виду, назначению и слою одежды. Уточните его код и маркировку изготовителя.")
+    elif stage != "finished_fabric_roll":
+        questions.append("На какой стадии товар поступает в обращение: отделанная ткань в рулоне, суровая ткань под отделку, волокно или готовое изделие?")
+    elif use == "technical":
+        questions.append("Статья 1 п. 4 исключает материалы и изделия технического назначения. Подтвердите техническую функцию по спецификации изготовителя. Поставка на швейную фабрику сама по себе такой функции не устанавливает.")
+    elif use == "child_clothing":
+        questions.append("Продукция для детей и подростков исключена из ст. 1 п. 4 ТР ТС 017/2011. Уточните назначение самой ткани по документам изготовителя и отдельно проверьте область детского регламента для конкретного продукта.")
+    elif use != "adult_clothing":
+        questions.append("Для какого изделия изготовитель предназначил ткань? Проверьте одежное назначение в спецификации и отсутствие специального или технического назначения.")
+    elif released is None:
+        questions.append("Укажите дату выпуска ткани в обращение в ЕАЭС, чтобы выбрать проверенную редакцию.")
+    elif released < date(2026, 4, 26):
+        questions.append("Дата выпуска предшествует вступлению в силу решения № 75. Требуется сверка прежней редакции и документа, действовавшего на дату выпуска.")
+    elif released > _TEXTILE_REVIEW_DATE:
+        questions.append("Дата выпуска позже даты проверки источников. Проверьте действующую на дату выпуска редакцию.")
+    else:
+        routes = [
+            {"document_type": "Декларация о соответствии",
+             "condition": "Для готовой одежной ткани, выпускаемой в обращение в ЕАЭС, предусмотрены схемы 3д, 4д и 6д с аккредитованной испытательной лабораторией. Для партии проверяют схему 4д, для серии — 3д или 6д. Срок декларации для серии — до 5 лет, для партии срок не устанавливается.",
+             "locator": "ТР ТС 017/2011, ст. 11 пп. 3–5, 7–10 в редакции решения № 75",
+             "source_url": _TEXTILE_EDITION},
+            {"document_type": "Сертификат соответствия по выбору заявителя",
+             "condition": "Заявитель может заменить декларирование сертификацией. Для одежных материалов строка 1 перечня указывает декларацию или сертификат при совпадении наименования и кода.",
+             "locator": "ТР ТС 017/2011, ст. 11 п. 11. Перечень № 228, поз. 1, строка «одежные», графы 2–4",
+             "source_url": _TEXTILE_LIST},
+        ]
+        questions.extend([
+            "Сверьте паспорт ткани и этикетку рулона: волокнистый состав, вид отделки, переплетение, массу и одежное назначение. Какие слой одежды и контакт с кожей предусмотрены для проверки показателей безопасности и устойчивости окраски по ст. 5?",
+            "Выпускается серия или отдельная партия? Сверьте изготовителя, область документа, испытания, регистрационную запись и идентичность ткани.",
+        ])
+    return {
+        "family": "EAEU_COTTON_CLOTHING_FABRIC", "status": "NEEDS_CLARIFICATION",
+        "questions": questions, "source_routes": routes,
+        "product_documents": _unverified_submitted_documents(permits),
+        "edition": {
+            "status": "PARTIALLY_RECONSTRUCTED", "review_date": _TEXTILE_REVIEW_DATE.isoformat(),
+            "scope": {"locator": "ТР ТС 017/2011, ст. 1 пп. 1–4, приложение 1, строка «Материалы текстильные — одежные»", "source_url": _TEXTILE_REGULATION},
+            "scope_limit": "Перечень № 228, поз. 1, включает отдельные одежные материалы из 5208 и 5209. Отделка, назначение и выпуск на рынок ЕАЭС устанавливаются по документам на сам рулон.",
+            "decisions": [
+                {"number": 876, "label": "Решение КТС № 876 (начало действия ТР)", "general_effective_date": "2012-07-01", "source_url": "https://docs.eaeunion.org/documents/202/658/"},
+                {"number": 75, "label": "Решение Совета ЕЭК № 75", "general_effective_date": "2026-04-26", "source_url": _TEXTILE_EDITION},
+                {"number": 44, "label": "Решение Коллегии ЕЭК № 44 от 07.04.2026", "general_effective_date": "2026-05-10", "source_url": _TEXTILE_TRANSITION},
+            ],
+            "limit": "Решение Коллегии № 44 применяется к правоотношениям с 26.04.2026. Документы, выданные или принятые ранее этой даты, сохраняют силу до окончания своего срока. При наличии такого документа выпуск возможен до окончания его срока. Сверьте реквизиты, область и срок конкретного документа.",
+        },
+    }
+
+
 def archive_normative_block(
     code: str, description: str, *, country: str | None = None, permits: list[dict] | None = None,
     tableware_use: str | None = None, tableware_age: str | None = None,
     publication_kind: str | None = None, reader_age_years: int | None = None,
+    textile_use: str | None = None, textile_stage: str | None = None, textile_release_date: date | str | None = None,
 ) -> dict:
     # The catalog prefixes are lookup hints. Only cards present in the pinned
     # registry may be displayed, and none of them establish applicability.
@@ -425,7 +494,14 @@ def archive_normative_block(
     )
     positions = _tableware_candidates(code)
     child_age_given = tableware_age in {"under_3", "exactly_3", "over_3"}
-    if code in _NOTEBOOK_CODES or publication_kind in _NOTEBOOK_TYPES:
+    if code in _TEXTILE_CODES or (code.startswith("52") and (textile_use or textile_stage or textile_release_date)):
+        if isinstance(textile_release_date, str):
+            try:
+                textile_release_date = date.fromisoformat(textile_release_date)
+            except ValueError:
+                textile_release_date = None
+        block["product_review"] = _cotton_textile_review(code, textile_use, textile_stage, textile_release_date, permits)
+    elif code in _NOTEBOOK_CODES or publication_kind in _NOTEBOOK_TYPES:
         block["product_review"] = _school_notebook_review(code, publication_kind, reader_age_years, permits)
     elif code in _CHILD_BOOK_TYPES or publication_kind not in (None, "unknown"):
         block["product_review"] = _child_publication_review(code, publication_kind, reader_age_years, permits)
