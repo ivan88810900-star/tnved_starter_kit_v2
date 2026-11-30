@@ -1,0 +1,347 @@
+"""Package complete, independently checked ETT chapters and their printed notes offline."""
+import argparse
+from collections import Counter, defaultdict
+from contextlib import closing
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app.services.local_ett_manifest import load_display_manifest, load_reviewed_packages
+
+NUMBERED = re.compile(r"^\s*(\d{1,2})\.\s+")
+DIGIT_MARKER = re.compile(r"\d{1,2}[А-ЯA-Z]?\)")
+NOTE_TYPES = {
+    "примечание:":"ordinary", "примечания:":"ordinary",
+    "примечание к субпозициям:":"subheading", "примечания к субпозициям:":"subheading",
+    "дополнительные примечания:":"additional",
+    "дополнительные примечания евразийского экономического союза:":"union",
+}
+LABEL = {"ordinary":"Примечание", "subheading":"Примечание к субпозициям",
+         "additional":"Дополнительное примечание", "union":"Дополнительное примечание ЕАЭС"}
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def file_sha(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def encoded(value):
+    return (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode()
+
+
+def pinned_json(path, sha):
+    contents = path.read_bytes()
+    require(digest(contents) == sha, f"Changed ETT input: {path.name}")
+    return json.loads(contents)
+
+
+def read_sql(path):
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+        db.row_factory = sqlite3.Row
+        require(db.execute("pragma integrity_check").fetchone()[0] == "ok", "SQLite integrity check failed")
+        require(not db.execute("pragma foreign_key_check").fetchone(), "Broken ETT foreign key")
+        return [dict(r) for r in db.execute(
+            "select n.*, s.sha256 pdf_sha256,s.source_url, r.raw_line, r.row_sha256, r.status "
+            "from ett_normalization_results n join source_objects s on n.source_id=s.source_id "
+            "join ett_collected_rows r on n.source_id=r.source_id and n.raw_row_sha256=r.row_sha256 order by n.ordinal"
+        )]
+
+
+def line_map(layout):
+    rows = []
+    for page, text in enumerate(layout.split("\f"), 1):
+        for line, raw in enumerate(text.splitlines(), 1):
+            rows.append({"global_line":len(rows)+1, "page":page, "page_line":line, "text":raw})
+    return rows
+
+
+def note_groups(rows):
+    """Keep the original printed lines, including continuations across a page."""
+    result = []
+    group = None
+    for row in rows:
+        raw = row["text"].strip()
+        if not raw:
+            continue
+        header = NOTE_TYPES.get(" ".join(raw.casefold().split()))
+        if header:
+            group = header
+            continue
+        number = NUMBERED.match(raw)
+        if group is not None and number:
+            result.append({"group":group, "number":int(number.group(1)), "source_lines":[row]})
+        elif group is not None:
+            require(result and result[-1]["group"] == group, "Unnumbered or incomplete printed note")
+            result[-1]["source_lines"].append(row)
+        elif raw.casefold().startswith(("примечани", "дополнительн")):
+            raise ValueError(f"Unknown printed note group: {raw}")
+    return result
+
+
+def read_document(chapter, source, current, poppler):
+    pdf = current / f"chapter-{chapter}.pdf"
+    require(file_sha(pdf) == source["sha256"], f"Incorrect source PDF for chapter {chapter}")
+    layout = subprocess.check_output([str(poppler), "-layout", str(pdf), "-"]).decode("utf-8")
+    rows = line_map(layout)
+    ch_head = next(i for i,r in enumerate(rows) if r["text"].strip() == "ГРУППА " + chapter)
+    table = next(i for i,r in enumerate(rows) if r["text"].strip() == "Ставка ввозной")
+    require(ch_head < table, "Unexpected chapter/table order")
+    return {"pdf":pdf, "layout_sha256":digest(layout.encode()), "rows":rows,
+            "chapter":note_groups(rows[ch_head+1:table]), "section":note_groups(rows[:ch_head])}
+
+
+def format_notes(kind, source_ch, section, groups, policy, note_rules, source, ch):
+    expected = [(g, i) for g, scopes in note_rules.items() for i in range(1, len(scopes)+1)]
+    found = [(n["group"], n["number"]) for n in groups]
+    require(found == expected, f"Printed {kind} notes differ from the scoped source table: {source_ch}")
+    result, inventory = [], []
+    for n in groups:
+        group, number = n["group"], n["number"]
+        targets = note_rules[group][number-1]
+        where = f"раздела {section}" if kind == "section" else f"группы {ch}"
+        lines = n["source_lines"]
+        page, last_page = lines[0]["page"], lines[-1]["page"]
+        key = f"{kind}.{source_ch}.{group}.{number}"
+        limitation = policy["limitations"].get(key)
+        note = {"label":f"{LABEL[group]} {number} {where}", "number":number, "scope":"code_prefixes" if targets else "scope_unchecked",
+                "prefixes":targets or [], "page":page, "last_page":last_page,
+                "source_url":source["url"] + f"#page={page}", "source_pdf_sha256":source["sha256"],
+                "source_lines":lines, "source_text_sha256":digest(encoded(lines)), "printed_group":group,
+                "scope_key":key, "limitation":limitation}
+        inventory.append({"visible":targets != [], **note})
+        if targets == []:
+            continue
+        require(targets or limitation, "Unresolved scope requires an explicit source limitation")
+        require(all(prefix.startswith(ch) for prefix in (targets or [])), "Unrelated ETT note scope")
+        result.append(note)
+    return result, inventory
+
+
+def checked_print_columns(pdf, chapter_rows):
+    """Check the complete rate column and distinguish raised print in the description."""
+    import pdfplumber
+
+    by_page = defaultdict(list)
+    for r in chapter_rows.values():
+        for desc in r["source_description_lines"]:
+            by_page[desc["page"]].append((r["hs_code"], desc["baseline"]))
+    index_groups = []
+    with pdfplumber.open(pdf) as doc:
+        for page in doc.pages:
+            tables = [t for t in page.find_tables() if len(t.columns) == 4 and
+                      "пошлин" in (page.crop(t.rows[0].bbox).extract_text() or "")]
+            if not tables:
+                require(page.page_number not in by_page, "Printed code page has no table header")
+                page.close()
+                continue
+            table = tables[0]
+            bottom = table.rows[0].bbox[3]
+            desc_left, unit_left, rate_left = [col.bbox[0] for col in table.columns[1:]]
+            lower = [c for c in page.chars if c["top"] >= bottom - .5 and c["text"].strip()]
+            rate = [c for c in lower if rate_left <= (c["x0"]+c["x1"])/2 <= table.bbox[2]]
+            require(all(c["size"] >= 10 for c in rate), "Duty-column superscript requires reviewed binding")
+            raised = defaultdict(list)
+            for c in lower:
+                if desc_left <= (c["x0"]+c["x1"])/2 < unit_left and c["size"] < 10:
+                    raised[round(c["bottom"], 1)].append(c)
+            for y, glyphs in sorted(raised.items()):
+                text = "".join(g["text"] for g in sorted(glyphs, key=lambda g:g["x0"]))
+                require(DIGIT_MARKER.fullmatch(text), f"Unbound small description glyphs on p.{page.page_number}: {text}")
+                matches = {code for code, base in by_page[page.page_number] if 1 < base-y < 10}
+                require(len(matches) == 1, "Description reference has ambiguous vertical binding")
+                code = matches.pop()
+                require(text in chapter_rows[code]["description"], "Description marker differs from catalog")
+                index_groups.append({"code":code, "page":page.page_number, "marker":text,
+                                     "glyphs":[{"text":g["text"], "x":round(g["x0"],3),
+                                                "top":round(g["top"],3), "size":round(g["size"],3)}
+                                               for g in sorted(glyphs,key=lambda g:g["x0"])]})
+            page.close()
+    return index_groups
+
+
+def bundle(path, files):
+    with zipfile.ZipFile(path, "w") as z:
+        checks = {}
+        for name, value in sorted(files.items()):
+            data = value.read_bytes() if isinstance(value, Path) else value
+            checks[name] = digest(data)
+            info = zipfile.ZipInfo(name, (2026,11,30,0,0,0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(info, data)
+        info = zipfile.ZipInfo("MANIFEST.json", (2026,11,30,0,0,0))
+        z.writestr(info, encoded(checks))
+    with zipfile.ZipFile(path) as z:
+        require(not z.testzip(), "Invalid ETT archive")
+
+
+def build(project, out, policy_path, poppler):
+    from app.services.local_ett_manifest import _write_json
+
+    p = json.loads(policy_path.read_bytes())
+    source_root = project / "local-data/fidelity-sources/current"
+    evidence = project / "evidence/2026-11-30-parallel/r489"
+    base = evidence / "ett"
+    registry = pinned_json(base/"corpus/registry.json", p["registry_sha256"])
+    current = {c["chapter"]:c for c in registry["chapters"]}
+    numeric = pinned_json(base/"technical-normalization-v2/normalization.json", p["normalization_sha256"])
+    normalized = {c["chapter"]:c for c in numeric["chapters"]}
+    reviewed = pinned_json(evidence/"ntm/review-normalization.json", p["independent_review_sha256"])
+    require(reviewed["norm_sha256"] == p["normalization_sha256"] and reviewed["registry_sha256"] == p["registry_sha256"]
+            and not reviewed["mismatches"], "Independent review is not bound to the candidate")
+    require(set(p["chapters"]) <= set(numeric["all_plain_chapters"]), "Unreviewed or partial numeric chapter")
+    previous = base/"reviewed-packages.json"
+    chapters = load_reviewed_packages(previous, p["base_manifest_sha256"], base/"data")
+    displays = load_display_manifest(previous, p["base_manifest_sha256"])
+    old_manifest = pinned_json(previous, p["base_manifest_sha256"])
+    require(not (chapters.keys() & p["chapters"].keys()), "Cannot replace an earlier reviewed chapter")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+        stage = Path(tmp)/"candidate"
+        data = stage/"data"
+        archives = stage/"bundles"
+        data.mkdir(parents=True)
+        archives.mkdir()
+        for ch, original in chapters.items():
+            for part in original["parts"]:
+                shutil.copyfile(base/"data"/part["file"], data/part["file"])
+            # The historical archive remains available with the candidate.
+            archived = evidence.parent/"r488"/"ett"/f"ch{ch}"/original["ZIP"]
+            require(file_sha(archived) == original["ZIP_sha256"], "Earlier reviewed archive changed")
+            shutil.copyfile(archived, archives/original["ZIP"])
+        docs = {}
+        for ch, source in p["sources"].items():
+            require(current[ch]["source"]["sha256"] == source["sha256"] and current[ch]["source"]["url"] == source["url"],
+                    "Note policy does not match frozen source revision")
+            docs[ch] = read_document(ch, source, source_root, poppler)
+        summary = []
+        for ch, settings in p["chapters"].items():
+            source = p["sources"][ch]
+            c = current[ch]
+            part_info = normalized[ch]
+            review = reviewed["chapters"][ch]
+            require(part_info["complete_plain_chapter"] and not part_info["deferred"] and review["source"] == source["sha256"]
+                    and review["normalized"] == c["expected_codes"] == part_info["rows"], "Incomplete independent numeric scope")
+            folder = base/"corpus"/c["checkpoint"]
+            checkpoint = json.loads((folder/"checkpoint.json").read_bytes())
+            require(docs[ch]["layout_sha256"] == c["full_layout_sha256"] and
+                    file_sha(folder/"rows.jsonl") == checkpoint["files"]["rows.jsonl"], "Source ledger digest mismatch")
+            rows = {r["hs_code"]:r for r in map(json.loads, (folder/"rows.jsonl").read_text().splitlines())}
+            require(len(rows) == c["expected_codes"], "Unexpected RAW code population")
+            sec = settings["section_source"]
+            note_sources = {}
+            notes, inventory = [], []
+            for kind, origin, rules in (("chapter",ch,settings["notes"]), ("section",sec,p["section_notes"][sec])):
+                refs, recorded = format_notes(kind, origin, settings["section"], docs[origin][kind], p, rules, p["sources"][origin], ch)
+                notes.extend(refs)
+                inventory.extend(recorded)
+                if refs:
+                    note_sources[p["sources"][origin]["sha256"]] = p["sources"][origin]["url"]
+            description_marks = checked_print_columns(docs[ch]["pdf"], rows)
+            for mark in description_marks:
+                code, page, marker = mark["code"], mark["page"], mark["marker"]
+                lines = [l for l in docs[ch]["rows"] if l["page"] == page and marker in l["text"]
+                         and any(d["text"].replace(" ","").endswith(marker) and
+                                 d["text"].replace(" ","") in l["text"].replace(" ","")
+                                 for d in rows[code]["source_description_lines"])]
+                require(len(lines) == 1, "No unique printed text for description reference")
+                note = {"label":f"Ссылка {marker} в наименовании {code}", "number":marker, "scope":"code_prefixes",
+                        "prefixes":[code], "page":page, "last_page":page, "source_lines":lines,
+                        "source_url":source["url"]+f"#page={page}", "source_pdf_sha256":source["sha256"],
+                        "source_text_sha256":digest(encoded(lines)), "printed_group":"description_reference",
+                        "limitation":"Индекс напечатан у наименования. Содержание отсылки в этом PDF не раскрыто."}
+                notes.append(note)
+                inventory.append({"visible":True, **note})
+                note_sources[source["sha256"]] = source["url"]
+            source_positions = {(r["page"],r["page_line"]):r for r in docs[ch]["rows"]}
+            forms, parts = {}, []
+            files = {"source/chapter-"+ch+".pdf":docs[ch]["pdf"], "note-inventory.json":encoded(inventory),
+                     "description-references.json":encoded(description_marks)}
+            if sec != ch and docs[sec]["section"]:
+                files["source/section-"+settings["section"]+".pdf"] = docs[sec]["pdf"]
+            for part in part_info["parts"]:
+                src = base/"technical-normalization-v2"/ch/part["file"]
+                require(file_sha(src) == part["sha256"], "Approved technical SQLite changed")
+                table = read_sql(src)
+                require(0 < len(table) == part["rows"] <= 86 and part["replay_changes"] == 0, "Invalid candidate slice")
+                for r in table:
+                    code = r["hs_code"]
+                    raw = rows[code]
+                    require(code not in forms and r["pdf_sha256"] == source["sha256"] and r["source_url"] == source["url"]
+                            and r["status"] == "COLLECTED_UNVERIFIED" and r["legal_status"] == "UNVERIFIED"
+                            and not r["admitted"] and not r["verified"] and r["syntax_status"] == "PARSED"
+                            and not raw["limitations"] and len(raw["duty_fragments"]) == 1
+                            and r["original_duty_text"] == raw["duty_text"] == raw["duty_fragments"][0]["text"]
+                            and r["original_supplementary_unit"] == raw["supplementary_unit"]
+                            and r["raw_line"] == raw["anchor"]["text"] and digest(r["raw_line"].encode()) == raw["anchor"]["sha256"]
+                            and r["page_number"] == raw["page"] and r["line_number"] == raw["anchor"]["line"],
+                            f"Incomplete or changed rate evidence for {code}")
+                    printed = source_positions.get((r["page_number"], r["line_number"]))
+                    require(printed and printed["text"] == r["raw_line"], "Physical source line differs from SQLite")
+                    forms[code] = {"raw":raw["duty_text"], "display":raw["duty_text"]+" %", "marker":None,
+                                   "unit":raw["supplementary_unit"], "page":raw["page"],
+                                   "source_lines":[printed["global_line"]], "source_line_sha256":raw["anchor"]["sha256"],
+                                   "form":"percent", "limitation":None}
+                name = Path(part["file"]).name
+                require(name == part["file"] and not (data/name).exists(), "Invalid or duplicate part filename")
+                shutil.copyfile(src, data/name)
+                codes = [r["hs_code"] for r in table]
+                parts.append({"first":min(codes),"last":max(codes),"file":name,"sha256":part["sha256"]})
+                files["parts/"+name] = src
+            require(set(rows) == set(forms), "Missing or unexpected packaged codes")
+            for n in notes:
+                require(not n["prefixes"] or all(any(c.startswith(prefix) for c in forms) for prefix in n["prefixes"]),
+                        "An approved note code prefix is absent from this chapter")
+            displays[source["sha256"]] = {"chapter":ch,"source_url":source["url"],"rates":forms,
+                                         "notes":notes,"note_sources":note_sources}
+            files["display.json"] = encoded(displays[source["sha256"]])
+            files["source-identity.json"] = encoded(source)
+            archive = archives/f"Tariff-ETT-{ch}-reviewed-local.zip"
+            bundle(archive, files)
+            chapters[ch] = {"ZIP":archive.name,"ZIP_sha256":file_sha(archive),"parts":parts,"state":"reviewed_local",
+                            "source":source,"legal_status":"UNVERIFIED","rows":len(forms)}
+            summary.append({"chapter":ch,"rows":len(forms),"parts":len(parts),"source":source,
+                            "visible_notes":len(notes),"printed_notes":len(inventory),"description_markers":description_marks,
+                            "rate_markers":0,"units":dict(Counter(x["unit"] for x in forms.values()))})
+        display_sha = _write_json(stage/"display-manifest.json", {"schema_version":1,"sources":displays})
+        manifest = {"schema_version":1,"chapters":chapters,"display":{"file":"display-manifest.json","sha256":display_sha}}
+        sha = _write_json(stage/"reviewed-packages.json", manifest)
+        load_reviewed_packages(stage/"reviewed-packages.json", sha, data)
+        load_display_manifest(stage/"reviewed-packages.json", sha)
+        result = {"manifest_sha256":sha,"display_sha256":display_sha,"previous_sha256":p["base_manifest_sha256"],
+                  "previous_display_sha256":old_manifest["display"]["sha256"], "chapters":summary,
+                  "new_rows":sum(r["rows"] for r in summary),"combined_rows":sum(c["rows"] for c in chapters.values()),
+                  "scope_policy_sha256":file_sha(policy_path),"verified":0,"admitted":0}
+        _write_json(stage/"result.json", result)
+        if not out.exists():
+            os.rename(stage, out)
+        else:
+            expected = {f.relative_to(stage):file_sha(f) for f in stage.rglob("*") if f.is_file()}
+            actual = {f.relative_to(out):file_sha(f) for f in out.rglob("*") if f.is_file()}
+            require(actual == expected, "Existing ETT candidate differs from deterministic build")
+        return result
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    for name in ("project","out","policy","pdftotext"):
+        cli.add_argument("--"+name, required=True, type=Path)
+    args = cli.parse_args()
+    print(json.dumps(build(args.project, args.out, args.policy, args.pdftotext), ensure_ascii=False))

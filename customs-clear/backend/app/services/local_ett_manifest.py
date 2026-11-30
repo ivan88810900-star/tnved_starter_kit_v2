@@ -100,10 +100,31 @@ def load_display_manifest(manifest_path, expected_sha256):
                     or (not rate["display"] and not rate["limitation"]) or not isinstance(rate["page"],int) or rate["page"]<1):
                 raise ValueError("Invalid ETT display row")
             _digest(rate["source_line_sha256"])
+        note_sources = entry.get("note_sources", {})
+        for source_sha, source_url in note_sources.items():
+            _digest(source_sha)
+            _official(source_url)
+            if "#" in source_url:
+                raise ValueError("Invalid ETT note source fragment")
         for note in entry["notes"]:
-            if (note["scope"] not in ("code_prefixes","nomenclature","scope_unchecked") or note["page"]<1
-                    or note["source_url"]!=entry["source_url"]+"#page="+str(note["page"])):
+            referenced_sha = note.get("source_pdf_sha256", sha)
+            origin = entry["source_url"] if referenced_sha == sha else note_sources.get(referenced_sha)
+            if (not origin or note["scope"] not in ("code_prefixes","nomenclature","scope_unchecked")
+                    or type(note["page"]) is not int or note["page"]<1
+                    or note["source_url"]!=origin+"#page="+str(note["page"])):
                 raise ValueError("Invalid ETT source note")
+            if "source_pdf_sha256" in note:
+                _digest(referenced_sha)
+                lines = note.get("source_lines")
+                if (not isinstance(lines, list) or not lines or lines[0].get("page") != note["page"]
+                        or lines[-1].get("page") != note.get("last_page")
+                        or any(type(row.get("page")) is not int or row["page"] < 1
+                               or type(row.get("page_line")) is not int or row["page_line"] < 1
+                               or not isinstance(row.get("text"), str) or not row["text"].strip() for row in lines)):
+                    raise ValueError("Invalid ETT printed note lines")
+                text = (json.dumps(lines, ensure_ascii=False, indent=2) + "\n").encode()
+                if hashlib.sha256(text).hexdigest() != _digest(note.get("source_text_sha256")):
+                    raise ValueError("ETT printed note text changed")
             if note["scope"]=="code_prefixes" and (not note["prefixes"] or
                     any(not p.isascii() or not p.isdigit() or not 2<=len(p)<=10 for p in note["prefixes"])):
                 raise ValueError("Invalid ETT source note scope")

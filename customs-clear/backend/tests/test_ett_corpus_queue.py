@@ -108,3 +108,45 @@ class ManifestTests(unittest.TestCase):
             rows,issues,refs,_ = queue.capture("01",None,layout,nodes,Parser)
         self.assertFalse(issues)
         self.assertEqual((rows[0]["anchor"]["line"],refs[0]["line"]),(1,2))
+
+    def test_external_note_requires_bound_pdf_and_untouched_printed_text(self):
+        note_sha = "f" * 64
+        target = "https://eec.eaeunion.org/section.pdf"
+        lines = [{"page":1, "page_line":3, "text":"1. Примечание к разделу."}]
+        content = (json.dumps(lines, ensure_ascii=False, indent=2) + "\n").encode()
+        note = {"scope":"code_prefixes", "prefixes":["60"], "page":1, "last_page":1,
+                "source_url":target + "#page=1", "source_pdf_sha256":note_sha, "source_lines":lines,
+                "source_text_sha256":hashlib.sha256(content).hexdigest()}
+        source = {"chapter":"60", "source_url":self.url, "rates":{}, "notes":[note], "note_sources":{note_sha:target}}
+        self.entry["rows"] = 0
+        def check():
+            file = self.root/"display.json"
+            queue.write_json(file, {"schema_version":1, "sources":{self.source_sha:source}})
+            manifest = self.package()
+            manifest["display"] = {"file":file.name, "sha256":queue.file_sha(file)}
+            return load_display_manifest(self.doc,self.write(manifest))
+        self.assertEqual(check()[self.source_sha]["notes"][0]["source_url"],target+"#page=1")
+        note["source_pdf_sha256"] = "e"*64
+        with self.assertRaisesRegex(ValueError,"source note"):
+            check()
+        note["source_pdf_sha256"] = note_sha
+        lines[0]["text"] = "Другая строка"
+        with self.assertRaisesRegex(ValueError,"printed note text changed"):
+            check()
+
+    def test_printed_note_scope_and_page_continuation(self):
+        script = Path(__file__).resolve().parents[1]/"scripts/ett_reviewed_corpus_package.py"
+        spec = importlib.util.spec_from_file_location("ett_corpus_package_test",script)
+        package = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(package)
+        rows = package.line_map("Примечания:\n1. Первая строка\n\fПродолжение\nПримечания к субпозициям:\n1. Другой текст")
+        groups = package.note_groups(rows)
+        rules = {"ordinary":[["88"]], "subheading":[["8802"]]}
+        source = {"sha256":"a"*64,"url":self.url}
+        args = ("chapter","88","XVII",groups,{"limitations":{}})
+        notes, _ = package.format_notes(*args,rules,source,"88")
+        self.assertEqual([n["last_page"] for n in notes],[2,2])
+        self.assertEqual(notes[0]["source_lines"][1]["text"],"Продолжение")
+        self.assertNotEqual(notes[0]["label"],notes[1]["label"])
+        with self.assertRaisesRegex(ValueError,"scoped source"):
+            package.format_notes(*args, {"ordinary":[["88"]]},source,"88")
