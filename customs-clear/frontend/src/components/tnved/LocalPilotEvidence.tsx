@@ -77,6 +77,10 @@ export function LocalPilotEvidence({ code, simplified, children, canCalculate }:
           {rate.pdf_sha256 === 'ba5550a5cb109903ab86c093200cbffd117e24d22bcc62680cd209659d75dbc7' && <p>
             <a className="underline" href={rate.source_url.split('#')[0] + '#page=1'} target="_blank" rel="noreferrer">Примечание к группе 51</a>
           </p>}
+          {rate.pdf_sha256 === '4b19108a916debb82a65ff59b64519e3b7313896332e6a104555236d4a72e0fd'
+            && (code.startsWith('520942') || code.startsWith('521142')) && <p>
+            <a className="underline" href={rate.source_url.split('#')[0] + '#page=1'} target="_blank" rel="noreferrer">Примечание к субпозициям 5209 42 и 5211 42 (деним)</a>
+          </p>}
         </section>}
         {children}
         <details className="text-sm">
