@@ -437,7 +437,7 @@ def _cotton_textile_review(code: str, use: str | None, stage: str | None,
     else:
         routes = [
             {"document_type": "Декларация о соответствии",
-             "condition": "Для готовой одежной ткани, выпускаемой в обращение в ЕАЭС, предусмотрены схемы 3д, 4д и 6д с аккредитованной испытательной лабораторией. Для партии проверяют схему 4д, для серии — 3д или 6д. Срок декларации для серии — до 5 лет, для партии срок не устанавливается.",
+             "condition": "Для готовой одежной ткани, выпускаемой в обращение в ЕАЭС, предусмотрены схемы 3д, 4д и 6д с аккредитованной испытательной лабораторией. Для партии проверяют схему 4д, для серии — 3д или 6д. Для 6д дополнительно нужна копия сертификата системы менеджмента качества изготовителя, охватывающего производство либо проектирование и производство заявленной продукции. Срок декларации для серии — до 5 лет, для партии срок не устанавливается.",
              "locator": "ТР ТС 017/2011, ст. 11 пп. 3–5, 7–10 в редакции решения № 75",
              "source_url": _TEXTILE_EDITION},
             {"document_type": "Сертификат соответствия по выбору заявителя",
@@ -494,7 +494,12 @@ def archive_normative_block(
     )
     positions = _tableware_candidates(code)
     child_age_given = tableware_age in {"under_3", "exactly_3", "over_3"}
-    if code in _TEXTILE_CODES or (code.startswith("52") and (textile_use or textile_stage or textile_release_date)):
+    textile_facts_given = (
+        textile_use not in (None, "unknown")
+        or textile_stage not in (None, "unknown")
+        or textile_release_date is not None
+    )
+    if code in _TEXTILE_CODES or (code.startswith("52") and textile_facts_given):
         if isinstance(textile_release_date, str):
             try:
                 textile_release_date = date.fromisoformat(textile_release_date)

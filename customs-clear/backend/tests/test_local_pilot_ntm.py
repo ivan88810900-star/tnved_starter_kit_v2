@@ -329,11 +329,17 @@ class LocalNormativeBlockTests(unittest.TestCase):
             self.assertEqual(len(routes), 2)
             self.assertIn("4д", routes[0]["condition"])
             self.assertIn("5 лет", routes[0]["condition"])
+            self.assertIn("Для 6д дополнительно нужна копия сертификата системы менеджмента качества", routes[0]["condition"])
             self.assertIn("срок не устанавливается", routes[0]["condition"])
             self.assertIn("по выбору", routes[1]["document_type"])
             self.assertIn("26.04.2026", review["edition"]["limit"])
             self.assertFalse(review["product_documents"]["shipment_verified"])
 
+        for use, stage in (("unknown", "unknown"), (None, None), (None, "unknown"), ("unknown", None)):
+            ordinary = block("5201001000", use=use, stage=stage, released=None)
+            self.assertNotIn("product_review", ordinary)
+
+        self.assertIn("код", block("5201001000", use="technical", stage="unknown", released=None)["product_review"]["questions"][0])
         for opts, expected in [
             ({"stage": "greige_for_finishing"}, "суровая"),
             ({"stage": "raw_fibre"}, "волокно"),
