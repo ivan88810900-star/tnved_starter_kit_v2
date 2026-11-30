@@ -1,0 +1,505 @@
+{
+  "cycle": 488,
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "automation_id": "tariff",
+  "trigger_subtype": "UNKNOWN",
+  "check_in": "2026-11-30T10:14:46.048Z",
+  "start": "2026-11-30T10:14:46.000Z",
+  "native_turn_id": "01a22bf3-2a27-7d02-8f67-615b8891d99f",
+  "thread_id": "01a1b044-0f10-7941-b8a5-999cf67f41cc",
+  "host": "MacBook-Air-Flint.local",
+  "cwd": "/Users/fl/Documents/ChatGPT/Tariff",
+  "main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+  "start_product": "337f3567b98ae5cd3fc1cad4b45ad1a1a61445a5",
+  "product": "00702a7c78d36211eebe74916e2a42515bddb644",
+  "tree": "ff89d837e1ac19297e9c1cabb89da8d162b4ee3d",
+  "catalog": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+  "workers": [
+    {
+      "id": "/root/ett",
+      "head": "3d04cf0d945d0bf4b66037d2ac773402da7e7f44",
+      "review": "Инвойс из настоящего учебного XLSX через HTTP на db93195c, сохранение обеих строк и отказ для неполных либо несовместимых характеристик."
+    },
+    {
+      "id": "/root/ntm",
+      "head": "8a5bbc103d758fe7afac1608b5a5995aad0698c3",
+      "review": "Все 149 карточек главы 52 на 1599735c. Все 34 строки главы 53 и независимый replay. В главе 54 ставки, страницы и единицы 90 строк, шесть вынесенных ссылок и обе части."
+    },
+    {
+      "id": "/root/invoice",
+      "head": "2d572655a4be2028561ddb25cc5dd036e0742add",
+      "review": "13 состояний НТМ на db93195c и подтверждение исправленных ветвей на 00702a7c, включая свидетельство СМК для 6д и отсутствие текстильного обзора для сырого хлопка."
+    }
+  ],
+  "worker_assignments": {
+    "ett": {
+      "dir": "ett-worker-worktree",
+      "branch": "agent/mac-ett-52-53",
+      "files": [
+        "customs-clear/backend/data/local_pilot_pins.json",
+        "customs-clear/backend/data/local_pilot_profile.example.json",
+        "customs-clear/backend/scripts/run_local_catalog_pilot.sh",
+        "customs-clear/backend/tests/local_pilot_smoke.py"
+      ]
+    },
+    "ntm": {
+      "dir": "ntm-worker-worktree",
+      "branch": "agent/mac-cotton-textile-ntm",
+      "files": [
+        "customs-clear/backend/app/services/local_pilot_ntm.py",
+        "customs-clear/backend/tests/test_local_pilot_ntm.py",
+        "docs/operations/NTM_SOURCE_COVERAGE_RU.md"
+      ]
+    },
+    "invoice": {
+      "dir": "invoice-worker-worktree",
+      "branch": "agent/mac-cotton-textile-invoice",
+      "files": [
+        "customs-clear/backend/app/services/local_pilot_invoice.py",
+        "customs-clear/backend/app/api/local_pilot_invoice.py",
+        "customs-clear/backend/tests/test_local_pilot_invoice.py"
+      ]
+    }
+  },
+  "working_frontend": {
+    "assets/index-B7GoMyIV.js": "6e57a4d27ed29c096e2aca97a01ee184c0b139892711d24c6edc6093645c6bb6",
+    "assets/index-DYYbGiB6.css": "3fd445d90afd002e24c5b46f313d2e99ff3c3db94eb20a80a6de53282b620dc7",
+    "favicon.ico": "4fe1ff53a3c444f7e347fb4b2356c2987b08e312ea467709d8377d7ccdf29271",
+    "favicon.svg": "02e525afaa6826cba9d242f06c385e03cf912c78286ad80e7910bdf087030da8",
+    "index.html": "73dcbc6c7c677abf3298eedeed69959e31ce57e8a44d9d467ef954746ea3d726"
+  },
+  "ports": [
+    18016,
+    18018
+  ],
+  "prior_drafts": {
+    "bound_origin": true,
+    "copied": true,
+    "compared_fields": 8,
+    "source_modified_by_import": false
+  },
+  "ci": {
+    "id": 46402252594,
+    "url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/46402252594",
+    "head": "00702a7c78d36211eebe74916e2a42515bddb644",
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      [
+        141791426920,
+        "payment-regression",
+        "completed",
+        "success"
+      ],
+      [
+        141791427208,
+        "offline-safety",
+        "completed",
+        "success"
+      ]
+    ],
+    "steps": [
+      [
+        "Run payment regression slice",
+        "success"
+      ],
+      [
+        "Run local pilot regression slice",
+        "success"
+      ]
+    ],
+    "sums": [
+      "612 passed, 2 warnings, 229 subtests passed in 19.98s",
+      "38 passed, 1 warning, 78 subtests passed in 1.72s"
+    ]
+  },
+  "local_regressions": 38,
+  "connected": {
+    "chapters": 23,
+    "parts": 38,
+    "rows": 2133,
+    "counts": {
+      "PARSED": 1908,
+      "AMBIGUOUS": 225
+    },
+    "admitted": 0,
+    "verified": 0,
+    "legal": [
+      "UNVERIFIED"
+    ]
+  },
+  "chapter52": {
+    "pins": {
+      "ZIP": "Tariff-ETT-Chapter52-offline-20261130.zip",
+      "ZIP_sha256": "ac233709d1fdf0fd13627c96c18100dca119ca55e3a65df0c883f3b09197d869",
+      "parts": [
+        {
+          "first": "5201001000",
+          "last": "5208591000",
+          "file": "52-001-086.sqlite",
+          "sha256": "f980d3e4946375c1dcee9b8693c56909b361d62b0315fee03c25dad988e561fa"
+        },
+        {
+          "first": "5208599000",
+          "last": "5212259000",
+          "file": "52-087-149.sqlite",
+          "sha256": "ea43282acd960d503d062f18652ba06f5cbca2292de7f608f8703e9b90153ad3"
+        }
+      ]
+    },
+    "runtime": {
+      "18016": {
+        "tested_sha": "00702a7c78d36211eebe74916e2a42515bddb644",
+        "http": {
+          "file": "runtime-20261130T104120523647Z-18016/http.json",
+          "sha256": "bf226d238d76403b9ec912be6e8fcccbc53c68b58e409188e51eae5d62bebcdc"
+        },
+        "chrome": {
+          "file": "runtime-20261130T104120523647Z-18016/cards-52-18016.json",
+          "sha256": "fb80fb1a841f7e75be4238aa54b42dfbcfd19087d8951e31ce6aa2beb419fd83"
+        },
+        "note_scope": {
+          "file": "runtime-20261130T104120523647Z-18016/note-provenance.json",
+          "sha256": "55ec6ee838718d1668e556830a8726dd2707684ffef823196095c93bcb1dab67"
+        },
+        "rate_screenshot": {
+          "file": "runtime-20261130T104120523647Z-18016/card-52-18016.png",
+          "sha256": "77ffb4056aea4f924c31b712c4cc437f69bfc0b0d285a3a667720a7f566fe9f0"
+        },
+        "denim_screenshot": {
+          "file": "runtime-20261130T104120523647Z-18016/denim-18016.png",
+          "sha256": "c874eb88213c213fec517da0fa8e9597607097fc301f7a0e6842de7f6c079c31"
+        },
+        "cards": 149,
+        "notes_displayed": 2,
+        "notes_omitted": 147
+      },
+      "18017": {
+        "tested_sha": "1599735ca1af88ecaa3cd741fcb1065979e815b5",
+        "http": {
+          "file": "runtime-20261130T101816944941Z-18017/http.json",
+          "sha256": "b550c53adbe9352d5ad1f7517bcb331d38f0e223d6de41215d6a5c4de5ee809d"
+        },
+        "chrome": {
+          "file": "runtime-20261130T101816944941Z-18017/cards-52-18017.json",
+          "sha256": "4bf63a44c274c4a8e91677174f582c2c140c8e3591bce48a712a377e6f8b8ab5"
+        },
+        "note_scope": {
+          "file": "runtime-20261130T101816944941Z-18017/note-provenance.json",
+          "sha256": "55ec6ee838718d1668e556830a8726dd2707684ffef823196095c93bcb1dab67"
+        },
+        "rate_screenshot": {
+          "file": "runtime-20261130T101816944941Z-18017/card-52-18017.png",
+          "sha256": "c5d365d0ba279ca1d9bef8029681fbf818e460e864ced07d8f92c0b6da55f904"
+        },
+        "denim_screenshot": {
+          "file": "runtime-20261130T101816944941Z-18017/denim-18017.png",
+          "sha256": "c874eb88213c213fec517da0fa8e9597607097fc301f7a0e6842de7f6c079c31"
+        },
+        "cards": 149,
+        "notes_displayed": 2,
+        "notes_omitted": 147
+      }
+    },
+    "percent_forms": {
+      "0": 6,
+      "5": 51,
+      "10": 92
+    },
+    "source_qualifiers": {
+      "5205220000": "5 % + 63С)",
+      "5207100000": "5 % + 63С)",
+      "5208410000": "10 % + 41С)"
+    },
+    "denim_only": [
+      "5209420000",
+      "5211420000"
+    ],
+    "units": {
+      "м²": 93,
+      "–": 56
+    },
+    "verified_legal": 0,
+    "independent_checks": [
+      {
+        "file": "../ntm/runtime-1599735c-18017/chrome-comparison.json",
+        "sha256": "6d569e8ea58460f7bb35a8beb533558322ccc99e0040fd5d8df77b08ac308dc8"
+      },
+      {
+        "file": "../ntm/runtime-1599735c-18017/http-comparison.json",
+        "sha256": "7b738e83e96f39f95a3a6e14e5a3556eb30fddb7933663230c6f8fb956320a9a"
+      }
+    ]
+  },
+  "chapter53": {
+    "pins": {
+      "ZIP": "Tariff-ETT-Chapter53-offline-20261130.zip",
+      "ZIP_sha256": "169aa9a9c22f9372ea7db9f623cca804eff62fd5297c39196c6cf0193f3e3344",
+      "parts": [
+        {
+          "first": "5301100000",
+          "last": "5311009000",
+          "file": "53-001-034.sqlite",
+          "sha256": "faebb304b801c1a787639d4bc4a3851e08b4fe9f10b09820f1622fd5558e291b"
+        }
+      ]
+    },
+    "zip": {
+      "file": "ch53/Tariff-ETT-Chapter53-offline-20261130.zip",
+      "sha256": "169aa9a9c22f9372ea7db9f623cca804eff62fd5297c39196c6cf0193f3e3344"
+    },
+    "source": {
+      "source_records": 34,
+      "pdf": "a55360f52aad508eaae0ee8134b2ee33ab174b7febb0e6a12a1a2d63507aeaa8",
+      "layout": "78d35289455d8235593ebb0df0cafb55cf63e1a3395f7c753f6f6a985d1e4b70",
+      "catalog": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+      "parser_input_sha256": "78d35289455d8235593ebb0df0cafb55cf63e1a3395f7c753f6f6a985d1e4b70",
+      "parser_input_kind": "full untouched official layout",
+      "physical_lines": 193,
+      "source_pages": 4,
+      "per_page": {
+        "1": 1,
+        "2": 8,
+        "3": 10,
+        "4": 15
+      },
+      "roles": {
+        "title": 3,
+        "note_heading": 1,
+        "note": 23,
+        "blank": 2,
+        "table_header": 44,
+        "hierarchy_context": 51,
+        "active_row": 34,
+        "page_break": 4,
+        "continuation": 30,
+        "reserved_marker": 1
+      },
+      "main_counts": {
+        "3": 2,
+        "5": 18,
+        "8": 2,
+        "10": 12
+      },
+      "rate_forms": {
+        "percent": 34
+      },
+      "units": {
+        "–": 24,
+        "м²": 10
+      },
+      "footnote_counts": {
+        "63С)": 1,
+        "67С)": 1
+      },
+      "without_note": 32,
+      "unqualified_percent": 32,
+      "notes_by_scope": {
+        "chapter_53_additional_subsubheading": 1
+      },
+      "multiline_rates": [],
+      "prefixes": []
+    },
+    "outcomes": {
+      "PARSED": 32,
+      "AMBIGUOUS": 2
+    },
+    "note": {
+      "codes": [
+        "5306109000",
+        "5306209000",
+        "5308209000"
+      ],
+      "source_page": 1,
+      "lines": 23,
+      "parts": [
+        "А",
+        "Б"
+      ]
+    },
+    "inactive_markers": [
+      {
+        "printed": "[5304]",
+        "page": 2,
+        "pdf_sha256": "a55360f52aad508eaae0ee8134b2ee33ab174b7febb0e6a12a1a2d63507aeaa8",
+        "source_url": "https://eec.eaeunion.org/comission/department/catr/ett/ru.2022/ru.53_2022_08.03.2026.pdf"
+      }
+    ],
+    "ambiguities": [
+      {
+        "code": "5301210000",
+        "printed": "1063С)",
+        "display": "10 %",
+        "footnote": "63С)"
+      },
+      {
+        "code": "5305000000",
+        "printed": "367С)",
+        "display": "3 %",
+        "footnote": "67С)"
+      }
+    ],
+    "negative_cases": 152,
+    "replay": {
+      "file": "ch53/fresh-replay.json",
+      "sha256": "990f9cf25e019b8f09b103c2418ec1471227876d8a47f3d12d96b59539be20a2"
+    },
+    "independent_reviews": [
+      {
+        "file": "../ntm/review-ch53.json",
+        "sha256": "4138863df69a0f8fd09897e5d107fb6b41461b1b660b4fd2eec43be98e4d30f4"
+      }
+    ],
+    "verified_legal": 0,
+    "admitted": 0
+  },
+  "chapter54": {
+    "connected": false,
+    "archive": {
+      "file": "ch54/Tariff-ETT-Chapter54-offline-20261130.zip",
+      "sha256": "72c487cb6b49595d443c8b19a9390f20fecf66818cc1b63bdd0b93d06787a1ac"
+    },
+    "parts": [
+      {
+        "first": "5401101200",
+        "last": "5408240000",
+        "file": "54-001-086.sqlite",
+        "sha256": "b83f5155e8116bb68504f8f173e0f90f7bc0093156d0a3d9b948ba82b6476359"
+      },
+      {
+        "first": "5408310000",
+        "last": "5408340000",
+        "file": "54-087-090.sqlite",
+        "sha256": "f2319eccf477649de2a8fb0f64cf1618b650b68b1d62ce9571a8e1e758691d47"
+      }
+    ],
+    "outcomes": {
+      "AMBIGUOUS": 36,
+      "PARSED": 54
+    },
+    "source": "6bf4a879ad72a599ce73af61c6ff05f935671f99ace9287ffa9f6b08740e3ed3",
+    "independent": "Rate, unit, source page and markers on all 90 original PDF code rows compared with raw and normalized SQLite tables. Six detached extraction lines independently matched to the raised adjoining smaller glyphs of those PDF rate cells. Both second copies were byte-identical. Document issuance, note bodies/eligibility, all descriptions, fresh loader replay and runtime/UI were outside this check.",
+    "report_sha": "8a5e44cd4ed8518fba310fc8ab7eba7025590ce85699d0ccdd821dfe4f7a19c1",
+    "author_replay": {
+      "file": "ch54/fresh-replay.json",
+      "sha256": "dff98c83661e1f96c69d75cec5806c6a32bc97c37f19eaf4125cff60e059a514"
+    },
+    "negative_controls": 450
+  },
+  "invoice": {
+    "head": "00702a7c78d36211eebe74916e2a42515bddb644",
+    "port": "18018",
+    "cards": [
+      "5208330000",
+      "5209320000"
+    ],
+    "rows": [
+      {
+        "code": "5208330000",
+        "quantity": 30
+      },
+      {
+        "code": "5209320000",
+        "quantity": 45
+      }
+    ],
+    "generic_form_asked": true,
+    "confirmation_separate": true,
+    "restored_after_reload": true,
+    "errors": [],
+    "synthetic_xlsx_sha256": "490413aaa9b835cd7775ca805b55ef45bb687037320eaa422e88ca2d340d4198",
+    "independent": [
+      {
+        "file": "cotton-final-db93195c.json",
+        "sha256": "df92e9c193179c41a6ef4f99f534bf4053d9c17cf0302f7910d0b653aa86a8f7"
+      }
+    ]
+  },
+  "ntm": {
+    "scope": "Две конкретные позиции окрашенной хлопчатобумажной саржи; подтверждение применимости к поставке отсутствует.",
+    "review_date": "2026-11-30",
+    "sources_manifest": "f04c0b6d2ce7bb8800d01e273a1a600dd6df7887d9a70f6fe6e1ff0bd851eceb",
+    "visible_states": 13,
+    "working_evidence": "invoice/review-cotton-ntm-ui-00702a7c-18018.json",
+    "transitions": [
+      "Решение № 75 действует с 26.04.2026.",
+      "Решение № 44 действует с 10.05.2026 и распространяется на отношения с 26.04.2026."
+    ],
+    "regressions": [
+      "5201001000 with no textile facts, including four combinations of explicit unknown and null, has no twill product review",
+      "Explicit technical purpose on 5201001000 prompts reclassification",
+      "Scheme 6d additionally requires the manufacturer quality-management certificate covering manufacture or design and manufacture"
+    ]
+  },
+  "payments": [
+    {
+      "code": "5208410000",
+      "duty": "10 %",
+      "note": "41С)",
+      "blank_duty": null,
+      "entered_percent": "10",
+      "manual_rub": 10000,
+      "total": null
+    },
+    {
+      "code": "5201001000",
+      "duty": "0 %",
+      "note": "",
+      "blank_duty": null,
+      "entered_percent": "0",
+      "manual_rub": 0,
+      "total": null
+    },
+    {
+      "code": "5205220000",
+      "duty": "5 %",
+      "note": "63С)",
+      "blank_duty": null,
+      "entered_percent": "5",
+      "manual_rub": 5000,
+      "total": null
+    }
+  ],
+  "limits": [
+    "DB HOLD, isolated local profiles, all 2133 rates UNVERIFIED",
+    "73 chapters remain to connect, including two prepared separately. At the recent pace roughly 73 successful runs for ETT alone. Full November target cannot be met.",
+    "All-family NTM coverage, shipment-specific admission, complete dated quote still open",
+    "Draft rows compared across this controlled restart. Arbitrary loss of the temporary directory remains outside scope."
+  ],
+  "next": {
+    "primary": "Подключить в отдельный локальный профиль 34 независимо проверенные строки главы 53 и открыть все карточки через HTTP и Chrome. Сверить две надстрочные ссылки, десять единиц м², область дополнительного примечания для 5306109000, 5306209000, 5308209000 и исключение зарезервированной позиции [5304] из активных кодов.",
+    "rates": {
+      "chapter": 53,
+      "records": 34,
+      "parsed": 32,
+      "ambiguous": 2,
+      "parts": [
+        34
+      ],
+      "stage": "READY_TO_CONNECT_INDEPENDENT_SOURCE_QA_PASS",
+      "zip": "evidence/2026-11-30-parallel/r488/ett/ch53/Tariff-ETT-Chapter53-offline-20261130.zip",
+      "sha256": "169aa9a9c22f9372ea7db9f623cca804eff62fd5297c39196c6cf0193f3e3344"
+    },
+    "ntm": "По официальным источникам установить границы фитосанитарного контроля при ввозе льна разной степени обработки. Зафиксировать условия, исключения, дату и отсутствие допуска конкретной поставки.",
+    "invoice": "Проверить две строки учебного инвойса для льна. Уточнить вид товара и степень обработки волокна, различить сырой лён и льняную пряжу по принятому дереву, сохранить оба явных выбора.",
+    "parallel_execution": "A0 и до трёх работников с независимой проверкой в пределах этого лимита.",
+    "prepared_after_next": {
+      "chapter": 54,
+      "stage": "PREPARED_OFFLINE_WITH_SCOPED_INDEPENDENT_REVIEW",
+      "records": 90,
+      "parts": [
+        86,
+        4
+      ],
+      "zip": "evidence/2026-11-30-parallel/r488/ett/ch54/Tariff-ETT-Chapter54-offline-20261130.zip",
+      "sha256": "72c487cb6b49595d443c8b19a9390f20fecf66818cc1b63bdd0b93d06787a1ac",
+      "remaining": "До подключения отдельно проверить полноту описаний и при необходимости независимо повторить свежую загрузку. Авторский replay выполнен. Независимо подтверждены ставки, единицы, страницы, обе копии SQLite и шесть отделившихся ссылок. HTTP/UI ещё не подключены."
+    }
+  },
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7275424233",
+  "local_manifest": "evidence/2026-11-30-parallel/r488/MANIFEST.json",
+  "local_manifest_sha256": "248b9de3bfe7310ea11d1303cd9d6dd13a7f411884b115f95fbaeca39c5b225a",
+  "manifest_count": 157,
+  "lease_generation": 488,
+  "acquisition_commit": "550c075376b3dd58ebbb6efeef81514ab5bf1a8f"
+}
