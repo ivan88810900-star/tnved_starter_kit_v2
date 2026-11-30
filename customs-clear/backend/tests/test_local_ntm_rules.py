@@ -48,6 +48,15 @@ class LocalRuleCorpusTests(unittest.TestCase):
         self.assertTrue(self.matches("8517130000", "radio"))
         self.assertTrue(self.matches("6403999900", "marking"))
 
+    def test_dates_before_adoption_are_impossible_even_without_an_effective_date(self):
+        for code in ("3808911000", "0702000005", "4820200000"):
+            with self.subTest(code=code):
+                self.assertEqual(evaluate_local_rules(code, operation_date="1900-01-01")["matches"], [])
+        historical = self.matches("0702000005", "phyto", operation_date="2010-06-18")
+        self.assertTrue(historical)
+        self.assertIsNone(historical[0]["valid_from"])
+        self.assertEqual(historical[0]["date_status"], "EDITION_AT_OPERATION_UNVERIFIED")
+
     def test_empty_lookup_preserves_source_gaps(self):
         result = evaluate_local_rules("9999999999")
         self.assertEqual(result["matches"], [])
