@@ -344,6 +344,61 @@ def _child_publication_review(code: str, kind: str | None, age: int | None, perm
     }
 
 
+_NOTEBOOK_CODES = {"4820200000", "4820103000"}
+_NOTEBOOK_TYPES = {"school_exercise_book", "office_notepad", "printed_workbook"}
+_NOTEBOOK_EXPLANATION = "https://eec.eaeunion.org/upload/files/catr/psn/psn48.pdf#page=34"
+
+
+def _school_notebook_review(code: str, kind: str | None, age: int | None, permits: list[dict] | None) -> dict:
+    routes = []
+    questions = []
+    if kind in ("printed_workbook", "textbook"):
+        questions.append("Напечатаны учебные вопросы или упражнения? Сверьте образец и сведения издателя. В пояснениях ЕЭК такие текстовые учебные пособия отнесены к 4901, а детские издания преимущественно с картинками для упражнений — к 4903. Учебные пособия и учебники исключены из ст. 1 п. 1 ТР ТС 007/2011.")
+    elif kind == "office_notepad":
+        questions.append("Офисный блокнот для записей общего назначения не подтверждает детское назначение по позиции 41. Сверьте описание изготовителя, вид изделия и код.")
+    elif code != "4820200000" and kind == "school_exercise_book":
+        questions.append("Выбранный код расходится с проверенной позицией ученической тетради 4820 20 000 0. Сверьте образец и вид изделия.")
+    elif kind != "school_exercise_book":
+        questions.append("Что подтверждает изготовитель: ученическая тетрадь для самостоятельных записей, офисный блокнот или печатное издание с готовыми заданиями?")
+    elif age is not None and not 0 <= age < 18:
+        questions.append("Заявленный возраст расходится с детским назначением тетради. Сверьте возрастную группу по маркировке изготовителя.")
+    else:
+        routes = [
+            {"document_type": "Декларация о соответствии",
+             "condition": "Если новая тетрадь заявлена изготовителем для детей или подростков и выпускается в обращение в ЕАЭС, ст. 12 п. 3 предусматривает схемы 1д или 2д на собственных доказательствах. Заявитель может выбрать декларирование с участием третьей стороны.",
+             "locator": "ТР ТС 007/2011, ст. 12 п. 3, PDF с. 19–20",
+             "source_url": _CHILD_TR},
+            {"document_type": "Сертификат соответствия по выбору заявителя",
+             "condition": "По желанию заявителя сертификация заменяет декларирование. В строке 41 тетради для детей и подростков указаны как «из 4820».",
+             "locator": "Перечень № 28, раздел XV, поз. 41 и примечание, PDF с. 13; ТР ТС 007/2011, ст. 12 п. 3",
+             "source_url": _CHILD_BOOK_LIST},
+        ]
+        if age is None:
+            questions.append("Какую возрастную группу указал изготовитель? Для школьно-письменных принадлежностей строка 41 не делит формы документа по возрасту внутри детской группы.")
+        questions.extend([
+            "Проверьте внутренние листы: писчая или другая полиграфическая бумага массой не менее 60,0 ± 3,0 г/м², без глянца. Толщина линий строк и клеток — 0,1–0,4 мм в зависимости от линовки (ст. 8 п. 14).",
+            "Есть ли доказательства химической безопасности по ст. 8 п. 13 и приложению № 22? Сверены ли в реестре документ, изготовитель, продукция и партия или серия?",
+        ])
+    return {
+        "family": "EAEU_SCHOOL_NOTEBOOK", "status": "NEEDS_CLARIFICATION",
+        "questions": questions, "source_routes": routes,
+        "product_documents": _unverified_submitted_documents(permits),
+        "edition": {
+            "status": "PARTIALLY_RECONSTRUCTED", "review_date": "2026-11-30",
+            "scope": {"locator": "Пояснения ЕЭК к 4820, п. (2), PDF с. 34", "source_url": _NOTEBOOK_EXPLANATION},
+            "scope_limit": "Листы для самостоятельных записей могут содержать образцы письма для копирования. Готовые учебные задания требуют отдельной классификации. Для применения перечня сверяют наименование и код.",
+            "decisions": [
+                {"number": 797, "label": "Решение КТС № 797 (начало действия ТР)", "general_effective_date": "2012-07-01", "source_url": _CHILD_TR},
+                {"number": 149, "label": "Решение Коллегии ЕЭК № 149 (поз. 41)", "general_effective_date": "2016-12-22", "source_url": "https://docs.eaeunion.org/documents/305/2605/"},
+                {"number": 51, "label": "Решение Совета ЕЭК № 51", "general_effective_date": "2018-09-25", "source_url": _CHILD_AMENDMENT},
+                {"number": 235, "label": "Решение Коллегии ЕЭК № 235", "general_effective_date": "2020-01-26", "source_url": "https://docs.eaeunion.org/documents/335/4893/"},
+                {"number": 147, "label": "Решение Совета ЕЭК № 147", "general_effective_date": "2023-03-26", "source_url": "https://docs.eaeunion.org/documents/401/6944/"},
+            ],
+            "limit": "Редакцию, переходные условия и охват конкретного документа сверяют на дату выпуска партии.",
+        },
+    }
+
+
 def archive_normative_block(
     code: str, description: str, *, country: str | None = None, permits: list[dict] | None = None,
     tableware_use: str | None = None, tableware_age: str | None = None,
@@ -370,7 +425,9 @@ def archive_normative_block(
     )
     positions = _tableware_candidates(code)
     child_age_given = tableware_age in {"under_3", "exactly_3", "over_3"}
-    if code in _CHILD_BOOK_TYPES or publication_kind not in (None, "unknown"):
+    if code in _NOTEBOOK_CODES or publication_kind in _NOTEBOOK_TYPES:
+        block["product_review"] = _school_notebook_review(code, publication_kind, reader_age_years, permits)
+    elif code in _CHILD_BOOK_TYPES or publication_kind not in (None, "unknown"):
         block["product_review"] = _child_publication_review(code, publication_kind, reader_age_years, permits)
     elif tableware_use in {"child_food_glass", "child_drinking_cup"} or (code.startswith("7013") and child_age_given):
         block["product_review"] = _child_tableware_review(code, tableware_use, tableware_age, permits)

@@ -273,6 +273,44 @@ class LocalNormativeBlockTests(unittest.TestCase):
                 self.assertEqual(review["source_routes"], [])
                 self.assertIn(text, review["questions"][0])
 
+    @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
+    def test_school_notebook_requires_declared_use_and_distinguishes_printed_exercises(self, lookup):
+        def check(code, kind, age):
+            block = archive_normative_block(code, "Тетрадь", publication_kind=kind, reader_age_years=age,
+                                            permits=[{"type": "ДС", "number": "EXAMPLE-ONLY"}])["normative_block"]
+            self.assertEqual(block["assessment"], "INSUFFICIENT_EVIDENCE")
+            self.assertEqual((block["required_documents"], block["missing_documents"]), ([], []))
+            rv = block["product_review"]
+            self.assertEqual(rv["family"], "EAEU_SCHOOL_NOTEBOOK")
+            self.assertFalse(rv["product_documents"]["shipment_verified"])
+            self.assertFalse(rv["product_documents"]["registry_checked"])
+            return rv
+
+        for age in (7, None):
+            rv = check("4820200000", "school_exercise_book", age)
+            self.assertEqual([r["document_type"] for r in rv["source_routes"]],
+                             ["Декларация о соответствии", "Сертификат соответствия по выбору заявителя"])
+            self.assertIn("1д или 2д", rv["source_routes"][0]["condition"])
+            self.assertIn("поз. 41", rv["source_routes"][1]["locator"])
+            questions = " ".join(rv["questions"])
+            self.assertEqual("возрастную группу" in questions, age is None)
+            for fact in ("60,0 ± 3,0 г/м²", "0,1–0,4 мм", "приложению № 22"):
+                self.assertIn(fact, questions)
+        for code, kind, age, text in [
+            ("4820200000", "unknown", 7, "Что подтверждает изготовитель"),
+            ("4820200000", "school_exercise_book", 18, "возраст"),
+            ("4820103000", "office_notepad", 18, "общего назначения"),
+            ("4820103000", "school_exercise_book", 7, "Выбранный код расходится"),
+            ("4901990000", "school_exercise_book", 7, "Выбранный код расходится"),
+            ("4901990000", "printed_workbook", 7, "учебные вопросы"),
+            ("4820200000", "printed_workbook", 7, "учебные вопросы"),
+            ("4820200000", "textbook", 7, "Учебные пособия"),
+        ]:
+            with self.subTest(code=code, kind=kind, age=age):
+                rv = check(code, kind, age)
+                self.assertEqual(rv["source_routes"], [])
+                self.assertIn(text, rv["questions"][0])
+
     def test_standard_route_keeps_authenticated_default_checker(self):
         from app.api import auth, non_tariff
         from tests.support_auth import login_declarant
