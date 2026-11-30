@@ -62,3 +62,44 @@ class LocalRuleCorpusTests(unittest.TestCase):
         self.assertEqual(result["matches"], [])
         self.assertEqual(result["status"], "PARTIAL_SOURCE_COVERAGE")
         self.assertEqual(evaluate_local_rules("85")["matches"], [])
+
+    def test_source_journal_dates_keep_independent_amendments_separate(self):
+        def journal(on):
+            families = evaluate_local_rules("8501000000", direction="export", operation_date=on)["families"]
+            family = next(row for row in families if row["id"] == "export_control")
+            self.assertEqual(family["rule_count"], 0)
+            return {entry["id"]: entry for entry in family["source_journal"]["entries"]}
+
+        self.assertEqual(len(journal(None)), 5)
+        self.assertTrue(all(e["operation_date_status"] == "DATE_UNKNOWN" for e in journal(None).values()))
+        self.assertEqual(journal("2022-07-21")["ru-pp-1299"]["operation_date_status"], "BEFORE_PUBLICATION")
+        self.assertEqual(journal("2022-07-22")["ru-pp-1299"]["operation_date_status"], "WITHIN_SOURCE_WINDOW")
+        self.assertEqual(journal("2026-06-04")["ru-pp-317"]["operation_date_status"], "PENDING_EFFECT")
+        self.assertEqual(journal("2026-06-04")["ru-pp-698"]["operation_date_status"], "WITHIN_SOURCE_WINDOW")
+        for act, ninetieth, following in [("105", "2023-05-01", "2023-05-02"),
+                                          ("308", "2024-06-14", "2024-06-15"),
+                                          ("317", "2026-06-23", "2026-06-24")]:
+            prior = journal(ninetieth)["ru-pp-" + act]
+            self.assertIsNone(prior["effective_from"])
+            self.assertEqual(prior["calendar_day_90"], ninetieth)
+            self.assertEqual(prior["operation_date_status"], "BOUNDARY_REQUIRES_CONFIRMATION")
+            self.assertEqual(journal(following)["ru-pp-" + act]["operation_date_status"], "WITHIN_SOURCE_WINDOW")
+
+    def test_kazakhstan_snapshot_is_dated_evidence_separate_from_the_union_and_the_shipment(self):
+        for on, status in [("2026-11-26", "BEFORE_SNAPSHOT"), ("2026-11-27", "ON_SNAPSHOT"),
+                           ("2026-11-28", "AFTER_SNAPSHOT")]:
+            result = evaluate_local_rules("9503002100", operation_date=on)
+            families = {family["id"]: family for family in result["families"]}
+            self.assertEqual({k for k, v in families.items() if "source_journal" in v}, {"trois", "export_control"})
+            entries = families["trois"]["source_journal"]["entries"]
+            record = next(e for e in entries if "public_record" in e)
+            self.assertEqual(record["jurisdiction"], "Республика Казахстан")
+            self.assertEqual(record["operation_date_status"], status)
+            self.assertEqual(record["public_record"]["registry_id"], "01188/ТЗ-190619")
+            self.assertEqual(record["public_record"]["protection_until"], "2027-03-15")
+            self.assertEqual(set(record["public_record"]), {"registry_id", "designation", "nice_class", "goods",
+                                                            "code_prefixes", "protection_until"})
+            self.assertEqual({e["jurisdiction"] for e in entries if e is not record}, {"ЕАЭС"})
+            self.assertFalse(any(m["family"] in {"trois", "export_control"} for m in result["matches"]))
+            self.assertFalse(result["shipment_evidence"]["registry_verified"])
+            self.assertFalse(result["shipment_evidence"]["shipment_verified"])

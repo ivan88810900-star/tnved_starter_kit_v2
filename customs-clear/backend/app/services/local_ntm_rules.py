@@ -16,6 +16,47 @@ def _corpus():
     return data
 
 
+
+@lru_cache(maxsize=1)
+def _source_journals():
+    path = _DATA.with_name("local_ntm_editions.json")
+    document = json.loads(path.read_bytes())
+    if document["schema_version"] != 1:
+        raise ValueError("Неизвестная версия журнала официальных источников.")
+    return document["families"]
+
+
+def _journal_date_status(entry, operation):
+    if operation is None:
+        return "DATE_UNKNOWN"
+    if entry.get("observed_on"):
+        if operation == entry["observed_on"]:
+            return "ON_SNAPSHOT"
+        return "BEFORE_SNAPSHOT" if operation < entry["observed_on"] else "AFTER_SNAPSHOT"
+    if operation < entry["published"]:
+        return "BEFORE_PUBLICATION"
+    if entry["effective_from"]:
+        return "PENDING_EFFECT" if operation < entry["effective_from"] else "WITHIN_SOURCE_WINDOW"
+    if operation < entry["calendar_day_90"]:
+        return "PENDING_EFFECT"
+    if operation == entry["calendar_day_90"]:
+        return "BOUNDARY_REQUIRES_CONFIRMATION"
+    return "WITHIN_SOURCE_WINDOW"
+
+
+def _families_with_journals(families, operation):
+    journals = _source_journals()
+    result = []
+    for family in families:
+        journal = journals.get(family["id"])
+        if journal:
+            entries = [{**event, "operation_date_status": _journal_date_status(event, operation)}
+                       for event in journal["entries"]]
+            family = {**family, "source_journal": {**journal, "entries": entries}}
+        result.append(family)
+    return result
+
+
 def _in_scope(code: str, intervals: list[list[str]]) -> bool:
     return any(start <= code <= end for start, end in intervals)
 
@@ -65,7 +106,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
     matches.sort(key=lambda row: -len(row["description_terms"]))
     return {
         "status": "PARTIAL_SOURCE_COVERAGE", "as_of": data["observed_on"],
-        "match_count": len(matches), "matches": matches, "families": data["families"],
+        "match_count": len(matches), "matches": matches, "families": _families_with_journals(data["families"], operation),
         "document_registries": data["document_registries"],
         "shipment_evidence": {"submitted_document_count": document_count, "registry_verified": False,
                               "shipment_verified": False},
