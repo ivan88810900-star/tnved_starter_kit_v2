@@ -5,7 +5,7 @@ import { api } from '../../api/client';
 
 type ArchiveAct = { act_code: string; short_name: string; source_revision: string };
 type RuleMatch = { id: string; family: string; description: string; code_expression: string; conditions: string; exceptions?: string | null;
-  document_types: string[]; locator: string; source_url: string; act_title: string; edition: string; valid_from?: string | null; valid_to?: string | null };
+  document_types: string[]; document_expression?: string | null; locator: string; source_url: string; act_title: string; edition: string; valid_from?: string | null; valid_to?: string | null };
 type RuleCorpus = { match_count: number; matches: RuleMatch[] };
 type Block = { rule_corpus?: RuleCorpus; hs_code: string; assessment: string; empty_message: string; notes: string[]; archive_acts: ArchiveAct[]; product_review?: { product_documents: { comparison?: string }; edition: { scope_limit?: string; scope?: {locator: string; source_url: string}; decisions: { number: number; label?: string; general_effective_date?: string | null; source_url: string }[]; limit: string }; questions: string[]; source_routes: { document_type: string; condition: string; locator: string; source_url: string }[] } };
 type Reply = { items: { normative_block: Block }[] };
@@ -180,7 +180,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
             <ul className="space-y-2">{block.rule_corpus.matches.map(rule => <li key={rule.id}>
               <strong>{rule.description}</strong> · {rule.code_expression}
               <p>{rule.conditions}</p>{rule.exceptions && <p>Исключения · {rule.exceptions}</p>}
-              {rule.document_types.length > 0 && <p>{rule.document_types.join(', ')}</p>}
+              {rule.document_types.length > 0 && <p>{rule.document_expression || rule.document_types.join(', ')}</p>}
               {rule.source_url.startsWith('https://') && <a className="underline" href={rule.source_url} target="_blank" rel="noreferrer">{rule.act_title} · {rule.locator}</a>}
             </li>)}</ul>
           </details> : <p>В подключённых перечнях совпадений по коду нет. Покрытие требований неполное.</p>}

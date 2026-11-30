@@ -377,7 +377,13 @@ def build_payment_quote(payload: dict[str, Any], *, preview_rule=None, preview_r
     calc_payload["_fx_rates"] = rates
     calc_payload["invoice_currency"] = invoice_currency
 
-    raw = compute_payments(calc_payload) if preview_rule is None else compute_payments(calc_payload, preview_rule=preview_rule)
+    if preview_rule is None:
+        raw = compute_payments(calc_payload)
+    else:
+        # A structured preview requires the full engine; the compatibility stub
+        # has no typed operands for weight, unit or the specific component.
+        from .payment_engine import compute_payments as compute_structured
+        raw = compute_structured(calc_payload, preview_rule=preview_rule)
     breakdown = raw.get("breakdown") or {}
     country = raw.get("country") or (str(payload.get("country") or "").upper().strip() or None)
     dq = raw.get("data_quality") or {}
