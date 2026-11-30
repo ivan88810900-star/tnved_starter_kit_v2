@@ -62,6 +62,38 @@ class CatalogCandidatesTests(unittest.TestCase):
         after, _ = narrow_candidates(found, [last_branch])
         self.assertEqual([x["code"] for x in after], [r[0] for r in rows[-3:]])
 
+    def test_attested_fleeting_vowel_and_adjectival_case_in_a_different_product(self):
+        title = "Зажимы, имеющие подвижной ремень"
+        index = CatalogCandidateIndex([("1234567890", title, ["Группа", title])], _positive_label)
+        results, limited = index.search("Зажимы с подвижным ремнем")
+        self.assertEqual([r["code"] for r in results], ["1234567890"])
+        self.assertFalse(limited)
+        self.assertIn("ремнем → ремень", results[0]["evidence"])
+
+    def test_trade_alias_requires_actual_components_and_explicit_full_path(self):
+        sports = "Обувь спортивная"
+        textile = "Обувь с верхом из текстильных материалов и подошвой из резины"
+        leather = "Обувь с верхом из натуральной кожи и подошвой из резины"
+        rows = [
+            ("6404110000", sports, ["Обувь", textile, sports]),
+            ("6403190000", "прочая", ["Обувь", leather, sports, "прочая"]),
+            ("6403120000", "ботинки лыжные", ["Обувь", leather, sports, "ботинки лыжные"]),
+        ]
+        index = CatalogCandidateIndex(rows, _positive_label)
+        candidates, _, _ = find_candidates(None, "Мужские кроссовки", "", index)
+        self.assertEqual([c["code"] for c in candidates], ["6404110000", "6403190000"])
+        _, question = narrow_candidates(candidates, [])
+        selected = next(o["value"] for o in question["options"] if o["label"] == textile)
+        narrowed, confirm = narrow_candidates(candidates, [selected])
+        self.assertTrue(narrowed[0]["needs_branch"])
+        self.assertIn(sports, confirm["options"][0]["label"])
+        narrowed, done = narrow_candidates(candidates, [selected, confirm["options"][0]["value"]])
+        self.assertIsNone(done)
+        self.assertFalse(narrowed[0]["needs_branch"])
+        opposite, _, _ = find_candidates(None, "Кроссовки", "с верхом из резины и подошвой из текстильных материалов", index)
+        self.assertFalse(opposite)
+        self.assertNotIn("мужск", _positive_label("Обувь, которая не может быть идентифицирована как мужская или женская"))
+
     def test_single_property_needs_the_product_before_offering_a_code(self):
         prop = "полотняного переплетения"
         rows = [

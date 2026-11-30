@@ -30,7 +30,9 @@ def _search_text(text: str) -> str:
     return unicodedata.normalize("NFC", text).casefold().replace("ё", "е")
 
 
-_SCOPE_TOKENS = re.compile(r"[()]|\b(?:кроме|исключая|за\s+исключением)\b")
+_SCOPE_TOKENS = re.compile(
+    r"[()]|\b(?:кроме|исключая|за\s+исключением|не\s+(?:может|могут)\s+быть\s+идентифицирован[а-я]*\s+как)\b"
+)
 
 
 def _positive_label(label: str) -> str:
@@ -242,6 +244,9 @@ def find_candidates(store: TnvedRecoveryStore, description: str, clarification: 
     if _needs_book_form(category or description_terms, description_terms):
         return [], False, BOOK_FORM_QUESTION
     if index is not None and not (is_notebook or cover or mentions_notebook_as_use):
+        branches = index.trade_candidates(description, clarification)
+        if branches is not None:
+            return branches, False, None if branches else PRODUCT_KIND_QUESTION
         if index.needs_product_name(description):
             if not clarification or index.needs_product_name(clarification):
                 return [], False, PRODUCT_KIND_QUESTION
@@ -321,6 +326,9 @@ def find_candidates(store: TnvedRecoveryStore, description: str, clarification: 
 
 
 def _groups(candidates: list[dict]) -> dict[str, list[dict]]:
+    if len(candidates) == 1 and candidates[0].get("needs_branch"):
+        path = " › ".join(candidates[0]["path"][1:])
+        return {path: candidates}
     if len(candidates) < 2:
         return {}
     for depth in range(max(len(c["path"]) for c in candidates)):
@@ -346,7 +354,12 @@ def narrow_candidates(candidates: list[dict], answers: list[str]) -> tuple[list[
         chosen = next((group for label, group in groups.items() if _option(label, group) == answer), None)
         if chosen is None:
             raise HTTPException(422, "Ответ не соответствует текущей развилке справочника.")
-        candidates = chosen
+        if len(candidates) == 1 and candidates[0].get("needs_branch"):
+            # The final question quotes the entire source path, including any
+            # conditions below the material branch and the purpose of the product.
+            candidates = [{**chosen[0], "needs_branch": False}]
+        else:
+            candidates = chosen
         groups = _groups(candidates)
     question = None
     if groups:
@@ -358,7 +371,8 @@ def narrow_candidates(candidates: list[dict], answers: list[str]) -> tuple[list[
         context = shared[-1].rstrip(":") if shared else ""
         prompt = f"Какое описание подходит внутри ветви «{context}»?" if context else "Какая ветвь справочника описывает товар?"
         question = {
-            "text": prompt,
+            "text": ("Соответствует ли товар всем признакам этой позиции по сведениям изготовителя?"
+                     if len(candidates) == 1 else prompt),
             "options": [{"value": _option(label, codes), "label": label} for label, codes in groups.items()],
         }
     return candidates, question

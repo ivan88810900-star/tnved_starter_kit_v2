@@ -135,12 +135,19 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
                         headers={"Content-Disposition": 'attachment; filename="tariff-invoice.xlsx"', "Cache-Control": "no-store"})
 
     def evaluate(store, item, body):
-        matches, limited, notice = find_candidates(store, item["description"], body.clarification, accepted_index(store))
+        index = accepted_index(store)
+        matches, limited, notice = find_candidates(store, item["description"], body.clarification, index)
         candidates, question = narrow_candidates(matches, body.answers)
         # A broad, verbatim label can have more than 40 paths. Render only the
         # first page after building the question from every matching parent.
         page_size = 40
-        return {"candidates": candidates[:page_size], "question": question, "limited": limited or len(candidates) > page_size,
+        page = []
+        for row in candidates[:page_size]:
+            source = index.sources.get(row["code"]) if index else None
+            page.append({**row, "source": source, "selectable": not (row.get("needs_branch") and question)})
+        if question and len(candidates) > 1 and any(row.get("needs_branch") for row in candidates):
+            question["explanation"] = "Торговое название подходит к нескольким позициям. Сверьте назначение и материалы с описанием изготовителя."
+        return {"candidates": page, "question": question, "limited": limited or len(candidates) > page_size,
                 "selected_code": item["selected_code"], "product_question": notice if notice in PRODUCT_QUESTIONS else None,
                 "notice": None if notice in PRODUCT_QUESTIONS else notice}
 
@@ -164,7 +171,7 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
     @router.put("/{draft_id}/lines/{line}/choice")
     def choose(draft_id: str, line: int, body: ExplicitChoice, owner: str = owner_dep):
         suggestions = inspect_line(draft_id, line, owner, body)
-        if body.code not in {candidate["code"] for candidate in suggestions["candidates"]}:
+        if body.code not in {candidate["code"] for candidate in suggestions["candidates"] if candidate["selectable"]}:
             raise HTTPException(422, "Выберите конечный код из кандидатов этой строки.")
         return drafts.choose(owner, draft_id, line, body.code, body.clarification)
 

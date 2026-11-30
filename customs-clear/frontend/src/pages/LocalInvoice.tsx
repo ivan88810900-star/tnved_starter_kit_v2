@@ -6,9 +6,10 @@ import { loginCompleted, logoutCompleted, openLoginDialog } from '../components/
 
 type Line = { clarification?: string; line: number; description: string; quantity?: number | null; unit?: string | null; selected_code: string | null };
 type Draft = { draft_id: string; lines: Line[] };
-type Match = { code: string; label: string; path: string[]; evidence?: string[] };
+type Match = { code: string; label: string; path: string[]; evidence?: string[]; selectable?: boolean;
+  source?: { url: string; page: number; sha256: string } | null };
 type Preview = { lines: (Choice & { line: number })[]; next_offset: number | null };
-type Choice = { product_question?: string | null; notice?: string; candidates: Match[]; question: { text: string; options: { value: string; label: string }[] } | null; limited: boolean; selected_code: string | null };
+type Choice = { product_question?: string | null; notice?: string; candidates: Match[]; question: { text: string; explanation?: string; options: { value: string; label: string }[] } | null; limited: boolean; selected_code: string | null };
 
 function errorText(error: unknown) {
   const detail = isAxiosError(error) && error.response?.data?.detail;
@@ -75,7 +76,7 @@ function InvoiceLine({ draftId, item, preview, onSaved }: { draftId: string; ite
     {item.clarification && <p className="text-sm text-cargo-mid">Уточнение · {item.clarification}</p>}
     {!choices && <button type="button" disabled={busy} className="cc-btn-secondary" onClick={() => void search([])}>{item.selected_code ? 'Изменить выбор' : 'Подобрать код'}</button>}
     {choices && <div className="space-y-3">
-      {(choices.product_question || choices.limited || submitted) && <form className="space-y-2" onSubmit={e => { e.preventDefault(); void search([], clarification.trim()); }}>
+      {(choices.product_question || choices.limited || choices.question?.explanation || submitted) && <form className="space-y-2" onSubmit={e => { e.preventDefault(); void search([], clarification.trim()); }}>
         <label className="block">{choices.product_question || 'Уточнение вида изделия'}
           <input className="cc-input mt-1 block" maxLength={240} value={clarification} onChange={e => setClarification(e.target.value)} disabled={busy} />
         </label>
@@ -83,6 +84,7 @@ function InvoiceLine({ draftId, item, preview, onSaved }: { draftId: string; ite
       </form>}
       {clarification.trim() === submitted && choices.question && <fieldset disabled={busy}>
         <legend className="font-medium">{choices.question.text}</legend>
+        {choices.question.explanation && <p>{choices.question.explanation}</p>}
         <div className="mt-2 flex flex-wrap gap-2">{choices.question.options.map(o => <button type="button" className="cc-btn-secondary" key={o.value} onClick={() => void search([...answers, o.value])}>{o.label}</button>)}</div>
       </fieldset>}
       {answers.length > 0 && <button className="underline" disabled={busy} onClick={() => void search(answers.slice(0, -1))}>Вернуться к предыдущему ответу</button>}
@@ -92,7 +94,12 @@ function InvoiceLine({ draftId, item, preview, onSaved }: { draftId: string; ite
         <Link to={'/tnved?code=' + c.code} className="font-medium underline">{c.code} · {c.label}</Link>
         <p className="text-sm text-cargo-mid">{c.path.join(' › ')}</p>
         {c.evidence?.length ? <p className="text-sm text-cargo-mid">Совпадения с описанием · {c.evidence.join(', ')}</p> : null}
-        <button type="button" className="cc-btn-secondary" disabled={busy || clarification.trim() !== submitted} onClick={() => void save(c.code)}>Выбрать {c.code}</button>
+        {c.source && c.source.url.startsWith('https://eec.eaeunion.org/') && <p className="text-sm">
+          <a className="underline" href={c.source.url + '#page=' + c.source.page} target="_blank" rel="noopener noreferrer">
+            Официальный PDF ЕЭК · стр. {c.source.page}
+          </a>
+        </p>}
+        {c.selectable !== false && <button type="button" className="cc-btn-secondary" disabled={busy || clarification.trim() !== submitted} onClick={() => void save(c.code)}>Выбрать {c.code}</button>}
       </li>)}</ul>
     </div>}
     {error && <p role="alert">{error}</p>}

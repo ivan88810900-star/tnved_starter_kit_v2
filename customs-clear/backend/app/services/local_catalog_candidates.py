@@ -15,7 +15,7 @@ from .normative_store import _SYNONYM_MAP
 
 _STOP = frozenset("в во на по из к у с со от и для или при для the of with and".split())
 _WORD = re.compile(r"[a-zа-яё]+", re.I)
-_ENDING = re.compile(r"(иями|ями|ами|ого|его|ому|ему|ыми|ими|ая|яя|ое|ее|ые|ие|ый|ий|ой|их|ых|ую|юю|ую|ам|ям|ах|ях|ом|ем|ов|ев|ей|ы|и|у|ю|а|я|о|е|ь)$")
+_ENDING = re.compile(r"(иями|ями|ами|ого|его|ому|ему|ыми|ими|ым|им|ая|яя|ое|ее|ые|ие|ый|ий|ой|их|ых|ую|юю|ую|ам|ям|ах|ях|ом|ем|ов|ев|ей|ы|и|у|ю|а|я|о|е|ь)$")
 _GENERIC = frozenset("оборудование изделие товар материал образец комплект прибор набор деталь партия аппарат часть модель".split())
 _IDENTIFIERS = re.compile(r"\b(?:арт(?:икул)?\.?|модель)\s*[:№#-]?\s*(?=[a-zа-я\d_-]*\d)[a-zа-я\d_-]+", re.I)
 _NEGATION = re.compile(r"\b(?:не|нет|без|кроме|исключая|not|without|except)\b", re.I)
@@ -64,12 +64,30 @@ def _words(text: str) -> list[str]:
     return [w for w in _WORD.findall(text.casefold().replace("ё", "е")) if w not in _STOP and len(w) >= 2]
 
 
+_MATERIAL_ROLE = re.compile(r"(?:\bс\s+([а-яё-]+)\s+и\s+(?:с\s+)?)?\b([а-яё-]+)\s+из\s+", re.I)
+
+
+def _material_roles(label: str):
+    """Bind material terms to their named component within the same clause."""
+    matches = list(_MATERIAL_ROLE.finditer(label))
+    roles = {}
+    for pos, match in enumerate(matches):
+        end = matches[pos + 1].start() if pos + 1 < len(matches) else len(label)
+        tail = label[match.end():end].split(";")[0]
+        material = {_stem(w) for w in _words(tail)}
+        for role in filter(None, match.groups()):
+            roles.setdefault(_stem(role), set()).update(material)
+    return roles
+
+
 class CatalogCandidateIndex:
     """A process-local posting list derived solely from terminal nodes of the pinned SQLite."""
 
     def __init__(self, rows, positive_label):
         self.rows = []
         self.titles = defaultdict(list)
+        self.sources = {}
+        self.trade_branches = {}
         self.qualifiers = set()
         self.postings = defaultdict(dict)
         label_words = lru_cache(maxsize=None)(lambda label: set(map(_stem, _words(positive_label(label)))))
@@ -100,12 +118,17 @@ class CatalogCandidateIndex:
 
     @classmethod
     def open(cls, filename: Path, positive_label):
-        sql = """SELECT n.code,n.label,n.path_json FROM recovery_navigation n
+        sql = """SELECT n.code,n.label,n.path_json,n.page,s.url,s.sha256 FROM recovery_navigation n
+                 JOIN recovery_sources s ON s.id=n.source_id
                  WHERE n.kind='coded' AND length(n.code)=10 AND n.code NOT GLOB '*[^0-9]*'
                  AND NOT EXISTS (SELECT 1 FROM recovery_navigation child WHERE child.parent_id=n.id)
                  ORDER BY n.source_order"""
         with closing(sqlite3.connect(filename.resolve().as_uri()+"?mode=ro",uri=True)) as db:
-            return cls(((code,label,json.loads(path)) for code,label,path in db.execute(sql)),positive_label)
+            records = db.execute(sql).fetchall()
+        index = cls(((code, label, json.loads(path)) for code, label, path, *_ in records), positive_label)
+        index.sources = {code: {"url": url, "page": page, "sha256": digest}
+                         for code, _, _, page, url, digest in records if page and url and digest}
+        return index
 
     def needs_product_name(self, text: str) -> bool:
         name = _normalize_title(text)
@@ -134,6 +157,12 @@ class CatalogCandidateIndex:
         stem = _stem(word)
         literal = self._prefix(stem)
         evidence = {doc:(grade+6,word) for doc,grade in literal.items()}
+        # A fleeting vowel can reappear in the dictionary headword, as in
+        # стержнем/стержень and ремнем/ремень. Match only an attested stem.
+        headword = re.sub(r"н(?:ем|ём|я|и)$", "ень", word)
+        if word != headword:
+            for doc, grade in self.postings.get(_stem(headword), {}).items():
+                evidence.setdefault(doc, (grade + 5, f"{word} → {headword}"))
         corroboration = defaultdict(int)
         variants = self.aliases.get(stem,[]) if allow_alias else []
         hints = tuple(v for v in variants if v.isdigit())
@@ -155,6 +184,69 @@ class CatalogCandidateIndex:
         if hints:
             evidence = {doc:(score+2*int(self.rows[doc]["code"].startswith(hints))+3*min(3,corroboration[doc]),why) for doc,(score,why) in evidence.items()}
         return evidence
+
+    def _trade_paths(self, terms):
+        """Locate sibling product kinds actually named by joint synonym wording."""
+        key = tuple(terms)
+        if key not in self.trade_branches:
+            results = []
+            for doc, row in enumerate(self.rows):
+                path = row["path"]
+                for i in range(len(path)-1, 0, -1):
+                    words = [_stem(w) for w in _words(self.positive_label(path[i]))]
+                    if not all(any(word.startswith(term) for word in words) for term in terms):
+                        continue
+                    # More specific named goods (e.g. ski boots below sports
+                    # footwear) need separate evidence; residual leaves can
+                    # represent the parent as a conditional alternative.
+                    if all(re.fullmatch(r"проч(?:ая|ее|ие|ие изделия|ий)[:.]?", text.strip().lower())
+                           for text in path[i+1:]):
+                        results.append((doc, path[i]))
+                    break
+            self.trade_branches[key] = results
+        return self.trade_branches[key]
+
+    def trade_candidates(self, description: str, clarification: str):
+        """Offer actual material/use branches when a trade name spans headings."""
+        initial = _normalize_title(description)
+        subject = _words(re.split(r"\b(?:для|из)\b", initial, maxsplit=1)[0])
+        if _NEGATION.search(description) or _NEGATION.search(clarification):
+            return None
+        words = list(dict.fromkeys(_words(description + " " + clarification)))
+        for word in subject:
+            stem = _stem(word)
+            variants = self.aliases.get(stem, ())
+            if stem in self.postings or sum(x.isdigit() for x in variants) < 2:
+                continue
+            terms = list(dict.fromkeys(_stem(v) for v in variants if re.fullmatch("[а-яё]+", v)))
+            if len(terms) < 2:
+                continue
+            pool = self._trade_paths(terms)
+            if len({self.rows[doc]["code"][:4] for doc, _ in pool}) < 2:
+                continue
+            # Audience alone cannot establish a material or intended use.
+            required = [w for w in words if w != word and _stem(w) not in {"мужск","женск","взросл"}]
+            if any(re.search(r"\d", text) for text in (description, clarification)):
+                return []
+            evidence = [self._evidence(w, False) for w in required]
+            query_roles = _material_roles(description + " " + clarification)
+            role_paths = {doc: [_material_roles(self.positive_label(name)) for name in self.rows[doc]["path"][1:]]
+                          for doc, _ in pool} if query_roles else {}
+            known_roles = {role for path in role_paths.values() for step in path for role in step}
+            relevant = {k: v for k, v in query_roles.items() if k in known_roles}
+            result = []
+            for doc, label in pool:
+                if not all(doc in hits for hits in evidence):
+                    continue
+                path = role_paths.get(doc, ())
+                if any(not any(role in step for step in path)
+                       or any(not terms.issubset(step[role]) for step in path if role in step)
+                       for role, terms in relevant.items()):
+                    continue
+                result.append({**self.rows[doc], "needs_branch": True,
+                               "evidence": [f"{word} → {label.rstrip(':')}", *required]})
+            return result
+        return None
 
     def search(self, text: str, limit: int=40, *, within_title: str = "") -> tuple[list[dict],bool]:
         text = _IDENTIFIERS.sub(" ",text)
