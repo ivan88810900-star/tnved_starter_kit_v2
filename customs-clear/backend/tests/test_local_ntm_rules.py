@@ -46,7 +46,7 @@ class LocalRuleCorpusTests(unittest.TestCase):
         self.assertTrue(all(r["entries_in_corpus"] == 0 for r in result["document_registries"]))
         self.assertTrue(self.matches("3926909709", "vet"))
         self.assertTrue(self.matches("8517130000", "radio"))
-        self.assertTrue(self.matches("6403999900", "marking"))
+        self.assertTrue(self.matches("6403511100", "marking"))
 
     def test_dates_before_adoption_are_impossible_even_without_an_effective_date(self):
         for code in ("3808911000", "0702000005", "4820200000"):
@@ -68,11 +68,11 @@ class LocalRuleCorpusTests(unittest.TestCase):
             ("6109100000", "child", "underwear", "first", 35, "и декларация"),
             ("6109100000", "child", "underwear", "first", 37, certificate),
             ("6115950000", "child", "hosiery", "second", 36, certificate),
-            ("6202401000", "child", "outerwear", "third", 11, certificate),
-            ("6202401000", "child", "outerwear", "third", 13, "или сертификат"),
-            ("6403999900", "child", "footwear", None, 72, certificate),
+            ("6202400009", "child", "outerwear", "third", 11, certificate),
+            ("6202400009", "child", "outerwear", "third", 13, "или сертификат"),
+            ("6403511100", "child", "footwear", None, 72, certificate),
             ("6404199000", "child", "coarse_felt_footwear", None, 72, "или сертификат"),
-            ("6403999900", "adult", "footwear", None, None, "или сертификат"),
+            ("6403511100", "adult", "footwear", None, None, "или сертификат"),
             ("6302210000", "adult", "bed_linen", None, None, certificate),
             ("6302210000", "child", "bed_linen", None, 18, certificate),
         ]:
@@ -81,18 +81,43 @@ class LocalRuleCorpusTests(unittest.TestCase):
                 self.assertEqual(result["status"], "CONDITIONAL_ROUTE")
                 self.assertTrue(all(expression in r["label"] and r["source_url"] and r["rule_id"] for r in result["routes"]))
         for code, audience, kind, layer, age in [
-            ("6109100000", "child", "underwear", "first", 36), ("6202401000", "child", "outerwear", "third", 12),
-            ("6109100000", "child", "clothing", "first", 18), ("6403999900", "child", "footwear", None, None),
-            ("6403999900", "adult", "footwear", None, 18), ("6406100000", "adult", "footwear", None, None),
-            ("6403999900", "child", "coarse_felt_footwear", None, 72), ("6302210000", "child", "footwear", None, 18),
-            ("6403999900", "adult", "special", None, None),
+            ("6109100000", "child", "underwear", "first", 36), ("6202400009", "child", "outerwear", "third", 12),
+            ("6109100000", "child", "clothing", "first", 18), ("6403511100", "child", "footwear", None, None),
+            ("6403511100", "adult", "footwear", None, 18), ("6406101000", "adult", "footwear", None, None),
+            ("6403511100", "child", "coarse_felt_footwear", None, 72), ("6302210000", "child", "footwear", None, 18),
+            ("6403511100", "adult", "special", None, None),
         ]:
             with self.subTest(code=code, kind=kind, age=age):
                 self.assertFalse(review(code, audience, kind, layer, age)["routes"])
         for override in [dict(direction="export"), dict(direction=None), dict(operation_date=None),
                          dict(operation_date="2026-04-25"), dict(operation_date="2026-12-01")]:
-            self.assertFalse(review("6403999900", "adult", "footwear", **override)["routes"])
+            self.assertFalse(review("6403511100", "adult", "footwear", **override)["routes"])
         self.assertIsNone(review("5208330000", "adult", "footwear"))
+
+    def test_explicit_exclusions_in_separate_column_and_terminal_names_win_over_declared_kind(self):
+        for code, rows in [("6211110000", {18, 20}), ("6112419000", {18}), ("4202125001", {35})]:
+            found = self.matches(code, "tr", direction="import", operation_date="2026-11-30")
+            self.assertFalse(any(r["edition_id"] == "textile.zip" and int(r["locator"].split()[-1]) in rows for r in found))
+        for code, audience, kind, layer, age in [
+            ("6211110000", "adult", "outerwear", "second", None), ("6112419000", "adult", "outerwear", "second", None),
+            ("6302600000", "adult", "bed_linen", None, None), ("6302400000", "child", "bed_linen", None, 30),
+            ("6404110000", "child", "footwear", None, 72), ("6402121000", "adult", "footwear", None, None),
+            ("6401100000", "adult", "footwear", None, None), ("6402990500", "child", "footwear", None, 72),
+            ("6405100001", "adult", "coarse_felt_footwear", None, None),
+            ("6115109000", "adult", "hosiery", "first", None), ("6107910000", "adult", "underwear", "first", None),
+        ]:
+            with self.subTest(code=code, kind=kind):
+                review = evaluate_local_rules(code, direction="import", operation_date="2026-11-30", apparel_audience=audience,
+                                              apparel_kind=kind, apparel_layer=layer, apparel_age_months=age)["apparel_review"]
+                self.assertEqual(review["routes"], [])
+                self.assertTrue(review["questions"])
+        for code, invalid in [("6211110000", "изделия плательные"), ("6302600000", "белье постельное"),
+                              ("6302210000", "белье столовое")]:
+            current = self.matches(code, "tr", direction="import", operation_date="2026-11-30")
+            self.assertFalse(any(r["description"].startswith(invalid) for r in current))
+        swim = evaluate_local_rules("6211110000", direction="import", operation_date="2026-11-30", apparel_audience="adult",
+                                    apparel_kind="underwear", apparel_layer="first")["apparel_review"]
+        self.assertEqual([r["label"] for r in swim["routes"]], ["сертификат соответствия"])
 
     def test_import_list_amendments_replace_the_corresponding_source_rows_on_their_own_dates(self):
         def positions(code, when):
@@ -104,9 +129,12 @@ class LocalRuleCorpusTests(unittest.TestCase):
         self.assertFalse(any("постельное, столовое" in r["description"] for r in new))
         docs = {r["description"]: r["document_expression"] for r in new if r["edition_id"] == "136-2.zip"}
         self.assertEqual(docs["белье постельное"], "сертификат соответствия")
-        self.assertIn("или", docs["белье столовое и кухонное, полотенца, простыни купальные"])
-        old9, = [r for r in positions("6202401000", "2020-01-25") if "поз. 9," in r["locator"]]
-        new9, = [r for r in positions("6202401000", "2020-01-26") if "поз. 9," in r["locator"]]
+        kitchen = [r for r in positions("6302600000", "2022-11-06") if r["edition_id"] == "136-2.zip"]
+        self.assertEqual(len(kitchen), 1)
+        self.assertIn("белье столовое и кухонное", kitchen[0]["description"])
+        self.assertIn("или", kitchen[0]["document_expression"])
+        old9, = [r for r in positions("6202400009", "2020-01-25") if "поз. 9," in r["locator"]]
+        new9, = [r for r in positions("6202400009", "2020-01-26") if "поз. 9," in r["locator"]]
         self.assertTrue("старше" in old9["description"] and "6209" in old9["code_expression"])
         self.assertIn("не менее 40 процентов", new9["description"])
         self.assertEqual(new9["code_expression"], old9["code_expression"])

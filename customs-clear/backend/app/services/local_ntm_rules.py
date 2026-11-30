@@ -74,6 +74,49 @@ def _words(text):
             if word not in {"для", "или", "под", "при", "изделие", "изделия", "товар", "товары", "прочие"}}
 
 
+# Positive name bounds from the cited chapter PDFs. An «из» prefix in an import list
+# can include different terminal names, exceptions or products with special purposes.
+_SWIMWEAR = ("611231", "611239", "611241", "611249", "621111", "621112")
+_BED_LINEN = ("630210", "630221", "630222", "630229", "630231", "630232", "630239")
+_SPECIAL_SHOES = ("640212", "640219", "640312", "640319", "640411", "640110", "6402911000", "6402990500", "640340")
+_OUTER_CLOTHING = ("6101", "6102", "6103", "6104", "6105", "6106", "6110",
+                   "6201", "6202", "6203", "6204", "6205", "6206")
+
+
+def _in_import_row_name(code, row):
+    """Exclude disjoint names in whole-heading 'из' rows; preserve unresolved matches."""
+    facts = row.get("apparel", {})
+    kinds = facts.get("kinds", [])
+    if "bed_linen" in kinds and code.startswith("6302"):
+        return code.startswith(_BED_LINEN)
+    if "outerwear" in kinds and code.startswith(_SWIMWEAR):
+        return False
+    if (row["edition_id"] == "136-2.zip" and row["description"].startswith("белье столовое")
+            and code.startswith(_BED_LINEN)):
+        return False
+    return True
+
+
+def _nomenclature_question(code, kind, audience):
+    if kind in {"footwear", "coarse_felt_footwear"} and code.startswith(_SPECIAL_SHOES):
+        return ("Тарифное наименование указывает спортивную обувь или защитный металлический подносок. "
+                "Проверьте назначение, защитную функцию и специальный регламент по документам изготовителя.")
+    if kind == "hosiery" and code.startswith("611510"):
+        return "Код относится к изделиям с распределённым давлением. Уточните медицинское назначение и исключение из перечня."
+    if kind == "coarse_felt_footwear" and not code.startswith(("640419", "640420", "640520")):
+        return "По выбранной позиции не подтверждается верх из валяной грубой шерсти. Сверьте материал верха и подошвы."
+    if audience == "adult" and code.startswith(("6111", "6209")):
+        return "Товарная позиция предназначена для одежды маленьких детей. Сверьте возрастное назначение и код."
+    if kind == "bed_linen" and not code.startswith(_BED_LINEN):
+        return "Для постельного белья сверяются субпозиции 6302 10, 6302 21–29 и 6302 31–39. Выбранное наименование требует уточнения."
+    if kind == "outerwear" and not code.startswith(_OUTER_CLOTHING):
+        return "Сопоставьте точное наименование позиции с верхней одеждой. Эта ветвь не подтверждает маршрут обычной одежды второго или третьего слоя."
+    if kind == "underwear" and not code.startswith(("61071", "61072", "61081", "61082", "61083", "6109",
+                                                   "62071", "62072", "62081", "62082", *_SWIMWEAR)):
+        return "Такая ветвь не подтверждает нательное или купальное бельё. Уточните вид изделия и исключения для халатов."
+    return None
+
+
 def _apparel_review(code, matches, direction, operation, audience, kind, layer, age, observed):
     if len(code) != 10 or not code.isascii() or not code.isdigit() or code[:2] not in {"61", "62", "63", "64"}:
         return None
@@ -112,6 +155,8 @@ def _apparel_review(code, matches, direction, operation, audience, kind, layer, 
     elif operation > observed or (earliest and operation < earliest):
         review["status"] = "EDITION_REVIEW"
         questions.append("Сверьте редакцию регламента и импортного перечня на выбранную дату.")
+    if question := _nomenclature_question(code, kind, audience):
+        questions.append(question)
     if questions:
         return review
 
@@ -173,6 +218,8 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
     if len(code) == 10 and code.isascii() and code.isdigit():
         for rule in data["rules"]:
             if not _in_scope(code, rule["included"]) or _in_scope(code, rule["excluded"]):
+                continue
+            if not _in_import_row_name(code, rule):
                 continue
             if direction in {"import", "export"} and direction not in rule["directions"]:
                 continue

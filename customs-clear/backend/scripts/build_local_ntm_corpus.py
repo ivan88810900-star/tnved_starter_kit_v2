@@ -175,8 +175,18 @@ class CorpusBuilder:
                 doc_types = [d for d in ("декларация о соответствии", "сертификат соответствия") if d in doc.lower()]
                 if not doc_types:
                     raise ValueError((name, index, doc))
+                exclusions = re.findall(r"кроме купальных костюмов \(коды (.+?) ТН ВЭД|кроме кода (.+?) ТН ВЭД", note)
                 self.add(name, "tr", f"{title}, таблица, строка {index}", desc, expr, documents=doc_types,
                          conditions=section, exceptions=" ".join(filter(None, (section_note, note))), document_expression=doc)
+                if exclusions:
+                    row = self.rules[-1]
+                    if row["locator"] != f"{title}, таблица, строка {index}":
+                        raise ValueError(f"Не найдена основная строка для исключения {index}")
+                    for multiple, single in exclusions:
+                        intervals = code_intervals(multiple or single)
+                        if not intervals or intervals[1]:
+                            raise ValueError(f"Неоднозначное исключение из графы примечаний: {note}")
+                        row["excluded"].extend(intervals[0])
 
     def apparel_amendments(self):
         # Base tables supply the unchanged columns. Amendment dates delimit the old wording.
