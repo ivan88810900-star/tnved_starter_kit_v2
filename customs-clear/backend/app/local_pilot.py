@@ -6,6 +6,7 @@ import shutil
 import sqlite3
 import tempfile
 from contextlib import closing
+from datetime import date
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -166,7 +167,7 @@ def create_app():
         from .security import require_authenticated_user
         from .services.local_pilot_ntm import archive_normative_block
 
-        from pydantic import Field
+        from pydantic import Field, field_validator
 
         class LocalNormativeItem(NormativeBlockItemIn):
             publication_kind: Literal[
@@ -174,8 +175,18 @@ def create_app():
                 "school_exercise_book", "office_notepad", "printed_workbook",
             ] = "unknown"
             reader_age_years: Annotated[int, Field(strict=True, ge=0, le=18)] | None = None
+            textile_use: Literal["unknown", "adult_clothing", "child_clothing", "technical"] = "unknown"
+            textile_stage: Literal["unknown", "finished_fabric_roll", "greige_for_finishing", "raw_fibre", "finished_article"] = "unknown"
+            textile_release_date: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")] | None = None
             tableware_use: Literal["unknown", "child_food_glass", "child_drinking_cup"] = "unknown"
             tableware_age: Literal["unknown", "under_3", "over_3", "exactly_3", "adult"] = "unknown"
+
+            @field_validator("textile_release_date")
+            @classmethod
+            def check_calendar_date(cls, value: str | None) -> str | None:
+                if value is not None:
+                    date.fromisoformat(value)
+                return value
 
         class LocalNormativeRequest(NormativeBlockRequest):
             items: list[LocalNormativeItem]
@@ -191,6 +202,8 @@ def create_app():
                     permits=[permit.model_dump() for permit in item.permits],
                     tableware_use=item.tableware_use, tableware_age=item.tableware_age,
                     publication_kind=item.publication_kind, reader_age_years=item.reader_age_years,
+                    textile_use=item.textile_use, textile_stage=item.textile_stage,
+                    textile_release_date=item.textile_release_date,
                 )
 
         app.include_router(auth_router, prefix="/api/auth")

@@ -14,6 +14,10 @@ export function LocalNormativeCheck({ code }: { code: string }) {
   const isBook = code === '4901990000' || code === '4903000000';
   const isStationery = code === '4820200000' || code === '4820103000';
   const asksProductKind = isBook || isStationery;
+  const isCottonTwill = code === '5208330000' || code === '5209320000';
+  const [textileUse, setTextileUse] = useState('unknown');
+  const [textileStage, setTextileStage] = useState('unknown');
+  const [textileDate, setTextileDate] = useState('');
   const [publication, setPublication] = useState('unknown');
   const [readerAge, setReaderAge] = useState('');
   const ageValid = readerAge === '' || (/^\d{1,2}$/.test(readerAge) && Number(readerAge) <= 18);
@@ -34,6 +38,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     try {
       const { data } = await api.post<Reply>('/non_tariff/normative-block', { items: [{ hs_code: code, description: description.trim(),
         ...(code.startsWith('7013') && { tableware_use: tablewareUse, tableware_age: age }),
+        ...(isCottonTwill && { textile_use: textileUse, textile_stage: textileStage, textile_release_date: textileDate || null }),
         ...(asksProductKind && { publication_kind: publication, reader_age_years: readerAge === '' ? null : Number(readerAge) }),
         country: country.trim() || null, permits: documentNumber.trim() ? [{ type: documentType, number: documentNumber.trim() }] : [] }] });
       const result = data.items[0]?.normative_block;
@@ -50,7 +55,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     } finally {
       setBusy(false);
     }
-  }, [code, description, country, documentType, documentNumber, tablewareUse, age, asksProductKind, publication, readerAge]);
+  }, [code, description, country, documentType, documentNumber, tablewareUse, age, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
 
   useEffect(() => {
     if (!needsLogin) return;
@@ -70,6 +75,29 @@ export function LocalNormativeCheck({ code }: { code: string }) {
       <input className="cc-input mt-1 w-full" value={description} maxLength={1000} disabled={busy}
         onChange={e => { setDescription(e.target.value); clearAssessment(); }} />
     </label>
+    {isCottonTwill && <fieldset className="space-y-2" disabled={busy}>
+      <label className="block">Назначение текстиля по сведениям изготовителя
+        <select className="cc-input mt-1 block" value={textileUse} onChange={e => { setTextileUse(e.target.value); clearAssessment(); }}>
+          <option value="unknown">Не указано</option>
+          <option value="adult_clothing">Для одежды взрослых</option>
+          <option value="child_clothing">Для детской одежды</option>
+          <option value="technical">Техническое назначение</option>
+        </select>
+      </label>
+      <label className="block">В каком виде поставляется товар
+        <select className="cc-input mt-1 block" value={textileStage} onChange={e => { setTextileStage(e.target.value); clearAssessment(); }}>
+          <option value="unknown">Не указано</option>
+          <option value="finished_fabric_roll">Готовая ткань в рулоне</option>
+          <option value="greige_for_finishing">Суровая ткань для дальнейшей отделки</option>
+          <option value="raw_fibre">Необработанное волокно</option>
+          <option value="finished_article">Готовое изделие</option>
+        </select>
+      </label>
+      <label className="block">Дата выпуска в обращение, если известна
+        <input className="cc-input mt-1 block" type="date" value={textileDate}
+          onChange={e => { setTextileDate(e.target.value); clearAssessment(); }} />
+      </label>
+    </fieldset>}
     {asksProductKind && <fieldset className="space-y-2" disabled={busy}>
       <label className="block">{isStationery ? 'Назначение по сведениям изготовителя' : 'Вид издания по сведениям издателя'}
         <select className="cc-input mt-1 block" value={publication} onChange={e => { setPublication(e.target.value); clearAssessment(); }}>
