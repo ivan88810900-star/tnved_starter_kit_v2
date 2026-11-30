@@ -9,7 +9,7 @@ type RuleMatch = { id: string; family: string; description: string; code_express
 type SourceEntry = { id: string; title: string; jurisdiction: string; published?: string | null;
   adopted?: string | null; effective_from?: string | null; effective_rule?: string | null; locator: string; source_url: string;
   operation_date_status: string; observed_on?: string; public_record?: {registry_id: string; designation: string; nice_class: string; protection_until: string} };
-type ApparelReview = {status: string; questions: string[]; limitations: string[]; routes: {label: string; condition: string; source_url: string; locator: string}[]};
+type ApparelReview = {status: string; questions: string[]; limitations: string[]; routes: {rule_id: string; label: string; condition: string; source_url: string; locator: string; regulation_url: string; regulation_locator: string}[]};
 type RuleCorpus = { apparel_review?: ApparelReview | null; match_count: number; matches: RuleMatch[]; families?: { id: string; source_journal?: {scope: string; limitation: string; entries: SourceEntry[]} }[] };
 const sourceDateLabels: Record<string, string> = {
   DATE_UNKNOWN: 'дата не установлена', BEFORE_PUBLICATION: 'до публикации', PENDING_EFFECT: 'до вступления в силу',
@@ -219,9 +219,10 @@ export function LocalNormativeCheck({ code }: { code: string }) {
         <p className="font-medium">{block.empty_message}</p>
         {block.rule_corpus?.apparel_review && <section className="space-y-1" aria-label="Требования к изделию">
           {block.rule_corpus.apparel_review.questions.map(q => <p key={q}>{q}</p>)}
-          {block.rule_corpus.apparel_review.routes.map(r => <div key={r.label + r.locator}>
+          {block.rule_corpus.apparel_review.routes.map(r => <div key={r.rule_id}>
             <strong>{r.label}</strong><p>{r.condition}</p>
             {r.source_url.startsWith('https://') && <a className="underline" href={r.source_url} target="_blank" rel="noreferrer">{r.locator}</a>}
+            {r.regulation_url.startsWith('https://') && <p><a className="underline" href={r.regulation_url} target="_blank" rel="noreferrer">{r.regulation_locator}</a></p>}
           </div>)}
           {block.rule_corpus.apparel_review.limitations.map(t => <p className="text-sm" key={t}>{t}</p>)}
         </section>}
