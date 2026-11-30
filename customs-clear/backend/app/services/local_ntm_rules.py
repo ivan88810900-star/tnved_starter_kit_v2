@@ -45,11 +45,13 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
             if direction in {"import", "export"} and direction not in rule["directions"]:
                 continue
             edition = data["editions"][rule["edition_id"]]
+            act = data["acts"][edition["act_id"]]
+            if operation and operation < act["adopted"]:
+                continue
             since = rule["valid_from"] or edition["effective_from"]
             until = rule["valid_to"]
             if operation and ((since and operation < since) or (until and operation > until)):
                 continue
-            act = data["acts"][edition["act_id"]]
             matches.append({
                 **{key: rule[key] for key in ("id", "family", "description", "code_expression", "conditions",
                                                "exceptions", "document_types", "document_expression", "locator", "directions")},
