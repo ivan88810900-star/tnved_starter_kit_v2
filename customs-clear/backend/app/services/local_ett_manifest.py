@@ -100,6 +100,14 @@ def load_display_manifest(manifest_path, expected_sha256):
                     or (not rate["display"] and not rate["limitation"]) or not isinstance(rate["page"],int) or rate["page"]<1):
                 raise ValueError("Invalid ETT display row")
             _digest(rate["source_line_sha256"])
+            if "display_unit" in rate:
+                # Keep the immutable raw typography for the SQLite identity check.
+                # The reviewed PDF binds the raised exponent to the adjacent metre.
+                unit = rate["unit"]
+                rendered_unit = {"2\nм":"м²","3\nм":"м³"}.get(unit, unit)
+                if rate["display_unit"] != rendered_unit:
+                    raise ValueError("Rendered ETT unit differs from the source")
+                _digest(rate["raw_row_sha256"])
         note_sources = entry.get("note_sources", {})
         for source_sha, source_url in note_sources.items():
             _digest(source_sha)

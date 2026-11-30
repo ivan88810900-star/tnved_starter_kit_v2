@@ -51,6 +51,24 @@ class ManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"filename"):
             load_reviewed_packages(self.doc,self.write(self.package()),self.root)
 
+    def test_reviewed_unit_preserves_raised_power_and_refuses_substitution(self):
+        display_file = self.root / "display.json"
+        rate = {"raw":"0,61 евро за 1 кг", "display":"0,61 евро за 1 кг", "marker":None,
+                "unit":"2\nм", "display_unit":"м²", "raw_row_sha256":"d"*64,
+                "page":5, "source_line_sha256":"c"*64, "limitation":None}
+        source = {"chapter":"60","source_url":self.url,"rates":{"6000000001":rate},"notes":[]}
+        manifest = self.package()
+
+        def load():
+            queue.write_json(display_file, {"schema_version":1,"sources":{self.source_sha:source}})
+            manifest["display"] = {"file":display_file.name,"sha256":queue.file_sha(display_file)}
+            return load_display_manifest(self.doc,self.write(manifest))
+
+        self.assertEqual(load()[self.source_sha]["rates"]["6000000001"]["display_unit"], "м²")
+        rate["display_unit"] = "кг"
+        with self.assertRaisesRegex(ValueError, "unit differs"):
+            load()
+
     def test_display_source_raw_and_scope_are_bound(self):
         rendered = self.root/"display.json"
         form = {"raw":"563С)","display":"5 %","marker":"63С)","unit":"–","page":3,

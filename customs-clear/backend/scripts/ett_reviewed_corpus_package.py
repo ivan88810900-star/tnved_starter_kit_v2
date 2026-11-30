@@ -21,7 +21,7 @@ NUMBERED = re.compile(r"^\s*(\d{1,2})\.\s+")
 DIGIT_MARKER = re.compile(r"\d{1,2}[А-ЯA-Z]?\)")
 NOTE_TYPES = {
     "примечание:":"ordinary", "примечания:":"ordinary",
-    "примечание к субпозициям:":"subheading", "примечания к субпозициям:":"subheading",
+    "примечание к субпозиции:":"subheading", "примечание к субпозициям:":"subheading", "примечания к субпозициям:":"subheading",
     "дополнительные примечания:":"additional",
     "дополнительные примечания евразийского экономического союза:":"union",
 }
@@ -135,7 +135,7 @@ def format_notes(kind, source_ch, section, groups, policy, note_rules, source, c
     return result, inventory
 
 
-def checked_print_columns(pdf, chapter_rows):
+def checked_print_columns(pdf, chapter_rows, reviewed_rates=None):
     """Check the complete rate column and distinguish raised print in the description."""
     import pdfplumber
 
@@ -157,7 +157,22 @@ def checked_print_columns(pdf, chapter_rows):
             desc_left, unit_left, rate_left = [col.bbox[0] for col in table.columns[1:]]
             lower = [c for c in page.chars if c["top"] >= bottom - .5 and c["text"].strip()]
             rate = [c for c in lower if rate_left <= (c["x0"]+c["x1"])/2 <= table.bbox[2]]
-            require(all(c["size"] >= 10 for c in rate), "Duty-column superscript requires reviewed binding")
+            printed_marks = defaultdict(list)
+            for c in rate:
+                if c["size"] < 10:
+                    printed_marks[round(c["bottom"], 1)].append(c)
+            actual_marks = [(y, "".join(c["text"] for c in sorted(group, key=lambda x: x["x0"])))
+                            for y, group in sorted(printed_marks.items())]
+            expected_marks = []
+            if reviewed_rates is not None:
+                for code, raw in chapter_rows.items():
+                    marker = reviewed_rates[code]["marker"]
+                    if marker and raw["page"] == page.page_number:
+                        evidence = [f for f in raw["duty_fragments"] if f["size"] < 10]
+                        require(len(evidence) == 1 and evidence[0]["text"] == marker,
+                                "Reviewed reference differs from the retained fee cell")
+                        expected_marks.append((evidence[0]["baseline"], marker))
+            require(actual_marks == sorted(expected_marks), "Unbound or changed duty-column reference")
             raised = defaultdict(list)
             for c in lower:
                 if desc_left <= (c["x0"]+c["x1"])/2 < unit_left and c["size"] < 10:
@@ -206,9 +221,20 @@ def build(project, out, policy_path, poppler):
     reviewed = pinned_json(evidence/"ntm/review-normalization.json", p["independent_review_sha256"])
     require(reviewed["norm_sha256"] == p["normalization_sha256"] and reviewed["registry_sha256"] == p["registry_sha256"]
             and not reviewed["mismatches"], "Independent review is not bound to the candidate")
-    require(set(p["chapters"]) <= set(numeric["all_plain_chapters"]), "Unreviewed or partial numeric chapter")
-    previous = base/"reviewed-packages.json"
-    chapters = load_reviewed_packages(previous, p["base_manifest_sha256"], base/"data")
+    prepared = None
+    prepared_folder = None
+    if "assembled_inputs" in p:
+        ref = p["assembled_inputs"]
+        prepared_folder = policy_path.parent / ref["folder"]
+        prepared = pinned_json(prepared_folder / "inputs.json", ref["sha256"])
+        require(set(prepared["chapters"]) == set(p["chapters"])
+                and prepared["source_registry_sha256"] == p["registry_sha256"]
+                and prepared["simple_review_sha256"] == p["independent_review_sha256"],
+                "Prepared source parts or independent numeric review changed")
+    else:
+        require(set(p["chapters"]) <= set(numeric["all_plain_chapters"]), "Unreviewed or partial numeric chapter")
+    previous = project / p["previous_manifest"] if "previous_manifest" in p else base / "reviewed-packages.json"
+    chapters = load_reviewed_packages(previous, p["base_manifest_sha256"], previous.parent/"data")
     displays = load_display_manifest(previous, p["base_manifest_sha256"])
     old_manifest = pinned_json(previous, p["base_manifest_sha256"])
     require(not (chapters.keys() & p["chapters"].keys()), "Cannot replace an earlier reviewed chapter")
@@ -221,9 +247,10 @@ def build(project, out, policy_path, poppler):
         archives.mkdir()
         for ch, original in chapters.items():
             for part in original["parts"]:
-                shutil.copyfile(base/"data"/part["file"], data/part["file"])
+                shutil.copyfile(previous.parent/"data"/part["file"], data/part["file"])
             # The historical archive remains available with the candidate.
-            archived = evidence.parent/"r488"/"ett"/f"ch{ch}"/original["ZIP"]
+            archived = (previous.parent / "bundles" / original["ZIP"] if "previous_manifest" in p else
+                        evidence.parent / "r488" / "ett" / f"ch{ch}" / original["ZIP"])
             require(file_sha(archived) == original["ZIP_sha256"], "Earlier reviewed archive changed")
             shutil.copyfile(archived, archives/original["ZIP"])
         docs = {}
@@ -235,10 +262,17 @@ def build(project, out, policy_path, poppler):
         for ch, settings in p["chapters"].items():
             source = p["sources"][ch]
             c = current[ch]
-            part_info = normalized[ch]
-            review = reviewed["chapters"][ch]
-            require(part_info["complete_plain_chapter"] and not part_info["deferred"] and review["source"] == source["sha256"]
-                    and review["normalized"] == c["expected_codes"] == part_info["rows"], "Incomplete independent numeric scope")
+            part_info = prepared["chapters"][ch] if prepared is not None else normalized[ch]
+            reviewed_rates = part_info.get("forms")
+            if reviewed_rates is None:
+                review = reviewed["chapters"][ch]
+                require(part_info["complete_plain_chapter"] and not part_info["deferred"]
+                        and review["source"] == source["sha256"]
+                        and review["normalized"] == c["expected_codes"] == part_info["rows"],
+                        "Incomplete independent numeric scope")
+            else:
+                require(len(reviewed_rates) == c["expected_codes"] == part_info["rows"],
+                        "Incomplete reviewed display scope")
             folder = base/"corpus"/c["checkpoint"]
             checkpoint = json.loads((folder/"checkpoint.json").read_bytes())
             require(docs[ch]["layout_sha256"] == c["full_layout_sha256"] and
@@ -248,13 +282,13 @@ def build(project, out, policy_path, poppler):
             sec = settings["section_source"]
             note_sources = {}
             notes, inventory = [], []
-            for kind, origin, rules in (("chapter",ch,settings["notes"]), ("section",sec,p["section_notes"][sec])):
+            for kind, origin, rules in (("chapter",ch,settings["notes"]), ("section",sec,p["section_notes"][settings.get("section_rule", sec)])):
                 refs, recorded = format_notes(kind, origin, settings["section"], docs[origin][kind], p, rules, p["sources"][origin], ch)
                 notes.extend(refs)
                 inventory.extend(recorded)
                 if refs:
                     note_sources[p["sources"][origin]["sha256"]] = p["sources"][origin]["url"]
-            description_marks = checked_print_columns(docs[ch]["pdf"], rows)
+            description_marks = checked_print_columns(docs[ch]["pdf"], rows, reviewed_rates)
             for mark in description_marks:
                 code, page, marker = mark["code"], mark["page"], mark["marker"]
                 lines = [l for l in docs[ch]["rows"] if l["page"] == page and marker in l["text"]
@@ -277,7 +311,7 @@ def build(project, out, policy_path, poppler):
             if sec != ch and docs[sec]["section"]:
                 files["source/section-"+settings["section"]+".pdf"] = docs[sec]["pdf"]
             for part in part_info["parts"]:
-                src = base/"technical-normalization-v2"/ch/part["file"]
+                src = ((prepared_folder if prepared is not None else base/"technical-normalization-v2") / ch / part["file"])
                 require(file_sha(src) == part["sha256"], "Approved technical SQLite changed")
                 table = read_sql(src)
                 require(0 < len(table) == part["rows"] <= 86 and part["replay_changes"] == 0, "Invalid candidate slice")
@@ -286,19 +320,28 @@ def build(project, out, policy_path, poppler):
                     raw = rows[code]
                     require(code not in forms and r["pdf_sha256"] == source["sha256"] and r["source_url"] == source["url"]
                             and r["status"] == "COLLECTED_UNVERIFIED" and r["legal_status"] == "UNVERIFIED"
-                            and not r["admitted"] and not r["verified"] and r["syntax_status"] == "PARSED"
-                            and not raw["limitations"] and len(raw["duty_fragments"]) == 1
-                            and r["original_duty_text"] == raw["duty_text"] == raw["duty_fragments"][0]["text"]
+                            and not r["admitted"] and not r["verified"] and r["original_duty_text"] == raw["duty_text"]
                             and r["original_supplementary_unit"] == raw["supplementary_unit"]
                             and r["raw_line"] == raw["anchor"]["text"] and digest(r["raw_line"].encode()) == raw["anchor"]["sha256"]
                             and r["page_number"] == raw["page"] and r["line_number"] == raw["anchor"]["line"],
                             f"Incomplete or changed rate evidence for {code}")
                     printed = source_positions.get((r["page_number"], r["line_number"]))
                     require(printed and printed["text"] == r["raw_line"], "Physical source line differs from SQLite")
-                    forms[code] = {"raw":raw["duty_text"], "display":raw["duty_text"]+" %", "marker":None,
-                                   "unit":raw["supplementary_unit"], "page":raw["page"],
-                                   "source_lines":[printed["global_line"]], "source_line_sha256":raw["anchor"]["sha256"],
-                                   "form":"percent", "limitation":None}
+                    if reviewed_rates is None:
+                        require(r["syntax_status"] == "PARSED" and not raw["limitations"]
+                                and len(raw["duty_fragments"]) == 1 and raw["duty_fragments"][0]["text"] == raw["duty_text"],
+                                "This simple rate needs a separately reviewed printed form")
+                        style = {"raw":raw["duty_text"], "display":raw["duty_text"]+" %", "marker":None,
+                                 "unit":raw["supplementary_unit"], "page":raw["page"],
+                                 "source_line_sha256":raw["anchor"]["sha256"], "form":"percent", "limitation":None}
+                    else:
+                        style = reviewed_rates[code]
+                        require((style["raw"],style["unit"],style["page"],style["source_line_sha256"],style["raw_row_sha256"])
+                                == (r["original_duty_text"],r["original_supplementary_unit"],r["page_number"],
+                                    raw["anchor"]["sha256"],r["row_sha256"])
+                                and r["syntax_status"] in ("PARSED","AMBIGUOUS"),
+                                "Reviewed display differs from source SQLite")
+                    forms[code] = {**style, "source_lines":[printed["global_line"]]}
                 name = Path(part["file"]).name
                 require(name == part["file"] and not (data/name).exists(), "Invalid or duplicate part filename")
                 shutil.copyfile(src, data/name)
@@ -319,7 +362,7 @@ def build(project, out, policy_path, poppler):
                             "source":source,"legal_status":"UNVERIFIED","rows":len(forms)}
             summary.append({"chapter":ch,"rows":len(forms),"parts":len(parts),"source":source,
                             "visible_notes":len(notes),"printed_notes":len(inventory),"description_markers":description_marks,
-                            "rate_markers":0,"units":dict(Counter(x["unit"] for x in forms.values()))})
+                            "rate_markers":sum(bool(v["marker"]) for v in forms.values()),"units":dict(Counter(x["unit"] for x in forms.values()))})
         display_sha = _write_json(stage/"display-manifest.json", {"schema_version":1,"sources":displays})
         manifest = {"schema_version":1,"chapters":chapters,"display":{"file":"display-manifest.json","sha256":display_sha}}
         sha = _write_json(stage/"reviewed-packages.json", manifest)
