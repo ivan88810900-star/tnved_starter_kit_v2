@@ -280,7 +280,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
                         {item.reason.trim() ? (
                           <p className="mt-1 text-xs leading-relaxed text-slate-700">{item.reason}</p>
                         ) : null}
-                        {localPreview && item.code === 'recycling_fee' && quote.sources.filter(s => s.component === item.code
+                        {localPreview && item.code === 'recycling_fee' && (quote.sources ?? []).filter(s => s.component === item.code
                           && typeof s.url === 'string' && s.url.startsWith('https://www.nalog.gov.ru/')).map(s =>
                           <div className="text-xs" key={String(s.url)}>
                             <a className="underline" href={String(s.url)} target="_blank" rel="noreferrer">{String(s.name)}</a>
