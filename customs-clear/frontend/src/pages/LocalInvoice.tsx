@@ -64,7 +64,14 @@ function InvoiceLine({ draftId, item, preview, onSaved }: { draftId: string; ite
   return <section className="space-y-3 rounded-lg border border-cargo-border p-4" aria-label={'Строка ' + item.line}>
     <h3 className="font-semibold">{item.description}</h3>
     {item.quantity != null && <p>{item.quantity} {item.unit}</p>}
-    <p>{item.selected_code ? <>Выбранный код · <Link className="underline" to={'/tnved?code=' + item.selected_code}>{item.selected_code}</Link></> : 'Код ещё не выбран'}</p>
+    {item.selected_code ? <div className="space-y-1">
+      <p>Выбранный код · <Link className="underline" aria-label={item.selected_code} title="Ставка и требования"
+        to={'/tnved?code=' + item.selected_code} state={{ invoiceSelection: { draftId, line: item.line } }}>
+        {item.selected_code} · <span>Ставка и требования</span>
+      </Link></p>
+      <Link className="underline" to={'/calculator?code=' + item.selected_code}
+        state={{ invoiceSelection: { draftId, line: item.line } }}>Открыть калькулятор</Link>
+    </div> : <p>Код ещё не выбран</p>}
     {item.clarification && <p className="text-sm text-cargo-mid">Уточнение · {item.clarification}</p>}
     {!choices && <button type="button" disabled={busy} className="cc-btn-secondary" onClick={() => void search([])}>{item.selected_code ? 'Изменить выбор' : 'Подобрать код'}</button>}
     {choices && <div className="space-y-3">

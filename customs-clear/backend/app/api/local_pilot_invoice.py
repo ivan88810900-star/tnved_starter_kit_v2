@@ -17,7 +17,7 @@ from ..services.declaration_draft_service import normalize_declaration_line
 from ..services.extractor import extract_invoice_and_packing_from_files
 from ..services.local_catalog_candidates import CatalogCandidateIndex, read_label_text
 from ..services.tnved_recovery_store import TnvedRecoveryStore
-from ..services.local_pilot_invoice import PRODUCT_QUESTIONS, _positive_label, PilotDrafts, find_candidates, narrow_candidates
+from ..services.local_pilot_invoice import PRODUCT_QUESTIONS, _positive_label, PilotDrafts, find_candidates, invoice_source_fields, narrow_candidates
 
 
 class TextLine(BaseModel):
@@ -82,22 +82,38 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
             raise HTTPException(422, "Не удалось прочитать рабочую книгу .xlsx.") from exc
         await file.seek(0)
         result = await extract_invoice_and_packing_from_files(file)
+        extracted_items = result["invoice"]["items"]
+        await file.seek(0)
+        source = invoice_source_fields(file.file, {int(item["line"]) for item in extracted_items})
         rows = []
-        for extracted in result["invoice"]["items"]:
+        for extracted in extracted_items:
             item = normalize_declaration_line(extracted)
             desc = item["description"]
             if not desc or desc.casefold() == "nan":
                 continue
             if len(desc) > 1200 or not math.isfinite(item["quantity"]):
                 raise HTTPException(422, "Проверьте описание и количество в строке инвойса.")
+            cells = source.get(item["line"], {})
+            # Extractor aliases cover additional legacy workbook headers. Its zero
+            # default cannot attest an absent quantity; literal zero is read from XLSX.
             unit = item["unit"]
-            rows.append({"line": item["line"], "description": desc, "quantity": item["quantity"],
-                         "unit": "" if unit.casefold() == "nan" else unit})
+            if unit.casefold() == "nan" or not any(char.isalpha() for char in unit):
+                unit = ""
+            rows.append({"line": item["line"], "description": desc, "quantity": item["quantity"] or None,
+                         "unit": unit, **cells})
         return drafts.create(owner, rows)
 
     @router.get("/{draft_id}")
     def restore(draft_id: str, owner: str = owner_dep):
         return drafts.read(owner, draft_id)
+
+    @router.get("/{draft_id}/lines/{line}/handoff")
+    def handoff(draft_id: str, line: int, response: Response, code: str = Query(pattern=r"^[0-9]{10}$"), owner: str = owner_dep):
+        item = drafts.line(owner, draft_id, line)
+        if item["selected_code"] != code:
+            raise HTTPException(409, "Выбор кода для этой строки отсутствует или изменился. Откройте инвойс ещё раз.")
+        response.headers["Cache-Control"] = "private, no-store"
+        return {"code": code, **{key: item[key] for key in ("quantity", "unit", "unit_price", "line_total", "currency")}}
 
     @router.get("/{draft_id}/export.xlsx")
     def export(draft_id: str, owner: str = owner_dep):

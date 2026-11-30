@@ -53,6 +53,54 @@ class LocalInvoiceTests(unittest.TestCase):
         self.client = self.enterContext(TestClient(app))
         self.base = "/api/local-invoice/drafts"
 
+    def test_handoff_requires_current_explicit_choice_and_owner(self):
+        login_declarant(self.client)
+        book = Workbook()
+        sheet = book.active
+        sheet.append(["Описание", "Количество", "Единица", "Цена за единицу", "Сумма строки", "Валюта"])
+        sheet.append(["Стулья", 2, "шт", "1,25", 2.5, "eur"])
+        sheet.append(["Стулья", None, None, "=1+1", None, None])
+        sheet.append(["Стулья", 0, "шт", 0, None, "USD"])
+        stream = io.BytesIO()
+        book.save(stream)
+        draft = self.client.post(self.base + "/upload", files={"file": ("source.xlsx", stream.getvalue())}).json()
+        routes = self.base + "/" + draft["draft_id"]
+        self.assertEqual(draft["lines"][1]["quantity"], None)
+        self.assertEqual(draft["lines"][2]["quantity"], 0)
+        line = routes + "/lines/1"
+        params = {"code": "9401000001"}
+        self.assertEqual(self.client.get(line + "/handoff", params=params).status_code, 409)
+        self.client.put(line + "/choice", json=params).raise_for_status()
+        details = self.client.get(line + "/handoff", params=params)
+        self.assertEqual(details.json(), {**params, "quantity": 2, "unit": "шт", "unit_price": "1.25", "line_total": "2.5", "currency": "EUR"})
+        self.assertIn("no-store", details.headers["Cache-Control"])
+        self.assertEqual(self.client.get(line + "/handoff", params={"code": "9401000002"}).status_code, 409)
+        for number, amount in [(2, None), (3, "0")]:
+            other = routes + f"/lines/{number}"
+            self.client.put(other + "/choice", json=params).raise_for_status()
+            seen = self.client.get(other + "/handoff", params=params).json()
+            self.assertEqual(seen["unit_price"], amount)
+            self.assertIsNone(seen["line_total"])
+        self.assertEqual(self.client.get(routes).json()["lines"][0]["unit_price"], "1.25")
+        self.client.put(line + "/choice", json={"code":"9401000002"}).raise_for_status()
+        self.assertEqual(self.client.get(line + "/handoff", params=params).status_code, 409)
+        login_admin(self.client)
+        self.assertEqual(self.client.get(line + "/handoff", params=params).status_code, 404)
+        login_viewer(self.client)
+        self.assertEqual(self.client.get(line + "/handoff", params=params).status_code, 403)
+
+    def test_ambiguous_source_headers_and_formula_amounts_stay_unknown(self):
+        from app.services.local_pilot_invoice import invoice_source_fields
+
+        book = Workbook()
+        book.active.append(["Description", "Unit price", "Цена", "Amount", "Currency"])
+        book.active.append(["Стулья", 2, 3, "=2+3", "EUR/USD"])
+        stream = io.BytesIO()
+        book.save(stream)
+        stream.seek(0)
+        self.assertEqual(invoice_source_fields(stream, {1})[1],
+                         {"unit_price": None, "line_total": None, "currency": None})
+
     def test_tree_answers_candidates_and_saved_explicit_choice(self):
         response = self.client.post(self.base, json={"description": "  Стулья "})
         self.assertEqual(response.status_code, 401)

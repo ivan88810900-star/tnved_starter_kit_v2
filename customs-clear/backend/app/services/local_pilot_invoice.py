@@ -11,6 +11,8 @@ from contextlib import closing
 from decimal import Decimal
 from pathlib import Path
 
+from openpyxl import load_workbook
+
 from fastapi import HTTPException
 
 from .tnved_recovery_store import TnvedRecoveryStore
@@ -362,6 +364,61 @@ def narrow_candidates(candidates: list[dict], answers: list[str]) -> tuple[list[
     return candidates, question
 
 
+# Exact header aliases bind supplementary values to the same worksheet/row
+# selected by the standard extractor. An ambiguous column supplies no value.
+_INVOICE_HEADERS = {
+    "quantity": {"количество", "кол-во", "qty", "quantity", "order qty", "数量"},
+    "unit": {"единица", "единица измерения", "ед. изм.", "unit", "uom", "ед", "单位"},
+    "unit_price": {"цена", "цена за единицу", "цена за ед.", "unit price", "u/price", "单价"},
+    "line_total": {"сумма", "сумма строки", "стоимость строки", "line total", "amount", "total price", "金额"},
+    "currency": {"валюта", "код валюты", "currency", "currency code", "币种"},
+}
+
+
+def _source_decimal(value) -> str | None:
+    if isinstance(value, bool) or not isinstance(value, (str, int, float, Decimal)):
+        return None
+    text = str(value).strip().replace(",", ".")
+    if len(text) > 40 or not re.fullmatch(r"[+-]?\d+(?:\.\d+)?", text):
+        return None
+    return format(Decimal(text), "f")
+
+
+def invoice_source_fields(file, line_numbers: set[int]) -> dict[int, dict]:
+    """Recover only unambiguous source cells; formula and missing amounts stay unknown."""
+    if not line_numbers:
+        return {}
+    book = load_workbook(file, read_only=True, data_only=False, keep_links=False)
+    try:
+        sheet = book.worksheets[0]
+        rows = sheet.iter_rows(max_row=max(line_numbers) + 1, values_only=True)
+        header = [" ".join(str(cell or "").lower().replace("_", " ").split()) for cell in next(rows, ())]
+        columns = {}
+        for key, names in _INVOICE_HEADERS.items():
+            matches = [i for i, name in enumerate(header) if name in names]
+            if matches:
+                columns[key] = matches[0] if len(matches) == 1 else None
+        records = {}
+        for number, cells in enumerate(rows, 1):
+            if number not in line_numbers:
+                continue
+            values = {k: cells[i] if i is not None and i < len(cells) else None for k, i in columns.items()}
+            currency = values.get("currency")
+            unit = values.get("unit")
+            records[number] = {
+                "unit_price": _source_decimal(values.get("unit_price")),
+                "line_total": _source_decimal(values.get("line_total")),
+                "currency": currency.strip().upper() if isinstance(currency, str) and re.fullmatch(r"[A-Za-z]{3}", currency.strip()) else None,
+            }
+            if "quantity" in columns:
+                records[number]["quantity"] = _source_decimal(values.get("quantity"))
+            if "unit" in columns:
+                records[number]["unit"] = unit.strip() if isinstance(unit, str) and not unit.startswith("=") else ""
+        return records
+    finally:
+        book.close()
+
+
 class PilotDrafts:
     """One DB per pilot process, inside its TemporaryDirectory. No global product DB."""
 
@@ -371,7 +428,8 @@ class PilotDrafts:
             db.execute("""CREATE TABLE draft_lines (
                 owner TEXT NOT NULL, draft_id TEXT NOT NULL, line INTEGER NOT NULL,
                 description TEXT NOT NULL, quantity REAL, unit TEXT NOT NULL,
-                selected_code TEXT, clarification TEXT NOT NULL DEFAULT '', PRIMARY KEY (owner,draft_id,line))""")
+                selected_code TEXT, clarification TEXT NOT NULL DEFAULT '',
+                unit_price TEXT, line_total TEXT, currency TEXT, PRIMARY KEY (owner,draft_id,line))""")
             db.commit()
 
     def create(self, owner: str, rows: list[dict]) -> dict:
@@ -381,15 +439,18 @@ class PilotDrafts:
             raise HTTPException(422, "Локальный инвойс поддерживает до 200 товарных строк.")
         draft_id = uuid.uuid4().hex
         with closing(sqlite3.connect(self.path)) as db, db:
-            db.executemany("INSERT INTO draft_lines(owner,draft_id,line,description,quantity,unit) VALUES (?,?,?,?,?,?)", (
-                (owner, draft_id, r["line"], r["description"], r["quantity"], r["unit"]) for r in rows
+            db.executemany("""INSERT INTO draft_lines
+                (owner,draft_id,line,description,quantity,unit,unit_price,line_total,currency)
+                VALUES (?,?,?,?,?,?,?,?,?)""", (
+                (owner, draft_id, r["line"], r["description"], r["quantity"], r["unit"],
+                 r.get("unit_price"), r.get("line_total"), r.get("currency")) for r in rows
             ))
         return self.read(owner, draft_id)
 
     def read(self, owner: str, draft_id: str) -> dict:
         with closing(sqlite3.connect(self.path)) as db:
             db.row_factory = sqlite3.Row
-            lines = db.execute("""SELECT line,description,quantity,unit,selected_code,clarification FROM draft_lines
+            lines = db.execute("""SELECT line,description,quantity,unit,selected_code,clarification,unit_price,line_total,currency FROM draft_lines
                                   WHERE owner=? AND draft_id=? ORDER BY line""", (owner, draft_id)).fetchall()
         if not lines:
             raise HTTPException(404, "Черновик не найден в этом локальном запуске.")
