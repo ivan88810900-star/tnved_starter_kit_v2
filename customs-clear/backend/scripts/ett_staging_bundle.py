@@ -65,11 +65,13 @@ def replay(db, payload, *, fault=False):
     return written
 
 
-def assemble(index, output):
+def assemble(index, output, *, project_ranges=False):
     payload = {t: [] for t in TABLES}
     source_digests = {}
     retained = {}
     quarantine = {}
+    projected = {}
+    crosswalk = []
     identities = []
     codes = set()
     schema = None
@@ -81,6 +83,8 @@ def assemble(index, output):
         source = None
         positions = set()
         collisions = 0
+        originals = []
+        slice_ids = {}
         for spec in specs:
             path = Path(spec["path"])
             blob = path.read_bytes()
@@ -96,6 +100,11 @@ def assemble(index, output):
                 if schema != ddl:
                     raise ValueError("input schema changed")
                 rows = {t: entries(db, t) for t in TABLES}
+            originals.append(rows)
+            run, = rows["ingest_runs"]
+            if run["run_id"] in slice_ids:
+                raise ValueError("duplicate slice identity")
+            slice_ids[run["run_id"]] = {"input_file": path.name, "input_sha256": spec["sha256"]}
             sole, = rows["source_objects"]
             if source and source != sole:
                 raise ValueError(f"source collision in {ch}")
@@ -119,7 +128,18 @@ def assemble(index, output):
             identities.append({k: v for k, v in spec.items() if k != "path"} | {"file": path.name, "rows": len(rows[TABLES[-1]])})
         chapter["source_objects"] = [source]
         source_digests[ch] = source["sha256"]
-        if collisions:
+        if collisions and project_ranges:
+            from ett_source_ordinals import project_chapter
+
+            slices, links = project_chapter(ch, originals)
+            if len(links) != len(chapter[TABLES[-1]]) or len(slices) != len(originals):
+                raise ValueError("source projection lost rows")
+            for link in links:
+                crosswalk.append(link | slice_ids[link["run_id"]])
+            for name in TABLES[1:]:
+                chapter[name] = [row for part in slices for row in part[name]]
+            projected[ch] = {"rows": len(links), "parts": len(slices), "resolved_ordinal_conflicts": collisions}
+        if collisions and not project_ranges:
             quarantine[ch] = {"overlapping_normalization_keys": collisions, "rows": len(chapter[TABLES[-1]]),
                               "constraint": "uq_ett_normalization_source_ordinal_version"}
         else:
@@ -156,10 +176,13 @@ def assemble(index, output):
                 raise AssertionError("backup restore failed")
             if replay(db, payload) != inserted or before != {t: digest(encode(entries(db,t))) for t in TABLES}:
                 raise AssertionError("post-restore readback mismatch")
+    if project_ranges:
+        retained["ett_source_ordinals.py"] = Path(__file__).with_name("ett_source_ordinals.py").read_bytes()
+        retained["source-ordinal-crosswalk.json"] = encode(crosswalk)
     retained["ready.json"] = encode(payload)
     retained["assemble.py"] = Path(__file__).read_bytes()
     manifest = {"target": "tariff_staging.tariff_ingest", "scope": "UNVERIFIED", "sources": source_digests,
-                "input_parts": identities, "input_rows": len(codes), "quarantine": quarantine,
+                "input_parts": identities, "input_rows": len(codes), "quarantine": quarantine, "source_ordinal_projections": projected,
                 "compatible_counts": {t:len(payload[t]) for t in TABLES}, "readback_sha256": before,
                 "tested": {"engine":"SQLite","inserted":inserted,"replay_changes":0,"interrupted_rollback":True,
                            "conflict_rejected":True,"restored_and_replayed":True}, "target_overlap":"NOT_OBSERVED_DB_HOLD",
@@ -177,5 +200,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("index", type=Path, help="JSON list of chapter, path and verified sha256")
     parser.add_argument("new_zip", type=Path)
+    parser.add_argument("--source-ordinals", action="store_true", help="Validate and project partitioned sources to a versioned whole-document ordinal sequence")
     args = parser.parse_args()
-    assemble(json.loads(args.index.read_bytes()), args.new_zip)
+    assemble(json.loads(args.index.read_bytes()), args.new_zip, project_ranges=args.source_ordinals)
