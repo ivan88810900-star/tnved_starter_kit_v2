@@ -15,7 +15,7 @@ from .normative_store import _SYNONYM_MAP
 
 _STOP = frozenset("в во на по из к у с со от и для или при для the of with and".split())
 _WORD = re.compile(r"[a-zа-яё]+", re.I)
-_ENDING = re.compile(r"(иями|ями|ами|ого|его|ому|ему|ыми|ими|ым|им|ая|яя|ое|ее|ые|ие|ый|ий|ой|их|ых|ую|юю|ую|ам|ям|ах|ях|ом|ем|ов|ев|ей|ы|и|у|ю|а|я|о|е|ь)$")
+_ENDING = re.compile(r"(иями|ями|ами|ого|его|ому|ему|ыми|ими|ая|яя|ое|ее|ые|ие|ый|ий|ой|их|ых|ую|юю|ую|ам|ям|ах|ях|ом|ем|ов|ев|ей|ы|и|у|ю|а|я|о|е|ь)$")
 _GENERIC = frozenset("оборудование изделие товар материал образец комплект прибор набор деталь партия аппарат часть модель".split())
 _IDENTIFIERS = re.compile(r"\b(?:арт(?:икул)?\.?|модель)\s*[:№#-]?\s*(?=[a-zа-я\d_-]*\d)[a-zа-я\d_-]+", re.I)
 _NEGATION = re.compile(r"\b(?:не|нет|без|кроме|исключая|not|without|except)\b", re.I)
@@ -157,6 +157,12 @@ class CatalogCandidateIndex:
         stem = _stem(word)
         literal = self._prefix(stem)
         evidence = {doc:(grade+6,word) for doc,grade in literal.items()}
+        # Resolve an instrumental adjective supplied by the user to an
+        # attested dictionary form. Folding the source globally would also
+        # promote a material only mentioned as a mixture in a broad heading.
+        if len(word) > 5 and word.endswith(("ым", "им")):
+            for doc, grade in self.postings.get(word[:-2], {}).items():
+                evidence.setdefault(doc, (grade + 5, word))
         # A fleeting vowel can reappear in the dictionary headword, as in
         # стержнем/стержень and ремнем/ремень. Match only an attested stem.
         headword = re.sub(r"н(?:ем|ём|я|и)$", "ень", word)

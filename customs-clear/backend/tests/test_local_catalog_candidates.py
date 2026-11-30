@@ -70,6 +70,16 @@ class CatalogCandidatesTests(unittest.TestCase):
         self.assertFalse(limited)
         self.assertIn("ремнем → ремень", results[0]["evidence"])
 
+    def test_canonical_name_does_not_jump_to_a_mixture_mention(self):
+        title = "Мед натуральный"
+        sugar = "Прочие сахара; искусственный мед, смешанный или не смешанный с натуральным медом"
+        index = CatalogCandidateIndex([
+            ("0409000000", title, ["Группа", title]),
+            ("1702908000", "сироп инулина", ["Группа", sugar, "сироп инулина"]),
+        ], _positive_label)
+        hits, _ = index.search("Мёд натуральный")
+        self.assertEqual([c["code"] for c in hits], ["0409000000"])
+
     def test_trade_alias_requires_actual_components_and_explicit_full_path(self):
         sports = "Обувь спортивная"
         textile = "Обувь с верхом из текстильных материалов и подошвой из резины"
