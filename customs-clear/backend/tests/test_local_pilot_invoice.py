@@ -133,6 +133,27 @@ class LocalInvoiceTests(unittest.TestCase):
             saved = self.client.get(address).json()["lines"][0]
             self.assertEqual((saved["selected_code"], saved["clarification"]), (expected, answer))
 
+    def test_notebook_with_leading_purpose_remains_ambiguous(self):
+        login_declarant(self.client)
+        for text in ("Для занятий: рабочая тетрадь", "Для школы: тетрадь", "Для записей тетрадь",
+                     "Для школы ученическая тетрадь", "Формат А5, рабочая тетрадь"):
+            draft = self.client.post(self.base, json={"description": text}).json()
+            line = self.base + "/" + draft["draft_id"] + "/lines/1"
+            result = self.client.post(line + "/candidates", json={}).json()
+            self.assertIn("на страницах", result["product_question"], text)
+            self.assertEqual(result["candidates"], [], text)
+            self.assertEqual(self.client.put(line + "/choice", json={"code": "4820103000"}).status_code, 422)
+        cover = row("4820900000", "coded", ["Обложки и тетради:", "обложки"])
+        notebook = row("4820200000", "coded", ["Обложки и тетради:", "тетради"])
+        with patch.object(SmallCatalog, "rows", [cover, notebook]):
+            for text in ("Обложка для тетради", "Обложка для школьной тетради", "Обложки для школьных тетрадей",
+                         "Обложка на тетрадь"):
+                draft = self.client.post(self.base, json={"description": text}).json()
+                line = self.base + "/" + draft["draft_id"] + "/lines/1"
+                result = self.client.post(line + "/candidates", json={}).json()
+                self.assertEqual([c["code"] for c in result["candidates"]], [cover["code"]], text)
+                self.assertEqual(self.client.put(line + "/choice", json={"code": notebook["code"]}).status_code, 422)
+
     def test_child_book_audience_does_not_identify_content(self):
         rows = [row("4901990000", "coded", ["Печатные книги сброшюрованные", "прочие"]),
                 row("4903000000", "coded", ["Книги-картинки, книги для рисования или раскрашивания, детские"])]

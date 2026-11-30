@@ -84,7 +84,19 @@ NOTEBOOK_FORM_QUESTION = (
     "изображения для детей, укажите «детская книга-картинка»."
 )
 PRODUCT_QUESTIONS = {PRODUCT_KIND_QUESTION, BOOK_FORM_QUESTION, NOTEBOOK_FORM_QUESTION}
-_NOTEBOOK_SUBJECT = re.compile(r"^\s*(?:[а-я]+(?:ая|яя|ые|ие|ой|ей|ых|их|ую|юю)\s+)*тетрад(?:ь|и|ка|ки)\b")
+_NOTEBOOK_NOUN = re.compile(r"\bтетрад(?:ь|и|ка|ки)\b")
+# In a phrase such as "обложка для школьной тетради", the noun names the
+# intended use of another item. A leading "для занятий" describes context
+# and does not govern the later "тетрадь".
+_NOTEBOOK_MODIFIERS = r"(?:[а-я]+(?:ая|яя|ые|ие|ой|ей|ых|их|ую|юю|ого|его|ым|им)\s+)*"
+_GOVERNED_NOTEBOOK = re.compile(
+    rf"\b(?:для|к|об|о|из|от|у)\s+{_NOTEBOOK_MODIFIERS}тетрад(?:и|ей|ям|ях|ки|ок|кам|ках)\b|"
+    rf"\b(?:на|под|в|про)\s+{_NOTEBOOK_MODIFIERS}тетрад(?:ь|и|ки|ку)\b"
+)
+
+
+def _names_notebook(text: str) -> bool:
+    return bool(_NOTEBOOK_NOUN.search(_GOVERNED_NOTEBOOK.sub(" ", _search_text(text))))
 
 
 def _notebook_category(text: str) -> str | None:
@@ -118,9 +130,12 @@ def _needs_book_form(terms: list[str], description_terms: list[str]) -> bool:
 
 
 def find_candidates(store: TnvedRecoveryStore, description: str, clarification: str = "") -> tuple[list[dict], bool, str | None]:
-    source_terms = _terms(description)
+    source_text = _search_text(description)
+    subject_text = _GOVERNED_NOTEBOOK.sub(" ", source_text)
+    mentions_notebook_as_use = source_text != subject_text and not _names_notebook(description)
+    source_terms = _terms(subject_text)
     answer_terms = _terms(clarification)
-    is_notebook = _NOTEBOOK_SUBJECT.match(_search_text(description)) or _NOTEBOOK_SUBJECT.match(_search_text(clarification))
+    is_notebook = _names_notebook(description) or (not mentions_notebook_as_use and _names_notebook(clarification))
     notice = _description_notice(description) or _description_notice(clarification)
     if notice:
         return [], False, notice
@@ -167,6 +182,8 @@ def find_candidates(store: TnvedRecoveryStore, description: str, clarification: 
             # of goods and cannot establish a characteristic of every leaf.
             # The actual notebook leaf bears this label. A heading listing
             # notebooks alongside pads and binders does not qualify its siblings.
+            if mentions_notebook_as_use and _names_notebook(item["label"]):
+                continue
             if notebook_category == "тетради" and _terms(item["label"]) != category:
                 continue
             product_path = item["path"][1:] or [item["label"]]
