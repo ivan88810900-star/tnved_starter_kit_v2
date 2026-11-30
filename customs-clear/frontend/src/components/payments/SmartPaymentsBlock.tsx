@@ -282,7 +282,12 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
                         ) : null}
                         {localPreview && item.code === 'recycling_fee' && quote.sources.filter(s => s.component === item.code
                           && typeof s.url === 'string' && s.url.startsWith('https://www.nalog.gov.ru/')).map(s =>
-                          <a className="block text-xs underline" key={String(s.url)} href={String(s.url)} target="_blank" rel="noreferrer">{String(s.name)}</a>)}
+                          <div className="text-xs" key={String(s.url)}>
+                            <a className="underline" href={String(s.url)} target="_blank" rel="noreferrer">{String(s.name)}</a>
+                            {typeof s.amendment_url === 'string' && s.amendment_url.startsWith('https://publication.pravo.gov.ru/') && <>
+                              {' · '}<a className="underline" href={s.amendment_url} target="_blank" rel="noreferrer">Постановление №1713, п. 2</a>
+                            </>}
+                          </div>)}
                         {item.source.trim() ? (
                           <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
                             Источник: {item.source}

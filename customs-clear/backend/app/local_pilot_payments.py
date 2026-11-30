@@ -99,6 +99,7 @@ def describe_vehicle_fee(req: LocalQuoteRequest, result: PaymentQuoteResponse) -
         source="ПП РФ №1291; сведения о поправке №1713 — письмо ФНС от 07.11.2025 № СД-4-3/10006@."))
     result.sources.append({"name":"Письмо ФНС об утилизационном сборе", "url":source_url,
         "operation_date":req.operation_date.isoformat() if req.operation_date else None,
+        "amendment_url":"https://publication.pravo.gov.ru/document/0001202511010019",
         "amendment_effective":effective.isoformat(), "source_date_status":source_status,
         "scope":"Условия поправки и заполнение формы. Коэффициент для указанного ТС не установлен.",
         "component":"recycling_fee", "verified_rate":False})
