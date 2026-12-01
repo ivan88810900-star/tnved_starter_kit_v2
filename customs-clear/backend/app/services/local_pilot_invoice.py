@@ -16,6 +16,7 @@ from openpyxl import load_workbook
 from fastapi import HTTPException
 
 from .tnved_recovery_store import TnvedRecoveryStore
+from .local_catalog_candidates import _FOOD_PROCESS, _FOOD_PREPARATION, _FOOD_SUBJECT
 
 
 def _description_notice(description: str) -> str | None:
@@ -165,7 +166,7 @@ def _cotton_candidates(store: TnvedRecoveryStore, text: str) -> tuple[list[dict]
     return matches, False, None if matches else COTTON_SCOPE
 
 
-PRODUCT_QUESTIONS = {PRODUCT_KIND_QUESTION, BOOK_FORM_QUESTION, NOTEBOOK_FORM_QUESTION, COTTON_QUESTION, COTTON_SCOPE}
+PRODUCT_QUESTIONS = {_FOOD_PROCESS, _FOOD_PREPARATION, _FOOD_SUBJECT, PRODUCT_KIND_QUESTION, BOOK_FORM_QUESTION, NOTEBOOK_FORM_QUESTION, COTTON_QUESTION, COTTON_SCOPE}
 _NOTEBOOK_NOUN = re.compile(r"\bтетрад(?:ь|и|ка|ки)\b")
 # In a phrase such as "обложка для школьной тетради", the noun names the
 # intended use of another item. A leading "для занятий" describes context
@@ -219,6 +220,10 @@ def _needs_book_form(terms: list[str], description_terms: list[str]) -> bool:
 
 
 def _find_candidates(store: TnvedRecoveryStore, description: str, clarification: str = "", index=None) -> tuple[list[dict], bool, str | None]:
+    food = index.fruit_candidates(description, clarification) if index is not None else None
+    if food is not None:
+        matches, notice = food
+        return matches, False, notice
     source_text = _search_text(description)
     fabric_text = source_text + " " + _search_text(clarification)
     if _FABRIC_SUBJECT.search(_GOVERNED_FABRIC.sub(" ", source_text)) and re.search(r"\bхлоп(?:чатобумажн|ков|ок\b|ка\b)", fabric_text):

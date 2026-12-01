@@ -4,6 +4,7 @@ from __future__ import annotations
 from bisect import bisect_left
 from collections import defaultdict
 from contextlib import closing
+from decimal import Decimal
 from functools import lru_cache
 import json
 from pathlib import Path
@@ -102,6 +103,78 @@ def _subject_words(phrase: str) -> list[str]:
     return [w for w in _words(main) if not _ADJECTIVE.search(w)]
 
 
+_FOOD_PROCESS = "Как обработаны плоды по сведениям изготовителя: свежие, сушёные или консервированные? Укажите также вид плода или сорт, если он известен."
+_FOOD_PREPARATION = "Уточните способ консервирования, заливку, добавки сахара и спирта, а также нетто-массу первичной упаковки. Подтвердите признаки по документации изготовителя."
+_FOOD_SUBJECT = "Уточните состав и вид самого продукта по документации изготовителя. Для смеси, сока, кожуры или другой переработки требуется собственная товарная позиция."
+_FOOD_STATES = {k: re.compile(r"\b" + v) for k, v in {
+    "fresh": "свеж", "dried": "сушен", "preserved": "консервирован"}.items()}
+_FOOD_TRAITS = ("сладк", "столов", "султан", "коринк")
+_FOOD_COMPOSITION = re.compile(r"\b(?:сахар|спирт)")
+_FOOD_PACK = re.compile(r"\b(?:первичн[а-я]+\s+упаковк[а-я]*[\s,]*(?:нетто[- ]масс[а-я]*|нетто|масс[а-я]*)?\s*[:=]?\s*)(\d+(?:[,.]\d+)?)\s*(кг|г)\b")
+_FOOD_FACTS = re.compile(
+    r"\b(?:без\s+(?:добавок\s+сахара|спиртовых\s+добавок)|со?\s+(?:добавками\s+сахара|спиртовыми\s+добавками)|в\s+воде)\b"
+    r"|\b(?:свеж[а-я]*|сушен[а-я]*|консервирован[а-я]*|сладк[а-я]*|столов[а-я]*|султан[а-я]*|коринк[а-я]*|сорт[а-я]*|целые|целый|целиком|дольк[а-я]*|плоды|плод|плодов)\b"
+    r"|" + _FOOD_PACK.pattern)
+_FOOD_EMPTY_NAMES = {"прочий", "прочие", "прочая", "прочее", "фрукты", "плоды", "ягоды", "плод", "скорлупе", "или"}
+
+
+def _food_names(label: str) -> set[str]:
+    clean = re.sub(r"\([^()]*\)", "", label.casefold())
+    clean = re.sub(r"\b(?:включая|аналогичные|прочие аналогичные)\b.*", "", clean)
+    terms = set()
+    for part in re.split(r"[,;:]|\b(?:или|и)\b", clean):
+        words = _words(part.strip())
+        if words and words[0] not in _FOOD_EMPTY_NAMES and (not _ADJECTIVE.search(words[0]) or words[0] == "цитрусовые"):
+            terms.add(_stem(words[0]))
+    return terms
+
+
+def _food_composition(rows, text):
+    # Keep sugar and alcohol independent. Unknown facts stay as questions
+    # in the physical tree; conflicting declarations cannot select a leaf.
+    for allowed, present, absent in (
+        ("сахар", "с добавками сахара", "без добавок сахара"),
+        ("спирт", "со спиртовыми добавками", "без спиртовых добавок"),
+    ):
+        yes = present in text or (allowed == "спирт" and "с спиртовыми добавками" in text)
+        no = absent in text
+        if yes and no:
+            return None
+        if yes or no:
+            found = []
+            for row in rows:
+                for level in row["path"][2:]:
+                    clause = _normalize_title(level)
+                    if not re.search(r"\b"+allowed, clause) or not re.search(r"содержащ|добавк", clause):
+                        continue
+                    if bool(re.search(r"\b(?:не содержащ|без\b)", clause)) == no:
+                        found.append(row)
+                    break
+            rows = found
+    quantities = list(_FOOD_PACK.finditer(text))
+    if len(quantities) > 1:
+        return None
+    if not quantities:
+        return None if re.search(r"\d|\b(?:нетто|упаковк|банка)", text) else rows
+    q = quantities[0]
+    if re.search(r"\d", text[:q.start()]+text[q.end():]):
+        return None
+    kg = Decimal(q[1].replace(",", ".")) / (1000 if q[2] == "г" else 1)
+    if kg <= 0:
+        return None
+    found = []
+    for row in rows:
+        levels = " ".join(row["path"][2:]).casefold()
+        boundary = re.search(r"(не более|не менее|более|менее)\s+(\d+(?:,\d+)?)\s*кг|\b(\d+(?:,\d+)?)\s*кг\s+или\s+(более|менее)", levels)
+        if boundary:
+            threshold = Decimal((boundary[2] or boundary[3]).replace(",", "."))
+            relation = boundary[1] or ("не менее" if boundary[4]=="более" else "не более")
+            if not {"не более":kg <= threshold, "не менее":kg >= threshold, "более":kg > threshold, "менее":kg < threshold}[relation]:
+                continue
+        found.append(row)
+    return found
+
+
 class CatalogCandidateIndex:
     """A process-local posting list derived solely from terminal nodes of the pinned SQLite."""
 
@@ -162,6 +235,7 @@ class CatalogCandidateIndex:
                 for token in label_words(name):
                     self.postings[token][document] = max(grade,self.postings[token].get(document,0))
         self.positive_label = positive_label
+        self._index_fruit()
         self.vocabulary = sorted(self.postings)
         self.aliases = {}
         for keyword, variants in _SYNONYM_MAP.items():
@@ -263,6 +337,89 @@ class CatalogCandidateIndex:
         # A different stated use is evidence for the question, not proof of
         # the residual code. The user must still choose a documented use.
         return hits
+
+    def _index_fruit(self):
+        """Derive product names and preparation branches from the accepted paths."""
+        self.fruit_names = set()
+        self.fruit_paths = []
+        self.fruit_families = defaultdict(set)
+        raw = [r for r in self.rows if "0803" <= r["code"][:4] <= "0810" and len(r["path"]) > 1]
+        for row in raw:
+            heading = row["path"][1]
+            stem_title = re.split(r",?\s+свеж[а-я]*", heading, flags=re.I)[0]
+            self.fruit_names.update(_food_names(stem_title))
+            # A collective heading names its fruit species one level below.
+            if re.search(r"\b(?:плоды|фрукты)\b", stem_title, re.I) and len(row["path"]) > 2:
+                self.fruit_names.update(_food_names(row["path"][2]))
+        for row in self.rows:
+            prefix = row["code"][:4]
+            if not (prefix == "2008" or prefix == "0813" or "0803" <= prefix <= "0810"):
+                continue
+            path = [self.positive_label(x).casefold().replace("ё","е") for x in row["path"][1:]]
+            if not path or any(re.search(r"\bсмес[ьи]", level) for level in path[1:]):
+                continue
+            names, states = set(), set()
+            group = _food_names(re.split(r",?\s+свеж[а-я]*", path[0])[0]) if prefix != "2008" else set()
+            for level in path:
+                named = set(map(_stem, _words(level))) & self.fruit_names
+                if named:
+                    names = named
+                kinds = set()
+                if re.search(r"\bсвеж", level):
+                    kinds.add("fresh")
+                if re.search(r"\bсушен", level):
+                    kinds.add("dried")
+                if kinds:
+                    states = kinds
+            if prefix == "2008":
+                states = {"preserved"}
+            elif "цитрусов" in group:
+                for name in names:
+                    self.fruit_families[name].add("цитрусов")
+            if names and states:
+                self.fruit_paths.append((row, names, states))
+
+    def fruit_candidates(self, description: str, clarification: str):
+        """Match a named edible fruit to its documented form before ranking."""
+        source = _normalize_title(description)
+        detail = _normalize_title(clarification)
+        words = _words(source)
+        names = {_stem(w) for w in words} & self.fruit_names
+        if not names:
+            return None
+        text = " ".join((source, detail)).strip()
+        focus = {_stem(w) for w in _words(detail)} & self.fruit_names
+        if len(names) != 1 or (focus and focus != names):
+            return [], _FOOD_SUBJECT
+        name = next(iter(names))
+        # A fruit used in a juice, mixture, peel or accessory is not the
+        # whole product. Do not let a later processing answer replace it.
+        rest = _FOOD_FACTS.sub(" ", text)
+        inspect = [w for w in _words(rest) if _stem(w) != name]
+        if inspect or re.search(r"\b(?:не|кроме|исключая|смесь|смеси)\b", rest):
+            return [], _FOOD_SUBJECT
+        states = {state for state, pattern in _FOOD_STATES.items() if pattern.search(text)}
+        if len(states) != 1:
+            return [], _FOOD_PROCESS
+        state = next(iter(states))
+        if state == "preserved" and not re.search(r"\bв\s+воде\b", text):
+            return [], _FOOD_PREPARATION
+        if state != "preserved" and (_FOOD_COMPOSITION.search(text) or re.search(r"\d", text)):
+            return [], _FOOD_SUBJECT
+        names = {name, *self.fruit_families.get(name, ())} if state == "preserved" else {name}
+        rows = [r for r, products, methods in self.fruit_paths if products & names and state in methods]
+        if state == "preserved":
+            rows = _food_composition(rows, text)
+            if rows is None:
+                return [], _FOOD_PREPARATION
+        else:
+            # A stated variety or taste must actually occur in the path.
+            traits = {p for p in _FOOD_TRAITS if re.search(r"\b"+p, text)}
+            if traits:
+                rows = [r for r in rows if all(re.search(r"\b"+p, " ".join(r["path"][1:]).casefold()) for p in traits)]
+        if not rows:
+            return [], _FOOD_SUBJECT
+        return [{**r, "needs_branch": True, "evidence": [description, *([clarification] if detail else [])]} for r in rows], None
 
     def needs_product_name(self, text: str) -> bool:
         name = _normalize_title(text)

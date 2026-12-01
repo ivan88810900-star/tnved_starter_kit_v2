@@ -124,6 +124,48 @@ class CatalogCandidatesTests(unittest.TestCase):
                                   [("3300000001", "для взрослых"), ("3300000002", "для детей")]])
         self.assertFalse(index.intended_use)
 
+    def test_single_fruit_keeps_processing_separate_from_variety_and_mixtures(self):
+        def row(code, *levels):
+            return code, levels[-1], ["Фрукты", *levels]
+        fruit = "Инжир и ананасы, свежие или сушеные:"
+        records = [row("0804201000", fruit, "инжир:", "свежий"),
+                   row("0804209000", fruit, "инжир:", "сушеный"),
+                   row("0813509000", "Фрукты сушеные", "смеси орехов или сушеных плодов:", "не содержащие инжира"),
+                   row("0810100000", "Прочие фрукты, свежие:", "смородина белая, красная")]
+        ix = CatalogCandidateIndex(records, _positive_label)
+        for detail, expected in (("свежий","0804201000"),("сушёный","0804209000")):
+            rows, _, _ = find_candidates(None, "Инжир", detail, ix)
+            self.assertEqual([r["code"] for r in rows], [expected])
+            self.assertTrue(rows[0]["needs_branch"])
+        for desc, detail in (("Инжир",""), ("Сок из инжира","свежий"), ("Сушеный инжир","свежий"),
+                             ("Смесь инжира и ананасов","сушеный")):
+            rows, _, q = find_candidates(None, desc, detail, ix)
+            self.assertEqual(rows, [])
+            self.assertTrue(q)
+        self.assertIsNone(ix.fruit_candidates("Белая кровать", ""))
+
+    def test_preserved_fruit_uses_primary_pack_threshold_and_separate_additives(self):
+        fresh = "Цитрусовые плоды, свежие или сушеные:"
+        cooked = "Фрукты, приготовленные или консервированные иным способом:"
+        family = "цитрусовые:"
+        source = [("0805101000","апельсины",["Группа",fresh,"апельсины"])]
+        for code, sugar, unit in [("2008301001","не содержащие добавок сахара","менее 2,5 кг"),
+                                  ("2008301002","не содержащие добавок сахара","2,5 кг или более"),
+                                  ("2008301003","содержащие добавки сахара","менее 2,5 кг")]:
+            title = "в первичных упаковках нетто-массой " + unit
+            source.append((code,title,["Группа",cooked,family,"не содержащие спиртовых добавок:",sugar,title]))
+        ix = CatalogCandidateIndex(source,_positive_label)
+        item = "Консервированные дольки апельсина"
+        detail = "В воде без спиртовых добавок и без добавок сахара, первичная упаковка нетто "
+        for mass, expected in (("2499 г","2008301001"),("2,5 кг","2008301002")):
+            rows,_,_ = find_candidates(None,item,detail+mass,ix)
+            self.assertEqual([r["code"] for r in rows],[expected])
+            self.assertTrue(rows[0]["needs_branch"])
+        for facts in ("", "в сиропе", detail+"от 2 до 3 кг", detail+"1 кг с добавками сахара"):
+            rows,_,q = find_candidates(None,item,facts,ix)
+            self.assertEqual(rows,[])
+            self.assertTrue(q)
+
     def test_synonyms_need_positive_catalog_wording(self):
         rows = [
             ("8471300000", "вычислительные машины портативные", ["Группа", "машины вычислительные", "вычислительные машины портативные"]),
