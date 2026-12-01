@@ -135,3 +135,33 @@ class LocalQuoteInputTests(unittest.TestCase):
                 self.assertEqual(result.total_partial_rub, 8 + (expected or 0))
                 self.assertIsNone(result.total_payable_rub)
                 self.assertFalse(result.sources[-1]["verified_rate"])
+
+    def test_annex_fee_requires_a_matching_code_and_one_declaration(self):
+        from app.local_pilot_payments import LocalQuoteRequest, describe_declaration_fee
+        from app.schemas.payment_quote import PaymentQuoteResponse, PaymentQuoteLineItem
+
+        special = "annex1_single_line_import"
+        cases = [
+            ("8471300000", special, "2026-01-01", 5000, 1, 73860),
+            ("8517620009", special, "2026-12-01", 10000001, 200, 73860),
+            ("8508110000", special, "2026-12-01", 5000, 1, None),
+            ("8471300000", "other_declaration", "2026-12-01", 5000, 2, None),
+            ("8471300000", "ordinary_single_line_import", "2026-12-01", 5000, 1, None),
+            ("8471300000", "unconfirmed", "2026-12-01", 5000, 1, None),
+            ("8471300000", special, None, 5000, 1, None),
+            ("8471300000", special, "2025-12-31", 5000, 1, None),
+            ("8471300000", special, "2026-12-02", 5000, 1, None),
+        ]
+        for code, basis, day, value, quantity, expected in cases:
+            with self.subTest(code=code, basis=basis, day=day):
+                req = LocalQuoteRequest(hs_code=code, customs_value=value, quantity=quantity,
+                                        operation_date=day, customs_fee_basis=basis)
+                result = PaymentQuoteResponse(hs_code=code, status="OK", customs_value_rub=value,
+                    invoice_currency="RUB", line_items=[PaymentQuoteLineItem(
+                        code="customs_fee", label="Сбор", amount_rub=1231, status="applied")])
+                describe_declaration_fee(req, result)
+                self.assertEqual(result.line_items[0].amount_rub, expected)
+                self.assertEqual(result.line_items[0].status, "manual_override" if expected else "manual_review_required")
+                self.assertIsNone(result.total_payable_rub)
+                self.assertEqual(result.total_partial_rub, expected or 0)
+                self.assertFalse(result.sources[-1]["verified_rate"])

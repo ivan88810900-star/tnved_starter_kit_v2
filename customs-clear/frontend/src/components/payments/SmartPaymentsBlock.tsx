@@ -2,7 +2,7 @@ import { parseManualDutyPercent } from '../../utils/dutyRate';
 import React from 'react';
 import { initialLocalInputs, LocalQuoteInputs, localQuoteFields, type InvoiceMeasure } from './LocalQuoteInputs';
 import { Calculator } from 'lucide-react';
-import { LocalQuoteComparison, invoiceQuoteProof, saveQuoteFile, type InvoiceQuoteContext, type MeasureSource, type Receipt } from './LocalQuoteComparison';
+import { LocalQuoteComparison, feeBasisLabels, type FeeBasis, invoiceQuoteProof, saveQuoteFile, type InvoiceQuoteContext, type MeasureSource, type Receipt } from './LocalQuoteComparison';
 import {
   fetchPaymentQuote,
   type PaymentLineStatus,
@@ -79,7 +79,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
   const [engineVolume, setEngineVolume] = React.useState('');
   const [categoryM1, setCategoryM1] = React.useState('');
   const [powerKw, setPowerKw] = React.useState('');
-  const [feeBasis,setFeeBasis] = React.useState<'unconfirmed'|'ordinary_single_line_import'>('unconfirmed');
+  const [feeBasis,setFeeBasis] = React.useState<FeeBasis>('unconfirmed');
   const [operationDate, setOperationDate] = React.useState('');
   const [country, setCountry] = React.useState('');
   const [quantity, setQuantity] = React.useState('');
@@ -199,9 +199,9 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
               <label className="block text-xs">Дата операции<input type="date" className="cc-input mt-1 block" value={operationDate} onChange={e=>setOperationDate(e.target.value)} /></label>
               <label className="block text-xs">Основание для таможенного сбора<select className="cc-input mt-1 block" value={feeBasis}
                 onChange={e=>setFeeBasis(e.target.value as typeof feeBasis)}>
-                <option value="unconfirmed">Условия декларации не подтверждены</option>
-                <option value="ordinary_single_line_import">Обычный ввоз в РФ по п. 1 ПП № 1637. Одна товарная позиция, введена общая стоимость декларации</option>
+                {(Object.keys(feeBasisLabels) as FeeBasis[]).map(basis => <option key={basis} value={basis}>{feeBasisLabels[basis]}</option>)}
               </select></label>
+              {feeBasis === 'annex1_single_line_import' && <p className="text-xs sm:col-span-2">Подтвердите по документам коммерческий ввоз в РФ по обычной декларации на товары. Для случаев пунктов 8–10 выберите другую процедуру.</p>}
             </>}
             {localPreview && <LocalQuoteInputs data={formula} invoice={currency} set={next => { setQuote(null); setError(null); setFormula(next); }} source={invoiceMeasure} />}
             {localPreview && formula.mode !== 'specific' && <label className="block text-xs">

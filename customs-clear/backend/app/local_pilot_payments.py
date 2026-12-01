@@ -48,7 +48,9 @@ class LocalDutyFormula(BaseModel):
 
 
 class LocalQuoteRequest(PaymentQuoteRequest):
-    customs_fee_basis: Literal["unconfirmed", "ordinary_single_line_import"] = "unconfirmed"
+    customs_fee_basis: Literal[
+        "unconfirmed", "ordinary_single_line_import", "annex1_single_line_import", "other_declaration"
+    ] = "unconfirmed"
     operation_date: date | None = None
     vehicle_is_new: bool | None = Field(default=None, strict=True)
     engine_volume: int | None = Field(default=None, gt=0, strict=True)
@@ -101,27 +103,32 @@ def describe_declaration_fee(req: LocalQuoteRequest, result: PaymentQuoteRespons
     if item is None:
         return
     effective = date(2026, 1, 1)
-    eligible = False
+    amount = None
     if req.operation_date is None:
         reason = "Укажите дату операции для выбора редакции."
     elif req.operation_date < effective:
         reason = "На указанную дату шкала из постановления № 1638 ещё не действовала."
     elif req.operation_date > date(2026, 12, 1):
         reason = "Для даты после 01.12.2026 требуется сверка редакции."
+    elif req.customs_fee_basis == "other_declaration":
+        reason = "Сверьте сбор для всей декларации с учётом процедуры. Для экспресс-грузов проверьте также индивидуальную накладную."
+    elif req.customs_fee_basis == "annex1_single_line_import":
+        if result.hs_code.startswith(_DECLARATION_FEE_ANNEX):
+            amount = 73_860.0
+            reason = "Ручной сценарий коммерческого ввоза, одна позиция из приложения № 1. По абзацу 1 пункта 4 сбор относится ко всей декларации. Применимость и отсутствие исключений требуют подтверждения."
+        else:
+            reason = "Код выбранной позиции отсутствует в приложении № 1. Уточните основание для сбора по декларации."
     elif result.hs_code.startswith(_DECLARATION_FEE_ANNEX):
         reason = "Код указан в приложении № 1. Проверьте специальный порядок по пункту 4 и его исключения."
     elif req.customs_fee_basis != "ordinary_single_line_import":
         reason = "Нужны общая стоимость декларации и основание для общей шкалы ввоза по пункту 1."
     else:
-        eligible = True
         reason = "Сценарий пользователя по пункту 1: обычный ввоз, одна позиция, введена стоимость всей декларации. Проверьте применимость общей шкалы на дату операции."
-    if eligible:
         # Use the declared RUB total as shown, to kopeck precision.
-        item.amount_rub = calculate_customs_fee(result.customs_value_rub) if result.customs_value_rub > 0 else None
-        if item.amount_rub is None:
+        amount = calculate_customs_fee(result.customs_value_rub) if result.customs_value_rub > 0 else None
+        if amount is None:
             reason = "Для общей шкалы нужна положительная заявленная стоимость в рублях с точностью до копейки."
-    else:
-        item.amount_rub = None
+    item.amount_rub = amount
     item.status = "manual_override" if item.amount_rub is not None else "manual_review_required"
     item.reason = reason
     item.source = "ПП РФ № 1637 в редакции ПП РФ № 1638, пункты 1 и 4, приложение № 1."

@@ -5,6 +5,14 @@ import { fetchPaymentQuote, type PaymentQuoteLineItem, type PaymentQuoteRequest,
 export type InvoiceQuoteContext = { line: number; reference: string; endpoint: string };
 export type MeasureSource = 'invoice' | 'manual' | 'unused';
 type Formula = { kind: string; amount: number; unit: string; currency: string; percent?: number | null };
+export const feeBasisLabels = {
+  unconfirmed: 'Условия декларации не подтверждены',
+  ordinary_single_line_import: 'Обычный ввоз в РФ по п. 1 ПП № 1637. Одна товарная позиция, введена общая стоимость декларации',
+  annex1_single_line_import: 'Ввоз по п. 4 ПП № 1637. Одна позиция приложения № 1, стандартная декларация, без льгот и исключений',
+  other_declaration: 'Несколько товарных позиций, экспресс-груз или другая процедура',
+} as const;
+export type FeeBasis = keyof typeof feeBasisLabels;
+
 export type QuoteInputs = PaymentQuoteRequest & { formula?: Formula; extra_quantity?: number; fx_date?: string; manual_fx?: Record<string, number>; customs_fee_basis?: string; operation_date?: string | null };
 export type Receipt = {
   format: 'tariff.local-quote.v1'; status: 'Предварительный расчёт'; invoice_line: number | null;
@@ -70,11 +78,15 @@ function facts(receipt: Receipt): Record<string,string> {
   if (x.quantity!=null) fields['Иное количество товара']=number(x.quantity);
   if (x.manual_fx) fields['Ручные курсы']=Object.entries(x.manual_fx).map(([c,v])=>c+' · '+number(v)+' RUB').join(', ');
   if (x.fx_date) fields['Дата курса']=String(x.fx_date);
+  if (x.customs_fee_basis) {
+    fields['Основание таможенного сбора'] = Object.hasOwn(feeBasisLabels, x.customs_fee_basis)
+      ? feeBasisLabels[x.customs_fee_basis as FeeBasis] : 'Неизвестное основание';
+  }
   const labels: Record<string,string> = {operation_date:'Дата операции',vehicle_is_new:'Новое ТС',engine_volume:'Объём двигателя, см³',
-    engine_power_kw:'Мощность, кВт',vehicle_category_m1:'Категория М1',live_animal_breeding_status:'Племенной статус',customs_fee_basis:'Основание таможенного сбора'};
+    engine_power_kw:'Мощность, кВт',vehicle_category_m1:'Категория М1',live_animal_breeding_status:'Племенной статус'};
   for(const [key,label] of Object.entries(labels)) {
     const value=(x as unknown as Record<string,unknown>)[key];
-    if(value!=null) fields[label]=key==='customs_fee_basis' ? value==='ordinary_single_line_import'?'Подтверждён обычный ввоз в РФ по одной позиции':'Условия не подтверждены' : typeof value==='boolean' ? value?'Да':'Нет' : String(value);
+    if(value!=null) fields[label]=typeof value==='boolean' ? value?'Да':'Нет' : String(value);
   }
   return fields;
 }

@@ -10,8 +10,8 @@ type SourceEntry = { id: string; title: string; jurisdiction: string; published?
   adopted?: string | null; effective_from?: string | null; effective_rule?: string | null; locator: string; source_url: string;
   operation_date_status: string; observed_on?: string; public_record?: {registry_id: string; designation: string; nice_class: string; protection_until: string} };
 type ApparelReview = {status: string; questions: string[]; limitations: string[]; routes: {rule_id: string; label: string; condition: string; source_url: string; locator: string; regulation_url: string; regulation_locator: string}[]};
-type ElectricalReview = { status: string; questions: string[]; limitations: string[];
-  routes: {rule_id: string; label: string; condition: string; locator: string; source_url: string; regulation_url?: string; regulation_locator?: string}[] };
+type ProductRoutes = { status: string; questions: string[]; limitations: string[];
+  routes: {rule_id: string; label: string; condition: string; locator: string; source_url: string; amendment_url?: string; regulation_url?: string; regulation_locator?: string}[] };
 const electricalFields = {
   electrical_kind: ['Вид электротехники', ['personal_computer', 'Персональный компьютер'], ['household_vacuum', 'Бытовой пылесос'], ['network_router', 'Сетевой маршрутизатор'], ['other', 'Другой товар']],
   electrical_supply: ['Номинальное напряжение изделия', ['ac_in_range', '50–1000 В AC; максимум на всех входах и выходах до 1000 В AC и 1500 В DC'], ['dc_in_range', '75–1500 В DC; максимум на всех входах и выходах до 1000 В AC и 1500 В DC'], ['outside_range', 'Вне указанных диапазонов']],
@@ -20,7 +20,7 @@ const electricalFields = {
   electrical_scope: ['Состояние и назначение', ['new_finished', 'Новое готовое изделие'], ['used', 'Бывшее в употреблении'], ['component', 'Компонент'], ['special', 'Специальное назначение']],
 } as const;
 type ElectricalField = keyof typeof electricalFields;
-type RuleCorpus = { electrical_review?: ElectricalReview | null; apparel_review?: ApparelReview | null; match_count: number; matches: RuleMatch[]; families?: { id: string; source_journal?: {scope: string; limitation: string; entries: SourceEntry[]} }[] };
+type RuleCorpus = { furniture_review?: ProductRoutes | null; electrical_review?: ProductRoutes | null; apparel_review?: ApparelReview | null; match_count: number; matches: RuleMatch[]; families?: { id: string; source_journal?: {scope: string; limitation: string; entries: SourceEntry[]} }[] };
 const sourceDateLabels: Record<string, string> = {
   DATE_UNKNOWN: 'дата не установлена', BEFORE_PUBLICATION: 'до публикации', PENDING_EFFECT: 'до вступления в силу',
   BOUNDARY_REQUIRES_CONFIRMATION: 'границу действия нужно подтвердить', WITHIN_SOURCE_WINDOW: 'в пределах дат источника',
@@ -28,6 +28,19 @@ const sourceDateLabels: Record<string, string> = {
 };
 type Block = { rule_corpus?: RuleCorpus; hs_code: string; assessment: string; empty_message: string; notes: string[]; archive_acts: ArchiveAct[]; product_review?: { product_documents: { comparison?: string }; edition: { scope_limit?: string; scope?: {locator: string; source_url: string}; decisions: { number: number; label?: string; general_effective_date?: string | null; source_url: string }[]; limit: string }; questions: string[]; source_routes: { document_type: string; condition: string; locator: string; source_url: string }[] } };
 type Reply = { items: { normative_block: Block }[] };
+
+function ReviewRoutes({label, review}: {label: string; review: ProductRoutes}) {
+  return <section className="space-y-1" aria-label={label}>
+    {review.questions.map(q => <p key={q}>{q}</p>)}
+    {review.routes.map(r => <div key={r.rule_id + r.locator}>
+      <strong>{r.label}</strong> · {r.condition}
+      {r.source_url.startsWith('https://') && <> · <a className="underline" href={r.source_url} target="_blank" rel="noreferrer">{r.locator}</a></>}
+      {r.amendment_url?.startsWith('https://') && <p><a className="underline" href={r.amendment_url} target="_blank" rel="noreferrer">Поправка к перечню мебели · решение № 191</a></p>}
+      {r.regulation_url?.startsWith('https://') && <p><a className="underline" href={r.regulation_url} target="_blank" rel="noreferrer">{r.regulation_locator}</a></p>}
+    </div>)}
+    {review.limitations.map(t => <p className="text-sm" key={t}>{t}</p>)}
+  </section>;
+}
 
 export function LocalNormativeCheck({ code }: { code: string }) {
   const [description, setDescription] = useState('');
@@ -54,6 +67,9 @@ export function LocalNormativeCheck({ code }: { code: string }) {
   const [publication, setPublication] = useState('unknown');
   const [readerAge, setReaderAge] = useState('');
   const ageValid = readerAge === '' || (/^\d{1,2}$/.test(readerAge) && Number(readerAge) <= 18);
+  const furnitureCode = code === '9403500009';
+  const [furnitureUse, setFurnitureUse] = useState('unknown');
+  const [furnitureState, setFurnitureState] = useState('unknown');
   const electricalCode = ['8471300000', '8508110000', '8517620009'].includes(code);
   const [electrical, setElectrical] = useState<Partial<Record<ElectricalField, string>>>({});
   const [direction, setDirection] = useState('unknown');
@@ -74,6 +90,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     setMessage('');
     try {
       const { data } = await api.post<Reply>('/non_tariff/normative-block', { items: [{ hs_code: code, description: description.trim(), operation_direction: direction, operation_date: operationDate || null,
+        ...(furnitureCode && {furniture_use: furnitureUse, furniture_state: furnitureState}),
         ...(electricalCode && electrical),
         ...(tablewareCode && { tableware_use: tablewareUse, tableware_age: age }),
         ...(apparelCode && {apparel_audience: audience, apparel_kind: kind, apparel_layer: showLayer ? layer : 'unknown',
@@ -95,7 +112,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     } finally {
       setBusy(false);
     }
-  }, [code, electricalCode, electrical, description, direction, operationDate, country, documentType, documentNumber, tablewareCode, tablewareUse, age, apparelCode, audience, kind, showLayer, layer, months, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
+  }, [code, furnitureCode, furnitureUse, furnitureState, electricalCode, electrical, description, direction, operationDate, country, documentType, documentNumber, tablewareCode, tablewareUse, age, apparelCode, audience, kind, showLayer, layer, months, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
 
   useEffect(() => {
     if (!needsLogin) return;
@@ -115,6 +132,24 @@ export function LocalNormativeCheck({ code }: { code: string }) {
       <input className="cc-input mt-1 w-full" value={description} maxLength={1000} disabled={busy}
         onChange={e => { setDescription(e.target.value); clearAssessment(); }} />
     </label>
+    {furnitureCode && <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy}>
+      <legend>Шкаф по документации изготовителя</legend>
+      <label>Назначение шкафа
+        <select className="cc-input mt-1 block" value={furnitureUse} onChange={e => {setFurnitureUse(e.target.value); clearAssessment();}}>
+          <option value="unknown">Не установлено</option><option value="household_wardrobe">Бытовая мебель для взрослых</option>
+          <option value="child_wardrobe">Детская мебель</option><option value="preschool_wardrobe">Для дошкольного учреждения</option>
+          <option value="school_wardrobe">Для учебного заведения</option><option value="other">Другое назначение</option>
+        </select>
+      </label>
+      <label>Состояние и комплектность
+        <select className="cc-input mt-1 block" value={furnitureState} onChange={e => {setFurnitureState(e.target.value); clearAssessment();}}>
+          <option value="unknown">Не установлены</option><option value="new_complete">Новое готовое изделие</option>
+          <option value="new_disassembled">Полный комплект в разобранном виде</option><option value="part">Отдельная деталь</option>
+          <option value="used">Бывший в употреблении шкаф</option><option value="exhibition">Выставочный или рекламный образец</option>
+          <option value="individual_order">Изделие по индивидуальному заказу</option><option value="other">Другой случай</option>
+        </select>
+      </label>
+    </fieldset>}
     {electricalCode && <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy}>
       <legend>Электротехника по документам изготовителя</legend>
       <p className="text-sm sm:col-span-2">Для предельного напряжения учитываются все входы и выходы изделия, кроме импульса искрового разряда.</p>
@@ -260,15 +295,8 @@ export function LocalNormativeCheck({ code }: { code: string }) {
       {message && <p>{message}{needsLogin && <> <button type="button" className="underline" onClick={openLoginDialog}>Войти и проверить</button></>}</p>}
       {block && <>
         <p className="font-medium">{block.empty_message}</p>
-        {block.rule_corpus?.electrical_review && <section className="space-y-1" aria-label="Условия для электротехники">
-          {block.rule_corpus.electrical_review.questions.map(q => <p key={q}>{q}</p>)}
-          {block.rule_corpus.electrical_review.routes.map(r => <div key={r.rule_id + r.locator}>
-            <strong>{r.label}</strong> · {r.condition}
-            {r.source_url.startsWith('https://') && <> · <a className="underline" href={r.source_url} target="_blank" rel="noreferrer">{r.locator}</a></>}
-            {r.regulation_url?.startsWith('https://') && <p><a className="underline" href={r.regulation_url} target="_blank" rel="noreferrer">{r.regulation_locator}</a></p>}
-          </div>)}
-          {block.rule_corpus.electrical_review.limitations.map(t => <p className="text-sm" key={t}>{t}</p>)}
-        </section>}
+        {block.rule_corpus?.furniture_review && <ReviewRoutes label="Условия для мебели" review={block.rule_corpus.furniture_review} />}
+        {block.rule_corpus?.electrical_review && <ReviewRoutes label="Условия для электротехники" review={block.rule_corpus.electrical_review} />}
         {block.rule_corpus?.apparel_review && <section className="space-y-1" aria-label="Требования к изделию">
           {block.rule_corpus.apparel_review.questions.map(q => <p key={q}>{q}</p>)}
           {block.rule_corpus.apparel_review.routes.map(r => <div key={r.rule_id}>
