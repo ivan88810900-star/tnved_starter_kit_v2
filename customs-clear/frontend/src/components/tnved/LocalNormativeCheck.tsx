@@ -13,7 +13,7 @@ type ApparelReview = {status: string; questions: string[]; limitations: string[]
 type ProductRoutes = { status: string; sources?: {label: string; url: string}[]; questions: string[]; limitations: string[];
   routes: {rule_id: string; label: string; condition: string; locator: string; source_url: string; amendment_url?: string; amendment_locator?: string; regulation_url?: string; regulation_locator?: string}[] };
 const dairyFields = {
-  dairy_form: ['Продукт по составу и обработке', ['pasteurized_milk', 'Пастеризованное питьевое коровье молоко'], ['milk_powder', 'Сухое молоко'], ['dairy_ice_cream', 'Мороженое с молочными ингредиентами'], ['fruit_ice', 'Фруктовый лёд без молочных ингредиентов'], ['other', 'Другой продукт']],
+  dairy_form: ['Продукт по составу и обработке', ['pasteurized_milk', 'Пастеризованное питьевое коровье молоко'], ['milk_powder', 'Сухое молоко'], ['dairy_ice_cream', 'Мороженое с молочными ингредиентами'], ['fruit_ice', 'Фруктовый лёд без ингредиентов животного происхождения'], ['other', 'Другой продукт']],
   dairy_consignment: ['Назначение партии', ['commercial_food', 'Коммерческая партия для питания людей'], ['personal_luggage', 'Личный багаж'], ['other', 'Другое назначение']],
   dairy_route: ['Маршрут поставки', ['third_country_to_ru', 'Прямой ввоз в Россию из Уругвая'], ['eaeu', 'Перемещение внутри ЕАЭС'], ['other', 'Другая страна или маршрут']],
   dairy_animal_share: ['Массовая доля всех ингредиентов животного происхождения', ['lt50', 'Менее 50 %'], ['ge50', '50 % и более']],
