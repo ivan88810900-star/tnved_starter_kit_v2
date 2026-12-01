@@ -174,6 +174,9 @@ class LocalQuoteInputTests(unittest.TestCase):
             ("8703800005", "series_hybrid", [40.1,30.2], 99, None, False, True, "2026-12-01", "70,3 кВт"),
             ("8703401098", "other_hybrid", [30,20], 90, True, False, True, "2026-12-01", "140 кВт"),
             ("8703401098", "other_hybrid", [30,20], 40, True, False, True, "2026-12-01", None),
+            ("8703401099", "other_hybrid", [30,20], 40, False, False, True, "2026-12-01", "90 кВт"),
+            ("8703401099", "other_hybrid", [30,20], 50, False, False, True, "2026-12-01", "100 кВт"),
+            ("8703401099", "other_hybrid", [30,20], 51, False, False, True, "2026-12-01", None),
             ("8703800004", "electric", [40,30], None, None, True, True, "2026-12-01", None),
             ("8703800008", "electric", [40,30], None, None, True, True, "2026-12-01", None),
             ("8703800003", "series_hybrid", [40,30], None, None, False, True, "2026-12-01", None),
@@ -201,3 +204,40 @@ class LocalQuoteInputTests(unittest.TestCase):
                              ("electric", [float("inf")]), ("combustion", [20]), ("unknown", [20])]:
             with self.subTest(kind=kind, values=values), self.assertRaises(ValidationError):
                 self.quote(vehicle_powertrain=kind, electric_motor_30min_kw=values)
+
+    def test_printed_lower_of_alternatives_keeps_arithmetic_out_of_payments(self):
+        from app.local_pilot_payments import LocalQuoteRequest, compare_motorhome_alternatives
+        from app.schemas.payment_quote import PaymentQuoteResponse
+
+        ending = "объема двигателя, в зависимости от того, какая из исчисленных сумм таможенной пошлины ниже"
+        rate = {"hs_code": "8703221091", "source_url": "https://eec.eaeunion.org/example.pdf", "page_number": 27,
+                "pdf_sha256": "4c705ac9b62fd54b57ff40bb6aa88c17e2109a3bf3d00e706ded973e74071016", "legal_status": "UNVERIFIED",
+                "original_duty_text": "15, либо 12,5, но не менее 3 0,6 евро за 1 см " + ending,
+                "display": {"text": "15 %, либо 12,5 %, но не менее 0,6 евро за 1 см³ " + ending, "unit": "шт"}}
+        for value,chosen,lower in [(400000,"first","60000.00"), (500000,"equal","75000.00"),
+                                    (550000,"second","75000.00"), (800000,"second","100000.00")]:
+            req = LocalQuoteRequest(hs_code=rate["hs_code"], customs_value=value, vehicle_is_new=True, quantity=1,
+                engine_volume=1250, compare_motorhome_duty=True, manual_fx={"EUR":100}, fx_date="2026-12-01", operation_date="2026-12-01")
+            result = PaymentQuoteResponse(hs_code=req.hs_code, status="REVIEW_REQUIRED", customs_value_rub=value, invoice_currency="RUB")
+            compare_motorhome_alternatives(req, result, rate)
+            detail = result.sources[-1]
+            self.assertEqual((detail["chosen"],detail["lower_rub"],detail["volume_floor_rub"]),(chosen,lower,"75000.00"))
+            self.assertEqual(result.line_items, [])
+            self.assertIsNone(result.total_payable_rub)
+            self.assertFalse(detail["verified_rate"])
+        for change in ({"pdf_sha256":"0"*64},{"original_duty_text":rate["original_duty_text"].replace("0,6","0,7")},
+                       {"display":{**rate["display"],"note":"1)"}},{"display":{**rate["display"],"text":"15 %"}}):
+            with self.subTest(change=change), self.assertRaises(HTTPException) as unavailable:
+                compare_motorhome_alternatives(req, result, {**rate, **change})
+            self.assertEqual(unavailable.exception.status_code, 503)
+
+    def test_alternative_requires_matching_vehicle_operands_and_exchange_date(self):
+        from pydantic import ValidationError
+        from app.local_pilot_payments import LocalQuoteRequest
+        inputs = dict(hs_code="8703221091", customs_value=100000, quantity=1, vehicle_is_new=True, engine_volume=1250,
+                      compare_motorhome_duty=True, manual_fx={"EUR":100}, operation_date="2026-12-01", fx_date="2026-12-01")
+        for change in ({"quantity":2},{"quantity":None},{"hs_code":"8703221099"},{"engine_volume":1000},
+                       {"engine_volume":1501},{"manual_fx":{}},{"fx_date":"2026-11-30"},{"operation_date":None},
+                       {"vehicle_is_new":False},{"vehicle_powertrain":"electric"},{"duty_rate":15},{"compare_motorhome_duty":1}):
+            with self.subTest(change=change), self.assertRaises(ValidationError):
+                LocalQuoteRequest(**{**inputs,**change})

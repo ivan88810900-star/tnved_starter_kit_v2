@@ -136,7 +136,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
           ...(motorValues.length > 0 && {electric_motor_30min_kw:motorValues.map(Number)}),
           vehicle_category_m1: categoryM1 ? categoryM1 === 'm1' : null,
           engine_power_kw: power ? Number(power) : null}),
-        ...(localPreview ? localQuoteFields(formula, currency, formula.mode === 'specific' ? undefined : parseManualDutyPercent(manualDuty)) : {}),
+        ...(localPreview ? localQuoteFields(formula, currency, ['specific','motorhome'].includes(formula.mode) ? undefined : parseManualDutyPercent(manualDuty)) : {}),
         customs_value: value,
         invoice_currency: currency.trim().toUpperCase() || 'RUB',
         country: country.trim().toUpperCase() || null,
@@ -149,7 +149,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
         console.warn('[SmartPayments]', result.warnings);
       }
       if (localPreview) {
-        const source: MeasureSource = formula.mode === 'percent' ? 'unused' : formula.measureConfirmed ? 'invoice' : 'manual';
+        const source: MeasureSource = ['percent','motorhome'].includes(formula.mode) ? 'unused' : formula.measureConfirmed ? 'invoice' : 'manual';
         const proof = invoiceContext ? await invoiceQuoteProof(invoiceContext, payload, source) : undefined;
         setReceipt({format:'tariff.local-quote.v1',status:'Предварительный расчёт',invoice_line:invoiceContext?.line??null,
           ...(invoiceContext && {invoice_ref:invoiceContext.reference,invoice_proof:proof,measure_source:source}),inputs:payload,result});
@@ -166,6 +166,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
   React.useEffect(() => {
     setQuote(null);
     setError(null);
+    if (hsCode !== '8703221091') setFormula(current => current.mode === 'motorhome' ? initialLocalInputs : current);
     if (!localPreview) void loadQuote();
   }, [hsCode, localPreview]); // eslint-disable-line react-hooks/exhaustive-deps -- пересчёт при смене кода
 
@@ -215,8 +216,8 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
               </select></label>
               {feeBasis === 'annex1_single_line_import' && <p className="text-xs sm:col-span-2">Подтвердите по документам коммерческий ввоз в РФ по обычной декларации на товары. Для случаев пунктов 8–10 выберите другую процедуру.</p>}
             </>}
-            {localPreview && <LocalQuoteInputs data={formula} invoice={currency} set={next => { setQuote(null); setError(null); setFormula(next); }} source={invoiceMeasure} />}
-            {localPreview && formula.mode !== 'specific' && <label className="block text-xs">
+            {localPreview && <LocalQuoteInputs data={formula} invoice={currency} set={next => { setQuote(null); setError(null); setFormula(next); }} source={invoiceMeasure} allowMotorhome={hsCode === '8703221091'} />}
+            {localPreview && !['specific','motorhome'].includes(formula.mode) && <label className="block text-xs">
               <span className="mb-1 block font-medium text-slate-700">Ручная ставка пошлины, %</span>
               <input inputMode="decimal" value={manualDuty} onChange={e => setManualDuty(e.target.value)}
                 placeholder="Например, 7,55" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
@@ -407,6 +408,22 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
               </ul>
             </section>
           ) : null}
+
+          {localPreview && (quote.sources ?? []).filter(s => s.component === 'motorhome_duty_comparison').map(s =>
+            <section aria-label="Сравнение двух сумм пошлины" key="motorhome-duty">
+              <h4 className="text-sm font-semibold">Сравнение двух сумм пошлины</h4>
+              <p className="text-xs">{String(s.rate_text)}</p>
+              <dl className="mt-1 grid grid-cols-2 gap-1 text-sm">
+                <dt>Первая сумма</dt><dd>{formatRub(Number(s.first_rub))}</dd>
+                <dt>Процент во втором варианте</dt><dd>{formatRub(Number(s.second_percent_rub))}</dd>
+                <dt>Минимум по объёму двигателя</dt><dd>{formatRub(Number(s.volume_floor_rub))}</dd>
+                <dt>Вторая сумма с учётом минимума</dt><dd>{formatRub(Number(s.second_rub))}</dd>
+                <dt>{s.chosen === 'equal' ? 'Суммы равны' : 'Меньшая сумма'}</dt><dd>{formatRub(Number(s.lower_rub))}</dd>
+              </dl>
+              <p className="mt-1 text-xs">Справочно. Применимость ставки на дату операции требует подтверждения.{' '}
+                {typeof s.url === 'string' && s.url.startsWith('https://eec.eaeunion.org/') &&
+                  <a className="underline" href={s.url} target="_blank" rel="noreferrer">ЕТТ, группа 87, стр. 27</a>}</p>
+            </section>)}
 
           {quote.assumptions.length > 0 ? (
             <section aria-labelledby="payment-assumptions-heading">

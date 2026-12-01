@@ -119,8 +119,6 @@ def create_app():
     def check_catalog_snapshot():
         require_unchanged(catalog_path, catalog_identity)
 
-    app.include_router(pilot_payment_router(catalog_path, check_catalog_snapshot, local_registry))
-
     @app.middleware("http")
     async def local_resources_only(request, call_next):
         response = await call_next(request)
@@ -176,6 +174,8 @@ def create_app():
         except (OSError, sqlite3.Error, ValueError) as error:
             raise HTTPException(503, "Требуется проверить локальную копию партии ЕТТ") from error
 
+    app.include_router(pilot_payment_router(catalog_path, check_catalog_snapshot, local_registry, saved_rate))
+
     @app.get("/api/non_tariff/tr-ts-registry")
     def registry_lookup(q: str = Query(default="", max_length=160), limit: int = Query(200, ge=1, le=500)):
         # The pinned public snapshot contains nine acts. Filter the same rows
@@ -220,6 +220,9 @@ def create_app():
                                   "coarse_felt_footwear", "bed_linen", "special", "other"] = "unknown"
             apparel_layer: Literal["unknown", "first", "second", "third"] = "unknown"
             apparel_age_months: Annotated[int, Field(strict=True, ge=0, le=215)] | None = None
+            fruit_form: Literal["unknown", "fresh_whole", "cooked_jam", "preserved_citrus", "dried", "other"] = "unknown"
+            fruit_consignment: Literal["unknown", "commercial_food", "passenger_baggage", "postal", "other"] = "unknown"
+            fruit_origin: Literal["unknown", "EG", "other_third_country", "eaeu"] = "unknown"
             vehicle_kind: Literal["unknown", "m1_passenger", "replacement_wheel", "other"] = "unknown"
             vehicle_context: Literal["unknown", "series", "single", "replacement", "assembly", "used_component",
                                      "temporary", "special", "other"] = "unknown"
@@ -266,6 +269,7 @@ def create_app():
                     publication_kind=item.publication_kind, reader_age_years=item.reader_age_years,
                     textile_use=item.textile_use, textile_stage=item.textile_stage,
                     textile_release_date=item.textile_release_date,
+                    fruit_form=item.fruit_form, fruit_consignment=item.fruit_consignment, fruit_origin=item.fruit_origin,
                     vehicle_kind=item.vehicle_kind, vehicle_context=item.vehicle_context,
                     furniture_use=item.furniture_use, furniture_state=item.furniture_state,
                     electrical_kind=item.electrical_kind, electrical_supply=item.electrical_supply,

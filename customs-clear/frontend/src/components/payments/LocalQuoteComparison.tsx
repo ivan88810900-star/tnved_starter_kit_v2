@@ -22,7 +22,7 @@ export const feeBasisLabels = {
 } as const;
 export type FeeBasis = keyof typeof feeBasisLabels;
 
-export type QuoteInputs = PaymentQuoteRequest & { formula?: Formula; extra_quantity?: number; fx_date?: string; manual_fx?: Record<string, number>; customs_fee_basis?: string; vehicle_powertrain?: VehiclePowertrain; electric_motor_30min_kw?: number[]; operation_date?: string | null };
+export type QuoteInputs = PaymentQuoteRequest & { compare_motorhome_duty?: boolean; formula?: Formula; extra_quantity?: number; fx_date?: string; manual_fx?: Record<string, number>; customs_fee_basis?: string; vehicle_powertrain?: VehiclePowertrain; electric_motor_30min_kw?: number[]; operation_date?: string | null };
 export type Receipt = {
   format: 'tariff.local-quote.v1'; status: 'Предварительный расчёт'; invoice_line: number | null;
   invoice_ref?: string; invoice_proof?: string; measure_source?: MeasureSource; inputs: QuoteInputs; result: PaymentQuoteResponse;
@@ -77,7 +77,7 @@ function facts(receipt: Receipt): Record<string,string> {
   const qty=f?.unit==='kg' ? x.net_weight_kg : x.extra_quantity;
   const fields: Record<string,string> = {
     'Таможенная стоимость': number(x.customs_value)+' '+(x.invoice_currency || 'RUB'),
-    'Форма ставки': kinds[f?.kind ?? 'percent'],
+    'Форма ставки': x.compare_motorhome_duty ? 'Сравнение двух сумм по ЕТТ для одного автодома' : kinds[f?.kind ?? 'percent'],
     'Ставка, %': number(f?.percent ?? x.duty_rate),
     'Сумма за единицу': f ? number(f.amount)+' '+f.currency+'/'+units[f.unit] : '—',
     'Количество для ставки': f ? number(qty)+' '+units[f.unit] : '—',

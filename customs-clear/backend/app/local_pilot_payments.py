@@ -49,6 +49,7 @@ class LocalDutyFormula(BaseModel):
 
 
 class LocalQuoteRequest(PaymentQuoteRequest):
+    compare_motorhome_duty: bool = Field(default=False, strict=True)
     customs_fee_basis: Literal[
         "unconfirmed", "ordinary_single_line_import", "annex1_single_line_import", "other_declaration"
     ] = "unconfirmed"
@@ -80,6 +81,18 @@ class LocalQuoteRequest(PaymentQuoteRequest):
         required = {self.invoice_currency.strip().upper()}
         if self.formula:
             required.add(self.formula.currency)
+        if self.compare_motorhome_duty:
+            if self.hs_code.replace(" ", "") != "8703221091" or self.vehicle_is_new is not True or self.quantity != 1:
+                raise ValueError("Для сравнения укажите один новый автомобиль для проживания с кодом 8703 22 109 1")
+            if self.engine_volume is None or not 1000 < self.engine_volume <= 1500:
+                raise ValueError("Для этой позиции нужен документированный объём двигателя свыше 1000 и не более 1500 см³")
+            if self.vehicle_powertrain not in {"unknown", "combustion"}:
+                raise ValueError("Для этой позиции требуется только поршневой ДВС с искровым зажиганием")
+            if self.formula is not None or self.duty_rate is not None:
+                raise ValueError("Сравнение печатных альтернатив и ручная ставка выбираются отдельно")
+            if self.operation_date is None or self.fx_date != self.operation_date:
+                raise ValueError("Укажите дату операции и ручной курс на эту же дату")
+            required.add("EUR")
         required.discard("RUB")
         if set(self.manual_fx) != required or bool(required) != bool(self.fx_date):
             raise ValueError("Для каждой валюты укажите ручной курс и его дату")
@@ -201,8 +214,8 @@ def describe_m1_power(req: LocalQuoteRequest, result: PaymentQuoteResponse, grea
     electric = [Decimal(str(value)) for value in req.electric_motor_30min_kw or []]
     if kind == "other_hybrid" and greater_ice is not None:
         ice = Decimal(str(req.engine_power_kw))
-        # If individual and combined comparisons do not agree, ask for the documented branch.
-        if (greater_ice and ice <= sum(electric)) or (not greater_ice and ice > min(electric)):
+        # Chapter 87, additional EAEU note 9 sums the documented traction motor powers.
+        if (ice > sum(electric)) != greater_ice:
             return " Сверьте соотношение мощности ДВС и электрической тяги с условием выбранной ветви ТН ВЭД."
     power = sum(Decimal(str(value)) for value in values)
     shown = format(power, "f")
@@ -268,6 +281,38 @@ def describe_vehicle_fee(req: LocalQuoteRequest, result: PaymentQuoteResponse, g
     result.total_payable_rub = None
 
 
+def compare_motorhome_alternatives(req: LocalQuoteRequest, result: PaymentQuoteResponse, rate: dict | None) -> None:
+    """Show both arithmetic alternatives, keeping them out of payable duty and downstream taxes."""
+    display = (rate or {}).get("display") or {}
+    if (not rate or rate["hs_code"] != "8703221091" or rate.get("legal_status") != "UNVERIFIED"
+            or rate.get("pdf_sha256") != "4c705ac9b62fd54b57ff40bb6aa88c17e2109a3bf3d00e706ded973e74071016"
+            or rate.get("page_number") != 27 or display.get("unit") != "шт" or display.get("note") or display.get("limitation")):
+        raise HTTPException(503, "Нужна проверенная строка сохранённой редакции ЕТТ для сравнения сумм.")
+    number = r"(\d+(?:,\d+)?)"
+    match = re.fullmatch(number + r" %, либо " + number + r" %, но не менее " + number
+                         + r" евро за 1 см³ объема двигателя, в зависимости от того, какая из исчисленных сумм таможенной пошлины ниже",
+                         display.get("text", ""))
+    raw = " ".join(rate.get("original_duty_text", "").split())
+    raw_match = re.fullmatch(number + r", либо " + number + r", но не менее 3 " + number
+                             + r" евро за 1 см объема двигателя, в зависимости от того, какая из исчисленных сумм таможенной пошлины ниже", raw)
+    if not match or not raw_match or match.groups() != raw_match.groups():
+        raise HTTPException(503, "Не удалось сверить формулу двух альтернатив с сохранённой строкой ЕТТ.")
+    first_percent, second_percent, eur_per_cm3 = (Decimal(n.replace(",", ".")) for n in match.groups())
+    value_rub = Decimal(str(req.customs_value)) * Decimal(str(req.manual_fx.get(req.invoice_currency.strip().upper(), 1)))
+    first = value_rub * first_percent / 100
+    second_percent_amount = value_rub * second_percent / 100
+    volume_floor = eur_per_cm3 * req.engine_volume * Decimal(str(req.manual_fx["EUR"]))
+    second = max(second_percent_amount, volume_floor)
+    # Compare unrounded values. Two decimal places are only for display and the receipt.
+    result.sources.append({"component": "motorhome_duty_comparison", "name": "Сравнение по строке ЕТТ",
+        "url": rate["source_url"] + "#page=27", "pdf_sha256": rate["pdf_sha256"], "page": rate["page_number"],
+        "rate_text": display["text"], "legal_status": rate["legal_status"], "verified_rate": False,
+        "first_rub": format(first, ".2f"), "second_percent_rub": format(second_percent_amount, ".2f"),
+        "volume_floor_rub": format(volume_floor, ".2f"), "second_rub": format(second, ".2f"),
+        "lower_rub": format(min(first, second), ".2f"),
+        "chosen": "equal" if first == second else "first" if first < second else "second"})
+
+
 def catalog_code_issue(store: TnvedRecoveryStore, code: str) -> dict | None:
     if not re.fullmatch(r"[0-9]{2,10}", code):
         raise HTTPException(422, "Для расчёта нужен товарный код ТН ВЭД.")
@@ -294,7 +339,7 @@ def pilot_catalog_reader(catalog: Path, check_snapshot: Callable[[], None]):
         raise HTTPException(503, "Не удалось проверить товар по локальному справочнику.") from exc
 
 
-def pilot_payment_router(catalog: Path, check_snapshot: Callable[[], None], scratch_db: Path) -> APIRouter:
+def pilot_payment_router(catalog: Path, check_snapshot: Callable[[], None], scratch_db: Path, saved_rate: Callable[[str], dict]) -> APIRouter:
     if engine.url.drivername != "sqlite" or engine.url.database != str(scratch_db):
         raise RuntimeError("Expected the pilot's disposable SQLite copy")
     # Start with an empty economic store. The retained ETT rows remain exclusively
@@ -328,7 +373,7 @@ def pilot_payment_router(catalog: Path, check_snapshot: Callable[[], None], scra
             issue = catalog_code_issue(store, code)
             if issue:
                 raise HTTPException(422, issue["message"])
-            payload = req.model_dump(exclude={"vehicle_powertrain", "electric_motor_30min_kw", "customs_fee_basis", "manual_fx", "fx_date", "formula", "operation_date", "vehicle_category_m1", "engine_power_kw"}, exclude_none=True)
+            payload = req.model_dump(exclude={"compare_motorhome_duty", "vehicle_powertrain", "electric_motor_30min_kw", "customs_fee_basis", "manual_fx", "fx_date", "formula", "operation_date", "vehicle_category_m1", "engine_power_kw"}, exclude_none=True)
             payload["hs_code"] = code
             f = req.formula
             rule = _FallbackDutyRule(code, f.kind, f.percent, f.amount, f.currency, f.unit) if f else None
@@ -343,6 +388,8 @@ def pilot_payment_router(catalog: Path, check_snapshot: Callable[[], None], scra
                 for item in result.line_items:
                     if item.code == "duty" and item.status == "manual_override":
                         item.rate_label = f.label()
+            if req.compare_motorhome_duty and result.status != "EMBARGO":
+                compare_motorhome_alternatives(req, result, saved_rate(code)["rate"])
             if req.manual_fx:
                 for currency, rate in sorted(req.manual_fx.items()):
                     result.assumptions.append(PaymentQuoteAssumption(key=f"manual_fx_{currency}",
