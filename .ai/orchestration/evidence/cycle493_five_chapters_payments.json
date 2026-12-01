@@ -1,0 +1,252 @@
+{
+  "cycle": 493,
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "automation_id": "tariff",
+  "check_in": "2026-12-01T07:27:07.064Z",
+  "trigger_subtype": "UNKNOWN",
+  "native_turn_id": "01a23080-093e-7450-a732-b2ffcac36f81",
+  "main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+  "product": "0a12bf4cc855c55b68f458271b782ad68d49dcea",
+  "git_tree": "dc8225b88554b0bc80f4549943dea6be3f807f8f",
+  "lease_acquisition": "ea074288182850d153852722b929671c4b844070",
+  "previous_checkpoint": "1b70dd4e4950d6ded67b7ad12534b6d5395de7f3",
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7304287083",
+  "workers": [
+    {
+      "id": "/root/ett",
+      "branch": "agent/mac-ett-five-chapters-493",
+      "commits": [
+        "2330ea09c79a4c2cbae05667c8fe57fcf70d0cd6"
+      ],
+      "task": "Примечания и подключение по манифесту 3123 строк из пяти глав. Независимая проверка инвойса."
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-ntm-electrical-493",
+      "commits": [
+        "a7556c6678e98c07be840089eca477fe588f7ff9",
+        "76569290de8ed80841d68f56510f0f22a486c545",
+        "a3f612499dcd350fbff2c8f1145ae79b7849e3e2"
+      ],
+      "task": "Правила для электротехники/РЭС/нотификаций по сохранённым актам, независимая проверка PDF пяти глав."
+    },
+    {
+      "id": "/root/invoice",
+      "branch": "agent/mac-invoice-cost-comparison-493",
+      "commits": [
+        "78e18d41caeb05563124f0a938e83784e27a237e",
+        "748626fd6d1dfdf4ed272e25714d1abbdace3549"
+      ],
+      "task": "Сквозные платежи по выбранной строке инвойса: сравнение и сохранение пользовательских расчётов; независимый контроль НТМ."
+    }
+  ],
+  "local_manifest": {
+    "sha": "d9f2906b68aeb5806e84d63117768c552204ba6f874bc799d4a95b9ea3cb2b14",
+    "count": 253,
+    "compact": "14c280ecf1bd852219825f7dff101b53d5f709d751f02185942c33ac54c4e84d"
+  },
+  "coverage": {
+    "catalog_codes": 13294,
+    "active_codes": 6338,
+    "active_chapters": 43,
+    "added": 3123,
+    "added_by_chapter": {
+      "73": 366,
+      "84": 1353,
+      "85": 1139,
+      "94": 187,
+      "95": 78
+    },
+    "remaining": 6956,
+    "remaining_chapters": 53,
+    "remaining_by_chapter": {
+      "10": 66,
+      "11": 75,
+      "12": 81,
+      "13": 14,
+      "15": 156,
+      "16": 114,
+      "17": 130,
+      "18": 29,
+      "19": 51,
+      "20": 399,
+      "21": 59,
+      "22": 266,
+      "23": 66,
+      "24": 33,
+      "25": 81,
+      "26": 50,
+      "27": 151,
+      "28": 266,
+      "29": 539,
+      "55": 147,
+      "56": 59,
+      "57": 45,
+      "58": 50,
+      "59": 44,
+      "60": 58,
+      "65": 20,
+      "68": 81,
+      "71": 83,
+      "72": 371,
+      "74": 58,
+      "75": 24,
+      "76": 88,
+      "78": 11,
+      "80": 6,
+      "81": 90,
+      "82": 105,
+      "83": 52,
+      "86": 42,
+      "87": 760,
+      "89": 43,
+      "90": 270,
+      "91": 55,
+      "93": 24,
+      "96": 88,
+      "01": 86,
+      "02": 433,
+      "03": 532,
+      "04": 186,
+      "05": 33,
+      "06": 46,
+      "07": 139,
+      "08": 137,
+      "09": 64
+    },
+    "next_chapters": [
+      "72",
+      "74",
+      "75",
+      "76",
+      "78",
+      "80",
+      "81",
+      "82",
+      "83"
+    ],
+    "next_rows": 805,
+    "admitted": 0,
+    "active_codes_sha256": "864bab908f204f5f37702ad99334c3ccf4c741539c38b0106129a17dbdd60d0f"
+  },
+  "source_pdf_chapters": [
+    73,
+    84,
+    85,
+    94,
+    95
+  ],
+  "source_sqlite_parts": 39,
+  "printed_rate_markers": 242,
+  "description_references": 511,
+  "ntm_corpus_rows": 594,
+  "ntm_chrome_states": 22,
+  "invoice_and_fee": {
+    "kg": 17,
+    "duties_rub": [
+      34,
+      51
+    ],
+    "delta_rub": 17,
+    "payable": null
+  },
+  "independent": {
+    "rates": "A2 → A1, source PDF / 39 read-only sqlite parts; A0 HTTP 3123+3123 and 11 working cards",
+    "ntm": "A3 → A2, original source, authenticated Chrome and HTTP, 22 states",
+    "invoice": "A1 → A3, Chrome saved binding and compared amounts, tampered summary rejected",
+    "fee": "A1 → A0, source Annex and HTTP, 22 cases"
+  },
+  "fee_http_cases": 22,
+  "ci": {
+    "id": 46601006424,
+    "head": "0a12bf4cc855c55b68f458271b782ad68d49dcea",
+    "url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/46601006424",
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "id": 142481895105,
+        "name": "offline-safety",
+        "conclusion": "success"
+      },
+      {
+        "id": 142481895497,
+        "name": "payment-regression",
+        "conclusion": "success"
+      }
+    ],
+    "steps": [
+      [
+        "Run payment regression slice",
+        "success"
+      ],
+      [
+        "Run local pilot regression slice",
+        "success"
+      ]
+    ],
+    "tests": [
+      "612 passed, 2 warnings, 229 subtests passed in 25.79s",
+      "57 passed, 1 warning, 143 subtests passed in 5.12s"
+    ]
+  },
+  "localhost_tests": {
+    "ran": 113,
+    "skipped": 6
+  },
+  "local_http_checks": {
+    "18016": 3123,
+    "18017": 3123
+  },
+  "chrome_cards": 11,
+  "frontend": {
+    "index.html": "e25ec706a7a376bb503636f52f88174ff50e779274ce2fda97583b05234756b8",
+    "assets/index-Bx9puqnV.js": "0b0424299ae3ba72610423fc43ff303b1c454ab427b294e80b3bc45327925b40",
+    "assets/index-B33VLStQ.css": "dc9096d8c3b070ab7a725b3d0afcde64e0908194aaecfd9370f8d84572a054a2"
+  },
+  "outputs": {
+    "ett/assembled/inputs.json": "2ad079d972bf11896bada34e27534550881a351f48be513d651ef5351aca02e8",
+    "ett/source-scopes.json": "edeb0ac8f6f3bd4344b404751620da6f4f28202f3c359f3e791661c30d8e29ef",
+    "ett/candidate/reviewed-packages.json": "11a91caeabb7327b042d653444ecfe51e654fcf04c9c02e43d10bab2795cb929",
+    "ett/candidate/display-manifest.json": "edf8dcd69f02fbf5a81732a7ffb1e68bc19a1bc6fa0a28fcbc039e26d128e088",
+    "ett/verification.json": "92a2a11a51e573280c8a225996f1d365d3d2424df4a429fa2cdc3aa50a72688c",
+    "ntm/review-five.json": "cb60d4b31048c74482e00f8f4ad7c9553ed92c6376dd36724c588086a2470527",
+    "ett/customs-fee-sources-v2.json": "aba036b89b1f0d3318aa4da808641aa4e7182d5b9416643a02dd66de784bf0d0",
+    "ett/invoice-browser.json": "e2419326558f2aac1b52929f59083110de1fcd7b2117e4950334b241ec6a2da7",
+    "ett/customs-fee-http.json": "b67824e67984daa579e7bad0298458379bbb9726f31a5b8bc732102d63020c7c",
+    "ntm/coverage.json": "c789bad7aa8439605a9b125aafa861ac7eb3cb2924b91072cba0925f3a4dadfe",
+    "ntm/MANIFEST.sha256": "528a0d73bacae9af7c38b948f893085b57b491b0db1408e9ab9aaf743874106a",
+    "invoice/MANIFEST.sha256": "bcef92b3bc97f46e35623980ced46b82bc9a1bc10ce2c3bfbc19143dc7e3203b",
+    "app/sources/1637.pdf": "03ed62fbfbeccd4fe4762bf113c6caed49e3a3e0947a32f4af84933f868411fa",
+    "app/sources/1638.pdf": "8d0a6c17691de6630f6e201d07fb02d2ccd4b5b3ca6c3d8a0a51943633a56a63",
+    "FORECAST_RU.md": "263f61d9d701f917e605dad8b4e52ff95c0997d9ab866463cd7e518790af4d5b",
+    "coverage.json": "a81d8838e194f8c425cff69153c537e5e49b2922aff81b2960eb6a64365e32f9",
+    "ett/ett-result.json": "04e469e588eda99c30e1ace0a30c8c4a58434e9b5f01250bdfa581079c52580f"
+  },
+  "staging96": {
+    "archive": "evidence/2026-12-01-parallel/r492/ett/staging96/Tariff-ETT-staging-96-chapters.zip",
+    "sha256": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+    "parts": 207,
+    "codes": 13294,
+    "PARSED": 10365,
+    "AMBIGUOUS": 2929,
+    "admitted": 0,
+    "proposed_read_only_sql": "evidence/2026-12-01-parallel/r492/minimal-target-read-96.sql",
+    "sql_sha256": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def",
+    "executed_on_postgresql": false
+  },
+  "scheduled_record": "evidence/2026-11-19-hourly-continuation/runs/cycle493-01a23080-093e-7450-a732-b2ffcac36f81.json",
+  "next": {
+    "primary": "Взять 805 готовых строк глав 72, 74–76, 78 и 80–83 из технического пакета 96 глав. Начать с таблицы и примечаний раздела XV в PDF главы 72, сверить перекрёстные области с уже подключённой 73, затем подключить прошедшие независимую проверку части штатным загрузчиком.",
+    "ntm": "Для шкафа 9403500009 разделить бытовое и детское назначения по строкам 20 и 21 перечня № 44, установить редакции, даты, документы и исключения. Сохранить неопределённость для неизвестного назначения.",
+    "invoice_payments": "Проверить классификацию разнородного учебного инвойса с неоднозначными описаниями по контрольным кодам. Сохранять уточнение и явный выбор для каждой строки. Для расчёта проверить следующий специальный случай по пункту 4 ПП № 1637 и границу однотоварной декларации, без автоматического допуска.",
+    "private_invoice": "Для восстановления прежних черновиков профиля 18018 нужен путь на Mac к исходной SQLite или её резервной копии. Остальная работа продолжается в изоляции.",
+    "forecast": "Обновить прогноз по фактической скорости подключения глав и проверки предметных условий."
+  },
+  "limits": [
+    "UNVERIFIED, 0 legally admitted rates; no verified amount payable or registry decision for a shipment.",
+    "Private profile 18018 is offline after reboot. Prior local source of saved drafts is missing.",
+    "DB HOLD, no PostgreSQL/Neon access, no merge, deploy, enforcement or provider calls.",
+    "Coverage applies to the local reference UI and its quote route; approval of legal updates and special procedures is outstanding."
+  ]
+}
