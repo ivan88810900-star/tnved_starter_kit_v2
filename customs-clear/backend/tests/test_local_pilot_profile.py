@@ -95,6 +95,8 @@ class LocalProfileTests(unittest.TestCase):
             os.symlink(original, path)
             with self.assertRaises(OSError):
                 read_auth_file(path)
+
+
 class DurableInvoiceTests(unittest.TestCase):
     def setUp(self):
         from unittest.mock import patch
@@ -202,7 +204,8 @@ class DurableInvoiceTests(unittest.TestCase):
             self.opened(self.working())
         with self.assertRaisesRegex(ValueError, "Application Support"):
             LocalDraftBackup(self.home / "outside", self.key, self.working().path, create=True)
-def test_concurrent_owners_keep_their_complete_draft_lists(self):
+
+    def test_concurrent_owners_keep_their_complete_draft_lists(self):
         from concurrent.futures import ThreadPoolExecutor
         working = self.working()
         handle = self.opened(working, True)
