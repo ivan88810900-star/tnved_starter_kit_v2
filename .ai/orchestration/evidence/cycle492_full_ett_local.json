@@ -1,0 +1,478 @@
+{
+  "cycle": 492,
+  "mode": "MANUAL_OWNER_CONTINUATION",
+  "native_turn_id": "01a2306b-4465-7f11-a398-5d10ee42a0da",
+  "trigger_subtype": "MANUAL_USER_REQUEST",
+  "automation_id": null,
+  "check_in": null,
+  "start": "2026-12-01T07:04:25.000Z",
+  "host": "local",
+  "hostname": "MacBook-Air-Flint.local",
+  "cwd": "/Users/fl/Documents/ChatGPT/Tariff",
+  "thread_id": "01a1b044-0f10-7941-b8a5-999cf67f41cc",
+  "main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+  "start_product": "03cf4a2d84f83bc2f188cdd6599c833de76048dd",
+  "product": "54fc6bb1e6ddb3e7061a403ec0777f5d1daf47a7",
+  "tree": "c18c37df60e9ea1ad95a0ef7f249027014c14744",
+  "catalog": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+  "queue_url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7303674427",
+  "previous_checkpoint": "105a12eb28860ddc5510138ce45171835d9ad0fb",
+  "previous_release": "88a585f964fb0cabcc232f06abc2131fa1b79758",
+  "acquire": "2125c0e2eb27ba90e256152ce0d07d5de297633a",
+  "lease_generation": 492,
+  "recovered_release_491": "d8a3c02e1ecb219bd1a1a6072e2914ab08c8ebcb",
+  "previous_failed_native_turn": "01a22c71-73e5-7b92-bc5a-b9a5e947e3d8",
+  "previous_failed_reason": "usage_limit",
+  "assignment_record": "evidence/2026-12-01-parallel/r492/assignments-v4.json",
+  "scheduler": {
+    "id": "tariff",
+    "target_thread_id": "01a1b044-0f10-7941-b8a5-999cf67f41cc",
+    "status": "ACTIVE",
+    "local": true,
+    "hours": 1,
+    "schedule_count": 1,
+    "prompt_matches_supplied_request": true,
+    "prompt_sha256": "6d8960b1023721cb98f69d2b47135e6a35e35ccd41186176940efa382e8b96d9"
+  },
+  "workers": [
+    {
+      "id": "/root/ett",
+      "branch": "agent/mac-ett-ceramics-glass-candidate",
+      "evidence": "evidence/2026-12-01-parallel/r492/ett",
+      "task": "Завершить и воспроизвести 69/70, подготовить профиль и массовый staging",
+      "product_commits": [
+        "e3844da6287dcb5b437a275a1a319ecb7841bfd4"
+      ]
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-ntm-review-glass-492",
+      "evidence": "evidence/2026-12-01-parallel/r492/ntm",
+      "task": "Независимо проверить 69/70; предметно проверить условное покрытие посуды в сохранённых официальных перечнях",
+      "product_commits": [
+        "f9903a4152e0b1c0d63abad6db9b62a5c9ba8c8f",
+        "221bf2e1d41d166d2149dc25f1731e97c865f2b9"
+      ]
+    },
+    {
+      "id": "/root/invoice",
+      "branch": "agent/mac-invoice-recover-492",
+      "evidence": "evidence/2026-12-01-parallel/r492/invoice",
+      "task": "Обеспечить устойчивость новых локальных черновиков при перезапуске Mac/потере временной папки в изолированном профиле. Частные данные не читать, не публиковать и не подменять пустой БД.",
+      "product_commits": [
+        "e65224dd8e63869e7babfee50f3fc30c8f67c5b1",
+        "28b89594f2eee1112991e3b18bdf6fe511ffbe5c"
+      ]
+    }
+  ],
+  "independent": {
+    "ett": "A2 validated PDF→4 SQLite→display for 243 rows. A0 validated all 207 SQLite from the 96-chapter delivery and compared the immutable prior 38 table rows and the hashes of all PDFs.",
+    "ntm": "A1 compared official source pages and 22 Chrome/HTTP observations on ec67477d. Application and source files match final 54fc6bb1; only one test changed.",
+    "invoice": "A2 used a separate synthetic local runtime. Independent two-account recovery, new Chrome sessions, reciprocal 404, missing/tampered backups, authentic empty backup. Runtime files identical to product.",
+    "payments": "A1 independently exercised four quotes and four real JSON downloads including 113.75 kW on 28dbd8d6. Verified the payment adapter and UI file identities up to final revision."
+  },
+  "ntm": {
+    "indexed_rules": 573,
+    "prior": 568,
+    "families_partially_structured": 10,
+    "total_families": 12,
+    "tableware_fact_cases": 2187,
+    "browser_cases": 22,
+    "coverage": "Conditional document routes for specified facts and dates. Shipment not verified."
+  },
+  "invoice": {
+    "columns": 12,
+    "synthetic_cells": 36,
+    "source_file_lost_for_legacy_port": true,
+    "checked_two_users": true,
+    "general_photo_classification": false
+  },
+  "local_tests": {
+    "collected": 108,
+    "passed": 102,
+    "skipped": 6
+  },
+  "http_checks": {
+    "reference": 18016,
+    "rows": 762,
+    "chapters": [
+      "61",
+      "62",
+      "63",
+      "64",
+      "69",
+      "70"
+    ],
+    "synthetic_comparison_port": 18017
+  },
+  "limits": [
+    "Рабочий инвойс 18018 после перезагрузки отключён. Исходный временный файл отсутствует; его прежнее содержимое и возможность восстановления сторонней копии неизвестны.",
+    "Неизвестно фактическое состояние постоянного PostgreSQL. Есть историческая запись о 619 строках и разные исходные PDF у главы 29.",
+    "Юридический допуск ставок 0; 58 глав требуют проверки областей примечаний и подключения по манифесту к пользовательским карточкам.",
+    "Нет полного расчёта платежей или подтверждения разрешительных документов на конкретную поставку. Точные коэффициенты утильсбора не применяются."
+  ],
+  "frontend_js": "f05e70b4a22467864849091774254305112c1f1a82c330cdb097554bff96e58b",
+  "frontend_html": "7fabd8e2586c9fcef7f4f812552d415932908e3100dd4dcf0f05e2e0a3589df4",
+  "coverage": {
+    "catalog_codes": 13294,
+    "unique_source_ids": 96,
+    "working_38_codes": 3215,
+    "offline_58_codes": 10079,
+    "missing_codes": 0,
+    "duplicates": 0,
+    "working_sqlite_syntax": {
+      "PARSED": 2503,
+      "AMBIGUOUS": 712
+    },
+    "overall_sqlite_syntax": {
+      "AMBIGUOUS": 2929,
+      "PARSED": 10365
+    },
+    "without_raw_rate_text": 0,
+    "without_normalized_rate_text": 2929,
+    "offline_58_reviewed_print_forms": {
+      "lower_of_alternatives": 6,
+      "percent": 8781,
+      "percent_minimum": 941,
+      "percent_plus_specific": 33,
+      "specific_EUR": 225,
+      "specific_USD": 93
+    },
+    "legally_verified": 0,
+    "admitted": 0,
+    "separate_layer": "Source cells and printed representations of 58 offline chapters require presentation/note scoping before they are connected; stock parser ambiguity is preserved."
+  },
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7303674427",
+  "staging38": {
+    "delivery": "Tariff-staging-38-chapters.zip",
+    "sha256": "909c9239ec427140158df8c5aec37d234e8a7f90f2b5b3d8a82ad075a512d41e",
+    "bytes": 16299788,
+    "inner_sha256": "39c2743d873a69973c3ed2e5cdbb216f43d7140a03f8c1d78d5267e798c843b5",
+    "previous_inner_sha256": "f349400c83a2ed9d776a1054174b72fe5868c6ec623994e6758a00de8e74f897",
+    "sources": 38,
+    "parts": 60,
+    "pdfs": 38,
+    "counts": {
+      "ett_collected_rows": 3215,
+      "ett_normalization_results": 3215,
+      "ingest_runs": 60,
+      "source_objects": 38
+    },
+    "quarantine": {},
+    "source_ordinal_rows": 2200,
+    "crosswalk_sha256": "0d0832c742c109b1842f54b3e5918ebefdff2e97a2c7f2c083220e228397453d",
+    "all_prior_36_table_rows_and_projections_unchanged": true,
+    "fresh_portable_rebuild_identical": true,
+    "tested": {
+      "conflict_rejected": true,
+      "engine": "SQLite",
+      "inserted": 6528,
+      "interrupted_rollback": true,
+      "replay_changes": 0,
+      "restored_and_replayed": true
+    },
+    "permanent_database_access": false,
+    "postgresql_rehearsal_executed": false,
+    "legal_admissions": 0
+  },
+  "staging96": {
+    "outer_sha256": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+    "bytes": 55947844,
+    "inner_sha256": "5d94165c8c6bce40dcae36de0f82a85c4512a63ac651317a26dc6675c1d74ca3",
+    "pdfs": 96,
+    "sqlite_parts": 207,
+    "tables": {
+      "ett_collected_rows": 13294,
+      "ett_normalization_results": 13294,
+      "ingest_runs": 207,
+      "source_objects": 96
+    },
+    "verified_distinct_codes": 13294,
+    "syntax_status": {
+      "PARSED": 10365,
+      "AMBIGUOUS": 2929
+    },
+    "admitted": 0,
+    "max_rows_per_part": 86,
+    "previous_38_unchanged": true,
+    "historical_overlap": {
+      "recorded_rows": 619,
+      "chapter_01_recorded": 86,
+      "chapter_29_recorded": 533,
+      "chapter_01_candidate": 86,
+      "chapter_29_candidate": 539,
+      "chapter_29_historical_pdf_sha256": "418666f5fc61db171a9d0bbcf068753504cd29ff04f0f4ac62d4e1147980b51a",
+      "chapter_29_candidate_pdf_sha256": "4da4173e26b840bbc6cfb8d19c3f8d078514f1826f36e017e984dc52f96b365e",
+      "historical_receipt_blob": "3e06e4b49f8838468f91e6b8c062ee208a5bdd4d",
+      "historical_source": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/blob/agent/orchestration-state/.ai/orchestration/evidence/cycle430_chapter29_normalization_acceptance.json",
+      "live_overlap": "UNKNOWN_DB_HOLD"
+    },
+    "read_only_sql_sha256": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def",
+    "actual_postgresql_execution": false
+  },
+  "offline_58": {
+    "technical_code_status": "TECHNICAL_ASSEMBLY_UNVERIFIED",
+    "remaining_chapters": 58,
+    "assembled_codes": 10079,
+    "SQLite_parts": 147,
+    "maximum_slice": 86,
+    "held_chapters": 0,
+    "held_codes": 0,
+    "forms": {
+      "percent": 8781,
+      "percent_minimum": 941,
+      "specific_EUR": 225,
+      "specific_USD": 93,
+      "percent_plus_specific": 33,
+      "lower_of_alternatives": 6
+    },
+    "printed_duty_markers": 951,
+    "per_code_qualified_rows_with_literal_evidence": 2220,
+    "sqlite_syntax_without_legal_admission": {
+      "PARSED": 7862,
+      "AMBIGUOUS": 2217
+    },
+    "physical_source_and_layout_checks": 58,
+    "two_fresh_assemblies_all_content_identical": {
+      "SQLite": 147,
+      "JSON": 58,
+      "JSONL": 58
+    },
+    "content_identity_sha256": "d018f53f5e5c8fa9f7fd7673309e62d68fc63d877705446dbd3b25a72bc6272c",
+    "registry_sha256": "be062faddcb0ff0a0b41844edec30e250e561a901ffaf1a201c61dd7e9ed7cc2",
+    "resume_sha256": "fc70990fbe6c84afdf616dd03f77d42c72e1da172143d8817208f3eeab12327c",
+    "elapsed_seconds_first_pass": 16.945,
+    "elapsed_seconds_rebuild": 10.471,
+    "verified": 0,
+    "admitted": 0,
+    "connected": false,
+    "remaining_work": "Source-first scope of chapter notes and their signed printed attachment and subsequent targeted display verification in the normal loader. Priority: 73, 84, 85, 94, 95."
+  },
+  "independent_hashes": {
+    "ntm/review-ceramics-glass.json": "ab7c1385e07a92deb47ca4e4cf06830b85bc18814e05694468d35c87803d8175",
+    "ett/next-assemblies/complete.json": "3c74f91d30e199b30eb5ef5705c1786ac43b3daf220da0ae92479988d9620a50",
+    "ett/candidate/reviewed-packages.json": "352e2575ee0928b5890db0e2192d41e1b9c5b2c908dc924c202dfcee118e3e08",
+    "ett/candidate/display-manifest.json": "57a26166f1546407f880831f0f0c1ebd6cb5470fdc62b5c72903d7064d4607f4",
+    "ett/ett-result.json": "2d355670e58506881e347ead0924fee36436e50f755c358577aca0fe04fbdb37",
+    "invoice/MANIFEST.sha256": "fd45fa1fc09ea8046eb85a59757285bbc1ac1d7afda7663da4bb5537bd568c01",
+    "ntm/review-invoice-browser.json": "9101f6cbdf2a93d5c2b763ca633ed58a570bba2a33cbf4e31b99bf414fd473a3",
+    "ntm/review-invoice.json": "158593d2d03d95e8a9539c8e61cd9bd0a429298e47efc483558566e246f18c5b",
+    "ett/review-tableware/chrome-ec67477d.json": "2dd1802e2d3ccaa346409b111d66b5aabb86811d7be9aa3cf0698f3126a918e0",
+    "ett/review-payments/vehicle-28dbd8d6.json": "ffb575b29f83df56e080723ec9a043d5a4e03ed1551601291cff621db0af70e8"
+  },
+  "qa": {
+    "ci": {
+      "id": 46597595581,
+      "head": "54fc6bb1e6ddb3e7061a403ec0777f5d1daf47a7",
+      "url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/46597595581",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 142470491678,
+          "name": "offline-safety",
+          "conclusion": "success"
+        },
+        {
+          "id": 142470492512,
+          "name": "payment-regression",
+          "conclusion": "success"
+        }
+      ],
+      "steps": [
+        [
+          "Run payment regression slice",
+          "success"
+        ],
+        [
+          "Run local pilot regression slice",
+          "success"
+        ]
+      ],
+      "tests": [
+        "612 passed, 2 warnings, 229 subtests passed in 31.25s",
+        "54 passed, 1 warning, 121 subtests passed in 3.70s"
+      ]
+    },
+    "local": {
+      "collected": 108,
+      "passed": 102,
+      "skipped": 6
+    },
+    "runtime": {
+      "18016": {
+        "port": 18016,
+        "pid": 4038,
+        "head": "54fc6bb1e6ddb3e7061a403ec0777f5d1daf47a7",
+        "assets": {
+          "index.html": "7fabd8e2586c9fcef7f4f812552d415932908e3100dd4dcf0f05e2e0a3589df4",
+          "assets/index-CUPXjZd7.js": "f05e70b4a22467864849091774254305112c1f1a82c330cdb097554bff96e58b",
+          "assets/index-DYYbGiB6.css": "3fd445d90afd002e24c5b46f313d2e99ff3c3db94eb20a80a6de53282b620dc7"
+        },
+        "synthetic": false,
+        "ready": true,
+        "replaced_pid": [
+          1976
+        ],
+        "utc": "2026-12-01T07:22:53Z"
+      },
+      "18017": {
+        "port": 18017,
+        "pid": 3935,
+        "head": "54fc6bb1e6ddb3e7061a403ec0777f5d1daf47a7",
+        "assets": {
+          "index.html": "7fabd8e2586c9fcef7f4f812552d415932908e3100dd4dcf0f05e2e0a3589df4",
+          "assets/index-CUPXjZd7.js": "f05e70b4a22467864849091774254305112c1f1a82c330cdb097554bff96e58b",
+          "assets/index-DYYbGiB6.css": "3fd445d90afd002e24c5b46f313d2e99ff3c3db94eb20a80a6de53282b620dc7"
+        },
+        "synthetic": true,
+        "ready": true,
+        "replaced_pid": [
+          3065
+        ],
+        "utc": "2026-12-01T07:21:04Z"
+      }
+    },
+    "active_reference_http": {
+      "reference": 18016,
+      "rows": 762,
+      "chapters": [
+        "61",
+        "62",
+        "63",
+        "64",
+        "69",
+        "70"
+      ],
+      "synthetic_comparison_port": 18017
+    },
+    "protected_invoice_18018": "offline, original temporary database missing after Mac restart",
+    "independent_results": {
+      "ett": "A2 validated PDF→4 SQLite→display for 243 rows. A0 validated all 207 SQLite from the 96-chapter delivery and compared the immutable prior 38 table rows and the hashes of all PDFs.",
+      "ntm": "A1 compared official source pages and 22 Chrome/HTTP observations on ec67477d. Application and source files match final 54fc6bb1; only one test changed.",
+      "invoice": "A2 used a separate synthetic local runtime. Independent two-account recovery, new Chrome sessions, reciprocal 404, missing/tampered backups, authentic empty backup. Runtime files identical to product.",
+      "payments": "A1 independently exercised four quotes and four real JSON downloads including 113.75 kW on 28dbd8d6. Verified the payment adapter and UI file identities up to final revision."
+    }
+  },
+  "forecast_sha256": "15c6cbe549e7bbf80420d523f06d95496e632b982828dcd8c98cd29b749fdd44",
+  "next": {
+    "primary": "Для 73, 84, 85, 94 и 95 глав взять готовые 3 123 строки из 58 технических сборок. От исходного PDF закрепить области примечаний и исключений, проверить отдельным Codex и подключать через существующий манифест. Извлечение, нормализацию всех 96 глав и закрытую проверку дерева повторять только при изменении источника или дефекте.",
+    "ntm": "Расширить действующую матрицу по источникам для электротехники, радиоэлектронных средств и нотификаций в группах 84 и 85, отдельно от сверки документов поставки. Учитывать дату, направление и исключения.",
+    "invoice_payments": "На учебных данных продолжить сквозной расчёт: из выбранного кода и явно подтверждённой единицы сформировать сохранённое сравнение, проверить отрицательные примеры классификации и добавить следующее основание платежа по официальному источнику.",
+    "private_invoice": "Для восстановления прежнего профиля 18018 требуется путь к прежней SQLite черновиков или её сохранённой копии. Остальные направления продолжаются независимо.",
+    "forecast": "Обновлять восемь оценок по фактическому подключению готовых частей, проверке редакций и сценариям."
+  },
+  "commands": {
+    "cwd": "/Users/fl/Documents/ChatGPT/Tariff",
+    "product": "54fc6bb1e6ddb3e7061a403ec0777f5d1daf47a7",
+    "reproducible_commands": {
+      "whole_corpus": "python -B technical_scope.py (checks source identities, exact unique union and stock parser status)",
+      "offline_delivery": "python -B scope96.py (validates outer/inner manifests, 96 source PDFs and 207 SQLite parts)",
+      "unit": "python -B check_profile.py (isolated SQLite, see app/final-tests.log)",
+      "unit_exact_ci": "python -m pytest -q tests/test_local_pilot_profile.py tests/test_local_pilot_payments.py tests/test_local_pilot_ntm.py tests/test_local_pilot_invoice.py",
+      "frontend": "node node_modules/typescript/bin/tsc --noEmit; VITE_TARIFF_LOCAL_PILOT=1 node node_modules/vite/bin/vite.js build --outDir <new-directory>",
+      "http": "python -B app/check_rates.py 18016 54fc6bb1e6ddb3e7061a403ec0777f5d1daf47a7 61,62,63,64,69,70",
+      "browser": "node app/cards.cjs 18016 54fc6bb1e6ddb3e7061a403ec0777f5d1daf47a7 <app-proof-directory>",
+      "source_instructions": [
+        "ett/staging96.py",
+        "ett/next-assemblies/mass492.py",
+        "ntm/CHECK_RU.md",
+        "invoice/CHECK_RU.md"
+      ]
+    },
+    "actual_local_runs": [
+      {
+        "test": "final-profile",
+        "started_at": "2026-12-01T07:21:00.642766+00:00",
+        "ended_at": "2026-12-01T07:21:04.406808+00:00",
+        "elapsed_seconds": 3.764,
+        "exit_code": 0,
+        "proof": "app/check-final-profile.json"
+      },
+      {
+        "test": "final-http17",
+        "started_at": "2026-12-01T07:17:11.578056+00:00",
+        "ended_at": "2026-12-01T07:17:11.960405+00:00",
+        "elapsed_seconds": 0.382,
+        "exit_code": 0,
+        "proof": "app/check-final-http17.json"
+      },
+      {
+        "test": "final-chrome17",
+        "started_at": "2026-12-01T07:17:13.038716+00:00",
+        "ended_at": "2026-12-01T07:17:16.273608+00:00",
+        "elapsed_seconds": 3.235,
+        "exit_code": 0,
+        "proof": "app/check-final-chrome17.json"
+      },
+      {
+        "test": "working-switch",
+        "started_at": "2026-12-01T07:22:51.921096+00:00",
+        "ended_at": "2026-12-01T07:22:53.742009+00:00",
+        "elapsed_seconds": 1.821,
+        "exit_code": 0,
+        "proof": "app/check-working-switch.json"
+      },
+      {
+        "test": "working-http",
+        "started_at": "2026-12-01T07:22:56.194954+00:00",
+        "ended_at": "2026-12-01T07:22:57.247226+00:00",
+        "elapsed_seconds": 1.052,
+        "exit_code": 0,
+        "proof": "app/check-working-http.json"
+      },
+      {
+        "test": "working-chrome",
+        "started_at": "2026-12-01T07:22:58.719975+00:00",
+        "ended_at": "2026-12-01T07:23:02.238501+00:00",
+        "elapsed_seconds": 3.518,
+        "exit_code": 0,
+        "proof": "app/check-working-chrome.json"
+      }
+    ],
+    "ci_runs": [
+      {
+        "id": 46597048796,
+        "result": "failed",
+        "reason": "pytest discovered a free-standing test with a self parameter. Repaired test collection with 28b89594."
+      },
+      {
+        "id": 46597595581,
+        "head": "54fc6bb1e6ddb3e7061a403ec0777f5d1daf47a7",
+        "url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/46597595581",
+        "status": "completed",
+        "conclusion": "success",
+        "jobs": [
+          {
+            "id": 142470491678,
+            "name": "offline-safety",
+            "conclusion": "success"
+          },
+          {
+            "id": 142470492512,
+            "name": "payment-regression",
+            "conclusion": "success"
+          }
+        ],
+        "steps": [
+          [
+            "Run payment regression slice",
+            "success"
+          ],
+          [
+            "Run local pilot regression slice",
+            "success"
+          ]
+        ],
+        "tests": [
+          "612 passed, 2 warnings, 229 subtests passed in 31.25s",
+          "54 passed, 1 warning, 121 subtests passed in 3.70s"
+        ]
+      }
+    ],
+    "independent_scope": "Все тестовые входы синтетические. Для воспроизведения в отдельной папке см. README_RU.md."
+  },
+  "local_artifact": "evidence/2026-12-01-parallel/r492/MANIFEST.json",
+  "manifest_sha256": "d5fde7d1994b5d85c95c4aba4726843429e7f050faed0657b38e992da3007682",
+  "manifest_files": 649
+}
