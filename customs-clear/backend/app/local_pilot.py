@@ -220,6 +220,11 @@ def create_app():
                                   "coarse_felt_footwear", "bed_linen", "special", "other"] = "unknown"
             apparel_layer: Literal["unknown", "first", "second", "third"] = "unknown"
             apparel_age_months: Annotated[int, Field(strict=True, ge=0, le=215)] | None = None
+            electrical_kind: Literal["unknown", "personal_computer", "household_vacuum", "network_router", "other"] = "unknown"
+            electrical_supply: Literal["unknown", "ac_in_range", "dc_in_range", "outside_range"] = "unknown"
+            electrical_radio: Literal["unknown", "present", "absent"] = "unknown"
+            electrical_crypto: Literal["unknown", "present", "absent"] = "unknown"
+            electrical_scope: Literal["unknown", "new_finished", "used", "component", "special"] = "unknown"
             operation_direction: Literal["unknown", "import", "export"] = "unknown"
             operation_date: date | None = None
             textile_release_date: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")] | None = None
@@ -254,6 +259,9 @@ def create_app():
                     publication_kind=item.publication_kind, reader_age_years=item.reader_age_years,
                     textile_use=item.textile_use, textile_stage=item.textile_stage,
                     textile_release_date=item.textile_release_date,
+                    electrical_kind=item.electrical_kind, electrical_supply=item.electrical_supply,
+                    electrical_radio=item.electrical_radio, electrical_crypto=item.electrical_crypto,
+                    electrical_scope=item.electrical_scope,
                     apparel_audience=item.apparel_audience, apparel_kind=item.apparel_kind,
                     apparel_layer=item.apparel_layer, apparel_age_months=item.apparel_age_months,
                 )

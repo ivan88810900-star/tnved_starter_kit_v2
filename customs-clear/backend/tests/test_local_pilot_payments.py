@@ -104,3 +104,34 @@ class LocalQuoteInputTests(unittest.TestCase):
                        {"vehicle_category_m1":"yes"}):
             with self.subTest(fields=fields), self.assertRaises(ValidationError):
                 self.quote(**fields)
+
+    def test_declaration_charge_depends_on_date_scope_and_entire_value(self):
+        from app.local_pilot_payments import LocalQuoteRequest, describe_declaration_fee
+        from app.schemas.payment_quote import PaymentQuoteResponse, PaymentQuoteLineItem
+
+        brackets = [(200000, 1231), (450000, 2462), (1200000, 4924), (2700000, 13541),
+                    (4200000, 18465), (5500000, 21344), (10000000, 49240), (10000000.01, 73860)]
+        ordinary = "ordinary_single_line_import"
+        cases = [("6911100000", day, basis, 200000, None)
+                 for day, basis in [(None, ordinary), ("2025-12-31", ordinary), ("2026-01-01", "unconfirmed")]]
+        cases.extend((code, "2026-01-01", ordinary, 200000, None)
+                     for code in ("8471300000", "8517620009", "9101910000", "9504500001"))
+        for index, (value, fee) in enumerate(brackets):
+            cases.append(("6911100000", "2026-01-01", ordinary, value, fee))
+            if index < len(brackets) - 1:
+                cases.append(("8508110000", "2026-01-01", ordinary, value + .01, brackets[index + 1][1]))
+        for code, day, basis, value, expected in cases:
+            with self.subTest(code=code, day=day, value=value, basis=basis):
+                req = LocalQuoteRequest(hs_code=code, customs_value=value, operation_date=day, customs_fee_basis=basis)
+                result = PaymentQuoteResponse(hs_code=code, status="OK", customs_value_rub=value, invoice_currency="RUB",
+                    line_items=[PaymentQuoteLineItem(code="duty", label="Пошлина", amount_rub=8, status="applied"),
+                                PaymentQuoteLineItem(code="customs_fee", label="Сбор", amount_rub=1231, status="applied")],
+                    legal_basis={"customs_fee": "Шкала 2026"}, total_payable_rub=1239)
+                describe_declaration_fee(req, result)
+                item = result.line_items[1]
+                self.assertEqual(item.amount_rub, expected)
+                self.assertEqual(item.status, "manual_review_required" if expected is None else "manual_override")
+                self.assertEqual(result.legal_basis["customs_fee"], item.reason)
+                self.assertEqual(result.total_partial_rub, 8 + (expected or 0))
+                self.assertIsNone(result.total_payable_rub)
+                self.assertFalse(result.sources[-1]["verified_rate"])

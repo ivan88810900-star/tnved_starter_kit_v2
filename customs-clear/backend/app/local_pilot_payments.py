@@ -15,6 +15,7 @@ from sqlalchemy.schema import CreateTable
 
 from .api.calculator import CalculatorRequest, compute_checked
 from .services.payment_quote_service import build_payment_quote
+from .services.customs_fees import calculate_customs_fee
 from .services.payment_engine import _FallbackDutyRule
 from .schemas.payment_quote import PaymentQuoteAssumption, PaymentQuoteLineItem
 from .db import Base, engine
@@ -47,6 +48,7 @@ class LocalDutyFormula(BaseModel):
 
 
 class LocalQuoteRequest(PaymentQuoteRequest):
+    customs_fee_basis: Literal["unconfirmed", "ordinary_single_line_import"] = "unconfirmed"
     operation_date: date | None = None
     vehicle_is_new: bool | None = Field(default=None, strict=True)
     engine_volume: int | None = Field(default=None, gt=0, strict=True)
@@ -75,6 +77,66 @@ class LocalQuoteRequest(PaymentQuoteRequest):
         if set(self.manual_fx) != required or bool(required) != bool(self.fx_date):
             raise ValueError("Для каждой валюты укажите ручной курс и его дату")
         return self
+
+
+# Printed code prefixes in Annex 1 to Resolution 1637, PDF pages 7–16.
+_DECLARATION_FEE_ANNEX = (
+    "844331", "844332", "8471", "847330", "847350", "8517130000",  # p. 7
+    "8517140000", "851761000", "851762000", "851769", "851771", "851810", "851822000", "851840", "8518500000", "851920", "8519300000", "851981", "851989",  # p. 8
+    "852110", "852190000", "852351", "852560000", "852610000", "852691", "852692000", "852712", "852713", "8527190000", "852721", "852729000",  # p. 9
+    "852791", "852792", "8527990000", "852842", "852849", "852859", "852869", "852871", "852872", "8528730000",  # p. 10
+    "853110", "853620", "8544700000", "9006300000", "9006400000", "900653", "900659000", "900669000", "9007100000", "9007200000", "9008500000", "9010500000", "9010600000", "901210",  # p. 11
+    "9014100000", "901420", "9014800000", "901510", "901520", "901540", "901580", "901600", "901710", "901720", "902410", "902480", "902511",  # p. 12
+    "902519", "902580", "902610", "902620", "902680", "902710", "9027200000", "9027300000", "9027500000",  # p. 13
+    "902790", "9028100000", "9028200000", "902830", "902910000", "902920", "9030100000", "903020", "9030310000", "903033",  # p. 14
+    "903039000", "9030400000", "903089", "9031200000", "9031410000", "903149", "903180", "903210", "9032200000", "9032810000", "9032890000",  # p. 15
+    "9101910000", "9102120000", "9102190000", "9102910000", "910400000", "9106100000", "9106900000", "950450000",  # p. 16
+)
+
+
+def describe_declaration_fee(req: LocalQuoteRequest, result: PaymentQuoteResponse) -> None:
+    if result.status == "EMBARGO":
+        return
+    item = next((row for row in result.line_items if row.code == "customs_fee"), None)
+    if item is None:
+        return
+    effective = date(2026, 1, 1)
+    eligible = False
+    if req.operation_date is None:
+        reason = "Укажите дату операции для выбора редакции."
+    elif req.operation_date < effective:
+        reason = "На указанную дату шкала из постановления № 1638 ещё не действовала."
+    elif req.operation_date > date(2026, 12, 1):
+        reason = "Для даты после 01.12.2026 требуется сверка редакции."
+    elif result.hs_code.startswith(_DECLARATION_FEE_ANNEX):
+        reason = "Код указан в приложении № 1. Проверьте специальный порядок по пункту 4 и его исключения."
+    elif req.customs_fee_basis != "ordinary_single_line_import":
+        reason = "Нужны общая стоимость декларации и основание для общей шкалы ввоза по пункту 1."
+    else:
+        eligible = True
+        reason = "Сценарий пользователя по пункту 1: обычный ввоз, одна позиция, введена стоимость всей декларации. Проверьте применимость общей шкалы на дату операции."
+    if eligible:
+        # Use the declared RUB total as shown, to kopeck precision.
+        item.amount_rub = calculate_customs_fee(result.customs_value_rub) if result.customs_value_rub > 0 else None
+        if item.amount_rub is None:
+            reason = "Для общей шкалы нужна положительная заявленная стоимость в рублях с точностью до копейки."
+    else:
+        item.amount_rub = None
+    item.status = "manual_override" if item.amount_rub is not None else "manual_review_required"
+    item.reason = reason
+    item.source = "ПП РФ № 1637 в редакции ПП РФ № 1638, пункты 1 и 4, приложение № 1."
+    if result.legal_basis is not None:
+        result.legal_basis["customs_fee"] = reason
+    result.sources.append({
+        "component": "customs_fee", "name": "ПП РФ № 1637 в редакции ПП РФ № 1638",
+        "url": "https://publication.pravo.gov.ru/document/0001202411290098",
+        "amendment_url": "https://publication.pravo.gov.ru/document/0001202510250001",
+        "amendment_effective": effective.isoformat(), "verified_rate": False,
+        "operation_date": req.operation_date.isoformat() if req.operation_date else None,
+    })
+    result.total_partial_rub = round(sum(x.amount_rub for x in result.line_items if x.amount_rub is not None), 2)
+    result.status = "REVIEW_REQUIRED"
+    result.total_payable_rub = None
 
 
 def describe_vehicle_fee(req: LocalQuoteRequest, result: PaymentQuoteResponse) -> None:
@@ -181,7 +243,7 @@ def pilot_payment_router(catalog: Path, check_snapshot: Callable[[], None], scra
             issue = catalog_code_issue(store, code)
             if issue:
                 raise HTTPException(422, issue["message"])
-            payload = req.model_dump(exclude={"manual_fx", "fx_date", "formula", "operation_date", "vehicle_category_m1", "engine_power_kw"}, exclude_none=True)
+            payload = req.model_dump(exclude={"customs_fee_basis", "manual_fx", "fx_date", "formula", "operation_date", "vehicle_category_m1", "engine_power_kw"}, exclude_none=True)
             payload["hs_code"] = code
             f = req.formula
             rule = _FallbackDutyRule(code, f.kind, f.percent, f.amount, f.currency, f.unit) if f else None
@@ -189,6 +251,7 @@ def pilot_payment_router(catalog: Path, check_snapshot: Callable[[], None], scra
                 result = build_payment_quote(payload, preview_rule=rule, preview_rates={"RUB": 1.0, **req.manual_fx})
             except ValueError as error:
                 raise HTTPException(422, str(error)) from error
+            describe_declaration_fee(req, result)
             describe_vehicle_fee(req, result)
             if f:
                 for item in result.line_items:
