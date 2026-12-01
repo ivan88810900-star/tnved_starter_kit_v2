@@ -75,8 +75,32 @@ class LocalQuoteInputTests(unittest.TestCase):
                 self.assertIsNone(result.total_payable_rub)
                 self.assertEqual(result.status,"REVIEW_REQUIRED")
 
+    def test_declared_power_is_preserved_without_admitting_a_vehicle_fee(self):
+        from app.local_pilot_payments import LocalQuoteRequest, describe_vehicle_fee
+        from app.schemas.payment_quote import PaymentQuoteResponse
+        for category, power, prompt in ((None, None, "относится ли ТС"), (True, None, "укажите мощность"),
+                                         (True, 108.25, None), (False, None, None)):
+            with self.subTest(category=category, power=power):
+                req = LocalQuoteRequest(hs_code="8703231940", customs_value=5000, operation_date="2025-12-01",
+                                 vehicle_category_m1=category, engine_power_kw=power)
+                result = PaymentQuoteResponse(status="OK", hs_code=req.hs_code, customs_value_rub=5000,
+                                              invoice_currency="RUB", total_payable_rub=10)
+                describe_vehicle_fee(req, result)
+                item = result.line_items[-1]
+                if prompt:
+                    self.assertIn(prompt, item.reason)
+                else:
+                    self.assertNotIn("укажите мощность", item.reason)
+                facts = {row.key: row.value for row in result.assumptions}
+                self.assertEqual(facts.get("declared_engine_power_kw"), "108,25 кВт" if power else None)
+                self.assertEqual("declared_vehicle_m1" in facts, category is not None)
+                self.assertIsNone(item.amount_rub)
+                self.assertIsNone(result.total_payable_rub)
+
     def test_vehicle_inputs_are_optional_and_typed(self):
         from pydantic import ValidationError
-        for fields in ({"vehicle_is_new":"no"}, {"engine_volume":False}, {"engine_volume":0}, {"operation_date":"2025-13-01"}):
+        for fields in ({"vehicle_is_new":"no"}, {"engine_volume":False}, {"engine_volume":0}, {"operation_date":"2025-13-01"},
+                       {"engine_power_kw":0}, {"engine_power_kw":True}, {"engine_power_kw":float("inf")},
+                       {"vehicle_category_m1":"yes"}):
             with self.subTest(fields=fields), self.assertRaises(ValidationError):
                 self.quote(**fields)

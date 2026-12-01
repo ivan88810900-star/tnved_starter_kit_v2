@@ -77,6 +77,8 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
   const vehicle = localPreview && /^87(?:0[1-5]|11)/.test(hsCode);
   const [vehicleAge, setVehicleAge] = React.useState('');
   const [engineVolume, setEngineVolume] = React.useState('');
+  const [categoryM1, setCategoryM1] = React.useState('');
+  const [powerKw, setPowerKw] = React.useState('');
   const [operationDate, setOperationDate] = React.useState('');
   const [country, setCountry] = React.useState('');
   const [quantity, setQuantity] = React.useState('');
@@ -108,10 +110,17 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
           || Number(engineVolume) < 1 || !Number.isSafeInteger(Number(engineVolume)))) {
         throw new Error('Укажите рабочий объём двигателя в целых кубических сантиметрах.');
       }
+      const power = powerKw.trim().replace(',', '.');
+      if (vehicle && power && (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(power)
+          || !Number.isFinite(Number(power)) || Number(power) <= 0)) {
+        throw new Error('Укажите положительную мощность двигателя в кВт.');
+      }
       const payload = {
         hs_code: hsCode,
         ...(vehicle && {operation_date: operationDate || null, vehicle_is_new: vehicleAge ? vehicleAge === 'new' : null,
-          engine_volume: engineVolume ? Number(engineVolume) : null}),
+          engine_volume: engineVolume ? Number(engineVolume) : null,
+          vehicle_category_m1: categoryM1 ? categoryM1 === 'm1' : null,
+          engine_power_kw: power ? Number(power) : null}),
         ...(localPreview ? localQuoteFields(formula, currency, formula.mode === 'specific' ? undefined : parseManualDutyPercent(manualDuty)) : {}),
         customs_value: value,
         invoice_currency: currency.trim().toUpperCase() || 'RUB',
@@ -132,7 +141,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
     } finally {
       setLoading(false);
     }
-  }, [hsCode, localPreview, formula, manualDuty, customsValue, currency, country, quantity, description, vehicle, operationDate, vehicleAge, engineVolume, isLiveAnimalCode, liveAnimalBreedingStatus]);
+  }, [hsCode, localPreview, formula, manualDuty, customsValue, currency, country, quantity, description, vehicle, operationDate, vehicleAge, engineVolume, categoryM1, powerKw, isLiveAnimalCode, liveAnimalBreedingStatus]);
 
   React.useEffect(() => {
     setQuote(null);
@@ -215,6 +224,10 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
               <label>Состояние ТС по документам<select className="cc-input block" value={vehicleAge} onChange={e => setVehicleAge(e.target.value)}>
                 <option value="">Не указано</option><option value="new">Новое</option><option value="used">Бывшее в употреблении</option>
               </select></label>
+              <label>Категория ТС по документам<select className="cc-input block" value={categoryM1} onChange={e => setCategoryM1(e.target.value)}>
+                <option value="">Не указана</option><option value="m1">М1</option><option value="other">Другая категория</option>
+              </select></label>
+              <label>Мощность двигателя, кВт<input inputMode="decimal" className="cc-input block" value={powerKw} onChange={e => setPowerKw(e.target.value)} /></label>
               <label>Рабочий объём двигателя, см³<input inputMode="numeric" className="cc-input block" value={engineVolume} onChange={e => setEngineVolume(e.target.value)}/></label>
             </div>
           </details>}

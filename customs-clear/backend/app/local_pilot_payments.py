@@ -50,6 +50,8 @@ class LocalQuoteRequest(PaymentQuoteRequest):
     operation_date: date | None = None
     vehicle_is_new: bool | None = Field(default=None, strict=True)
     engine_volume: int | None = Field(default=None, gt=0, strict=True)
+    vehicle_category_m1: bool | None = Field(default=None, strict=True)
+    engine_power_kw: float | None = Field(default=None, gt=0, strict=True, allow_inf_nan=False)
     formula: LocalDutyFormula | None = None
     fx_date: date | None = None
     manual_fx: dict[str, float] = Field(default_factory=dict)
@@ -89,10 +91,21 @@ def describe_vehicle_fee(req: LocalQuoteRequest, result: PaymentQuoteResponse) -
         timing = "На указанную дату требуется проверить более раннюю редакцию."
         source_status = "BEFORE_AMENDMENT"
     else:
-        timing = "Сверьте редакцию и коэффициент на дату операции. Для категории М1 требуется также подтвердить мощность в кВт."
+        timing = "Сверьте редакцию и коэффициент на дату операции."
+        if req.vehicle_category_m1 is None:
+            timing += " Уточните по документам, относится ли ТС к категории М1."
+        elif req.vehicle_category_m1 and req.engine_power_kw is None:
+            timing += " Для категории М1 укажите мощность двигателя в кВт по документам."
         source_status = "ON_OR_AFTER_AMENDMENT"
     missing = " Уточните, новое ли транспортное средство." if req.vehicle_is_new is None else ""
     reason = f"{timing}{missing} В локальном профиле отсутствует подтверждённый коэффициент."
+    if req.vehicle_category_m1 is not None:
+        result.assumptions.append(PaymentQuoteAssumption(key="declared_vehicle_m1",
+            label="Категория по данным пользователя", value="М1" if req.vehicle_category_m1 else "Другая категория"))
+    if req.engine_power_kw is not None:
+        power = str(req.engine_power_kw).removesuffix(".0").replace(".", ",")
+        result.assumptions.append(PaymentQuoteAssumption(key="declared_engine_power_kw",
+            label="Мощность по данным пользователя", value=f"{power} кВт"))
     result.line_items = [item for item in result.line_items if item.code != "recycling_fee"]
     result.line_items.append(PaymentQuoteLineItem(code="recycling_fee", label="Утилизационный сбор",
         status="manual_review_required", amount_rub=None, reason=reason,
@@ -168,7 +181,7 @@ def pilot_payment_router(catalog: Path, check_snapshot: Callable[[], None], scra
             issue = catalog_code_issue(store, code)
             if issue:
                 raise HTTPException(422, issue["message"])
-            payload = req.model_dump(exclude={"manual_fx", "fx_date", "formula", "operation_date"}, exclude_none=True)
+            payload = req.model_dump(exclude={"manual_fx", "fx_date", "formula", "operation_date", "vehicle_category_m1", "engine_power_kw"}, exclude_none=True)
             payload["hs_code"] = code
             f = req.formula
             rule = _FallbackDutyRule(code, f.kind, f.percent, f.amount, f.currency, f.unit) if f else None
