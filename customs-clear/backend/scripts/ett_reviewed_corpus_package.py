@@ -520,6 +520,25 @@ def build(project, out, policy_path, poppler):
                 inventory.extend(recorded)
                 if refs:
                     note_sources[p["sources"][origin]["sha256"]] = p["sources"][origin]["url"]
+            for split in p.get("note_scopes", {}).get(ch, []):
+                selected = [n for n in notes if n["scope_key"] == split["note"]]
+                require(len(selected) == 1, "Missing printed note for alternative scopes")
+                original_note = selected[0]
+                covered = {code for code in rows if any(code.startswith(t) for t in original_note["prefixes"])}
+                projections, seen = [], set()
+                for variant in split["variants"]:
+                    targets = variant["prefixes"]
+                    codes = {code for code in rows if any(code.startswith(t) for t in targets)}
+                    require(codes and not seen.intersection(codes), "Overlapping or empty alternative note scopes")
+                    seen.update(codes)
+                    projections.append({**original_note, "prefixes":targets,
+                                        "label":original_note["label"] + " · " + variant["label"],
+                                        "limitation":variant["limitation"]})
+                require(seen == covered, "Incomplete alternative note scopes")
+                position = notes.index(original_note)
+                notes[position:position+1] = projections
+                position = next(i for i,n in enumerate(inventory) if n["scope_key"] == split["note"])
+                inventory[position:position+1] = [{"visible":True, **n} for n in projections]
             for ref in p.get("note_tables", {}).get(ch, []):
                 selected = [n for n in notes if n["scope_key"] == ref["note"]]
                 require(len(selected) == 1, "Missing printed note for composition table")
