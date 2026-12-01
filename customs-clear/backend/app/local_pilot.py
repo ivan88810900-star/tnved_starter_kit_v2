@@ -220,6 +220,10 @@ def create_app():
                                   "coarse_felt_footwear", "bed_linen", "special", "other"] = "unknown"
             apparel_layer: Literal["unknown", "first", "second", "third"] = "unknown"
             apparel_age_months: Annotated[int, Field(strict=True, ge=0, le=215)] | None = None
+            dairy_form: Literal["unknown", "pasteurized_milk", "milk_powder", "dairy_ice_cream", "fruit_ice", "other"] = "unknown"
+            dairy_consignment: Literal["unknown", "commercial_food", "personal_luggage", "other"] = "unknown"
+            dairy_route: Literal["unknown", "third_country_to_ru", "eaeu", "other"] = "unknown"
+            dairy_animal_share: Literal["unknown", "lt50", "ge50"] = "unknown"
             fruit_form: Literal["unknown", "fresh_whole", "cooked_jam", "preserved_citrus", "dried", "other"] = "unknown"
             fruit_consignment: Literal["unknown", "commercial_food", "passenger_baggage", "postal", "other"] = "unknown"
             fruit_origin: Literal["unknown", "EG", "other_third_country", "eaeu"] = "unknown"
@@ -269,6 +273,8 @@ def create_app():
                     publication_kind=item.publication_kind, reader_age_years=item.reader_age_years,
                     textile_use=item.textile_use, textile_stage=item.textile_stage,
                     textile_release_date=item.textile_release_date,
+                    dairy_form=item.dairy_form, dairy_consignment=item.dairy_consignment,
+                    dairy_route=item.dairy_route, dairy_animal_share=item.dairy_animal_share,
                     fruit_form=item.fruit_form, fruit_consignment=item.fruit_consignment, fruit_origin=item.fruit_origin,
                     vehicle_kind=item.vehicle_kind, vehicle_context=item.vehicle_context,
                     furniture_use=item.furniture_use, furniture_state=item.furniture_state,

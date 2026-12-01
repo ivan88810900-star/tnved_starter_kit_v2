@@ -74,14 +74,18 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
   const [formula, setFormula] = React.useState(initialLocalInputs);
   const [manualDuty, setManualDuty] = React.useState('');
   const [currency, setCurrency] = React.useState('RUB');
-  const motorhomeRange = hsCode === '8703221091' ? '1 001–1 500' : hsCode === '8703231100' ? '1 501–3 000' : undefined;
+  const motorhomeRange = ['8703221091','8703403091','8703603091'].includes(hsCode) ? '1 001–1 500'
+    : ['8703231100','8703405101','8703605101'].includes(hsCode) ? '1 501–3 000' : undefined;
+  const compareHybrid = Boolean(motorhomeRange && /^8703(?:40|60)/.test(hsCode) && formula.mode === 'motorhome');
+  const [hybridConfiguration, setHybridConfiguration] = React.useState(false);
+  const [externalCharging, setExternalCharging] = React.useState('');
   const vehicle = localPreview && /^87(?:0[1-5]|11)/.test(hsCode);
   const [vehicleAge, setVehicleAge] = React.useState('');
   const [engineVolume, setEngineVolume] = React.useState('');
   const [categoryM1, setCategoryM1] = React.useState('');
   const [powertrain, setPowertrain] = React.useState<VehiclePowertrain>('unknown');
   const [motorPowers, setMotorPowers] = React.useState('');
-  const powerDetails = localPreview && hsCode.startsWith('8703') && categoryM1 === 'm1';
+  const powerDetails = localPreview && hsCode.startsWith('8703') && (categoryM1 === 'm1' || compareHybrid);
   const electricInput = powerDetails && ['electric', 'series_hybrid', 'other_hybrid'].includes(powertrain);
   const iceInput = !electricInput || powertrain === 'other_hybrid';
   const [powerKw, setPowerKw] = React.useState('');
@@ -134,6 +138,8 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
         ...(vehicle && {vehicle_is_new: vehicleAge ? vehicleAge === 'new' : null,
           engine_volume: engineVolume ? Number(engineVolume) : null,
           ...(powerDetails && powertrain !== 'unknown' && {vehicle_powertrain:powertrain}),
+          ...(compareHybrid && {motorhome_configuration_confirmed: hybridConfiguration,
+            external_charging: externalCharging === '' ? null : externalCharging === 'yes'}),
           ...(motorValues.length > 0 && {electric_motor_30min_kw:motorValues.map(Number)}),
           vehicle_category_m1: categoryM1 ? categoryM1 === 'm1' : null,
           engine_power_kw: power ? Number(power) : null}),
@@ -162,11 +168,13 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
     } finally {
       setLoading(false);
     }
-  }, [hsCode, localPreview, formula, manualDuty, customsValue, currency, country, quantity, description, vehicle, operationDate, feeBasis, invoiceContext, vehicleAge, engineVolume, categoryM1, powerKw, powerDetails, powertrain, motorPowers, electricInput, iceInput, isLiveAnimalCode, liveAnimalBreedingStatus]);
+  }, [hsCode, localPreview, formula, manualDuty, customsValue, currency, country, quantity, description, vehicle, operationDate, feeBasis, invoiceContext, vehicleAge, engineVolume, categoryM1, compareHybrid, hybridConfiguration, externalCharging, powerKw, powerDetails, powertrain, motorPowers, electricInput, iceInput, isLiveAnimalCode, liveAnimalBreedingStatus]);
 
   React.useEffect(() => {
     setQuote(null);
     setError(null);
+    setHybridConfiguration(false);
+    setExternalCharging('');
     if (!motorhomeRange) setFormula(current => current.mode === 'motorhome' ? initialLocalInputs : current);
     if (!localPreview) void loadQuote();
   }, [hsCode, localPreview]); // eslint-disable-line react-hooks/exhaustive-deps -- пересчёт при смене кода
@@ -248,7 +256,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
           </div>
 
           {vehicle && <details className="mt-3">
-            <summary className="cursor-pointer">Данные транспортного средства для проверки утилизационного сбора</summary>
+            <summary className="cursor-pointer">{formula.mode === 'motorhome' ? 'Данные транспортного средства для сравнения пошлин и проверки утилизационного сбора' : 'Данные транспортного средства для проверки утилизационного сбора'}</summary>
             <div className="mt-2 grid gap-2 sm:grid-cols-3">
               <label>Состояние ТС по документам<select className="cc-input block" value={vehicleAge} onChange={e => setVehicleAge(e.target.value)}>
                 <option value="">Не указано</option><option value="new">Новое</option><option value="used">Бывшее в употреблении</option>
@@ -256,6 +264,13 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
               <label>Категория ТС по документам<select className="cc-input block" value={categoryM1} onChange={e => {setCategoryM1(e.target.value); setPowertrain('unknown'); setPowerKw(''); setMotorPowers('');}}>
                 <option value="">Не указана</option><option value="m1">М1</option><option value="other">Другая категория</option>
               </select></label>
+              {compareHybrid && <>
+                <label className="sm:col-span-2"><input type="checkbox" checked={hybridConfiguration}
+                  onChange={e => setHybridConfiguration(e.target.checked)} /> По документам автомобиль оборудован для проживания, его приводят в движение искровой ДВС и тяговые электродвигатели</label>
+                <label>Зарядка от внешнего источника по документам<select className="cc-input block" value={externalCharging} onChange={e => setExternalCharging(e.target.value)}>
+                  <option value="">Не установлено</option><option value="yes">Предусмотрена</option><option value="no">Не предусмотрена</option>
+                </select></label>
+              </>}
               {powerDetails && <label>Тип силовой установки<select className="cc-input block" value={powertrain} onChange={e => {
                 setPowertrain(e.target.value as VehiclePowertrain); setPowerKw(''); setMotorPowers('');
               }}>

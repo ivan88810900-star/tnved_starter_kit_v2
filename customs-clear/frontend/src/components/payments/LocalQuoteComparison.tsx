@@ -22,7 +22,7 @@ export const feeBasisLabels = {
 } as const;
 export type FeeBasis = keyof typeof feeBasisLabels;
 
-export type QuoteInputs = PaymentQuoteRequest & { compare_motorhome_duty?: boolean; formula?: Formula; extra_quantity?: number; fx_date?: string; manual_fx?: Record<string, number>; customs_fee_basis?: string; vehicle_powertrain?: VehiclePowertrain; electric_motor_30min_kw?: number[]; operation_date?: string | null };
+export type QuoteInputs = PaymentQuoteRequest & { compare_motorhome_duty?: boolean; external_charging?: boolean | null; motorhome_configuration_confirmed?: boolean | null; formula?: Formula; extra_quantity?: number; fx_date?: string; manual_fx?: Record<string, number>; customs_fee_basis?: string; vehicle_powertrain?: VehiclePowertrain; electric_motor_30min_kw?: number[]; operation_date?: string | null };
 export type Receipt = {
   format: 'tariff.local-quote.v1'; status: 'Предварительный расчёт'; invoice_line: number | null;
   invoice_ref?: string; invoice_proof?: string; measure_source?: MeasureSource; inputs: QuoteInputs; result: PaymentQuoteResponse;
@@ -87,6 +87,8 @@ function facts(receipt: Receipt): Record<string,string> {
   if (x.quantity!=null) fields['Иное количество товара']=number(x.quantity);
   if (x.manual_fx) fields['Ручные курсы']=Object.entries(x.manual_fx).map(([c,v])=>c+' · '+number(v)+' RUB').join(', ');
   if (x.fx_date) fields['Дата курса']=String(x.fx_date);
+  if (typeof x.external_charging === 'boolean') fields['Зарядка от внешнего источника'] = x.external_charging ? 'Предусмотрена' : 'Не предусмотрена';
+  if (x.motorhome_configuration_confirmed) fields['Жилое оборудование и совместный привод от искрового ДВС и электротяги'] = 'Подтверждено по документам';
   if (x.vehicle_powertrain) {
     fields['Силовая установка ТС'] = powertrainLabels[x.vehicle_powertrain] ?? 'Не установлена';
   }

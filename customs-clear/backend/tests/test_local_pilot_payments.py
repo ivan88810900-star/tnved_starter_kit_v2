@@ -252,3 +252,35 @@ class LocalQuoteInputTests(unittest.TestCase):
                        {"vehicle_is_new":False},{"vehicle_powertrain":"electric"},{"duty_rate":15},{"compare_motorhome_duty":1}):
             with self.subTest(change=change), self.assertRaises(ValidationError):
                 LocalQuoteRequest(**{**inputs,**change})
+    def test_documented_hybrid_motorhome_branches(self):
+        from pydantic import ValidationError
+        from app.local_pilot_payments import LocalQuoteRequest, compare_motorhome_alternatives
+        from app.schemas.payment_quote import PaymentQuoteResponse
+
+        suffix = " объема двигателя, в зависимости от того, какая из исчисленных сумм таможенной пошлины ниже"
+        for code, charging, lo, hi, page, amount in [
+            ("8703403091", False, 1000, 1500, 36, "0,6"), ("8703405101", False, 1500, 3000, 38, "0,79"),
+            ("8703603091", True, 1000, 1500, 54, "0,6"), ("8703605101", True, 1500, 3000, 56, "0,79"),
+        ]:
+            inputs = dict(hs_code=code, customs_value=600000, vehicle_is_new=True, quantity=1, engine_volume=hi,
+                          motorhome_configuration_confirmed=True, vehicle_powertrain="other_hybrid", external_charging=charging,
+                          engine_power_kw=61, electric_motor_30min_kw=[30,30], compare_motorhome_duty=True,
+                          manual_fx={"EUR":100}, fx_date="2026-12-01", operation_date="2026-12-01")
+            raw_unit = f"{amount} евро за 1 см³" if page == 38 else f"3 {amount} евро за 1 см"
+            rate = dict(hs_code=code, pdf_sha256="4c705ac9b62fd54b57ff40bb6aa88c17e2109a3bf3d00e706ded973e74071016",
+                        page_number=page, legal_status="UNVERIFIED", source_url="https://eec.eaeunion.org/example.pdf",
+                        original_duty_text="15, либо 12,5, но не менее " + raw_unit + suffix,
+                        display={"text":f"15 %, либо 12,5 %, но не менее {amount} евро за 1 см³" + suffix,"unit":"шт"})
+            for volume in (lo+1,hi):
+                with self.subTest(code=code,volume=volume):
+                    req = LocalQuoteRequest(**{**inputs,"engine_volume":volume})
+                    result = PaymentQuoteResponse(hs_code=code, status="REVIEW_REQUIRED", customs_value_rub=600000, invoice_currency="RUB")
+                    compare_motorhome_alternatives(req,result,rate)
+                    self.assertIsNone(result.total_payable_rub)
+                    self.assertEqual(result.line_items,[])
+                    self.assertTrue(result.sources[-1]["url"].endswith(f"#page={page}"))
+            for change in ({"engine_volume":lo},{"engine_volume":hi+1},{"engine_power_kw":60},{"engine_power_kw":59},
+                           {"external_charging":None},{"external_charging":not charging},{"motorhome_configuration_confirmed":None},
+                           {"vehicle_powertrain":"series_hybrid"},{"electric_motor_30min_kw":None}):
+                with self.subTest(code=code,change=change), self.assertRaises(ValidationError):
+                    LocalQuoteRequest(**{**inputs,**change})

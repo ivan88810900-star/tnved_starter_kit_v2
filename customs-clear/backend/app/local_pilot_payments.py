@@ -1,7 +1,7 @@
 """Payment preview for the local pilot. Only the disposable public SQLite copy is writable."""
 from datetime import date
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Literal, NamedTuple
 from math import isfinite
 import re
 import sqlite3
@@ -48,12 +48,25 @@ class LocalDutyFormula(BaseModel):
         return str(self.percent).removesuffix(".0").replace(".", ",") + f" % {join} {amount}"
 
 
-# Chapter 87, the two new spark-ignition motorhome leaves. Bounds in cm³ are (lower, upper].
-_MOTORHOME_ROWS = {"8703221091": (1000, 1500, 27), "8703231100": (1500, 3000, 28)}
+class MotorhomeRow(NamedTuple):
+    lower_cm3: int
+    upper_cm3: int
+    page: int
+    external_charging: bool | None = None  # None for combustion-only vehicles.
+
+
+# Physical pages of the pinned chapter 87; the lower displacement bound is exclusive.
+_MOTORHOME_ROWS = {
+    "8703221091": MotorhomeRow(1000, 1500, 27), "8703231100": MotorhomeRow(1500, 3000, 28),
+    "8703403091": MotorhomeRow(1000, 1500, 36, False), "8703405101": MotorhomeRow(1500, 3000, 38, False),
+    "8703603091": MotorhomeRow(1000, 1500, 54, True), "8703605101": MotorhomeRow(1500, 3000, 56, True),
+}
 
 
 class LocalQuoteRequest(PaymentQuoteRequest):
     compare_motorhome_duty: bool = Field(default=False, strict=True)
+    motorhome_configuration_confirmed: bool | None = Field(default=None, strict=True)
+    external_charging: bool | None = Field(default=None, strict=True)
     customs_fee_basis: Literal[
         "unconfirmed", "ordinary_single_line_import", "annex1_single_line_import", "other_declaration"
     ] = "unconfirmed"
@@ -89,10 +102,19 @@ class LocalQuoteRequest(PaymentQuoteRequest):
             scope = _MOTORHOME_ROWS.get(self.hs_code.replace(" ", ""))
             if scope is None or self.vehicle_is_new is not True or self.quantity != 1:
                 raise ValueError("Для сравнения укажите один новый автомобиль для проживания в проверенной позиции ЕТТ")
-            lower, upper, _ = scope
-            if self.engine_volume is None or not lower < self.engine_volume <= upper:
-                raise ValueError(f"Для этой позиции нужен документированный объём двигателя свыше {lower} и не более {upper} см³")
-            if self.vehicle_powertrain not in {"unknown", "combustion"}:
+            if self.engine_volume is None or not scope.lower_cm3 < self.engine_volume <= scope.upper_cm3:
+                raise ValueError(f"Для этой позиции нужен документированный объём двигателя свыше {scope.lower_cm3} и не более {scope.upper_cm3} см³")
+            if scope.external_charging is not None:
+                if self.motorhome_configuration_confirmed is not True or self.vehicle_powertrain != "other_hybrid":
+                    raise ValueError("Подтвердите по документам жилое оборудование и совместный привод от искрового ДВС и электродвигателей")
+                if self.external_charging is not scope.external_charging:
+                    raise ValueError("Сверьте возможность зарядки от внешнего источника с выбранной позицией ЕТТ")
+                if self.engine_power_kw is None or self.electric_motor_30min_kw is None:
+                    raise ValueError("Укажите мощность ДВС и 30-минутную мощность каждого тягового электродвигателя")
+                electric = sum(Decimal(str(kw)) for kw in self.electric_motor_30min_kw)
+                if Decimal(str(self.engine_power_kw)) <= electric:
+                    raise ValueError("Для этой позиции мощность ДВС должна превышать сумму 30-минутных мощностей тяговых электродвигателей")
+            elif self.vehicle_powertrain not in {"unknown", "combustion"} or self.external_charging is True:
                 raise ValueError("Для этой позиции требуется только поршневой ДВС с искровым зажиганием")
             if self.formula is not None or self.duty_rate is not None:
                 raise ValueError("Сравнение печатных альтернатив и ручная ставка выбираются отдельно")
@@ -294,15 +316,18 @@ def compare_motorhome_alternatives(req: LocalQuoteRequest, result: PaymentQuoteR
     scope = _MOTORHOME_ROWS.get(code)
     if (not scope or not rate or rate.get("hs_code") != code or rate.get("legal_status") != "UNVERIFIED"
             or rate.get("pdf_sha256") != "4c705ac9b62fd54b57ff40bb6aa88c17e2109a3bf3d00e706ded973e74071016"
-            or rate.get("page_number") != scope[2] or display.get("unit") != "шт" or display.get("note") or display.get("limitation")):
+            or rate.get("page_number") != scope.page or display.get("unit") != "шт" or display.get("note") or display.get("limitation")):
         raise HTTPException(503, "Нужна проверенная строка сохранённой редакции ЕТТ для сравнения сумм.")
     number = r"(\d+(?:,\d+)?)"
     match = re.fullmatch(number + r" %, либо " + number + r" %, но не менее " + number
                          + r" евро за 1 см³ объема двигателя, в зависимости от того, какая из исчисленных сумм таможенной пошлины ниже",
                          display.get("text", ""))
     raw = " ".join(rate.get("original_duty_text", "").split())
-    raw_match = re.fullmatch(number + r", либо " + number + r", но не менее 3 " + number
-                             + r" евро за 1 см объема двигателя, в зависимости от того, какая из исчисленных сумм таможенной пошлины ниже", raw)
+    # The PDF extractor either lifts the superscript onto a separate line or keeps it on the unit.
+    inline_exponent = " евро за 1 см³ объема двигателя" in raw
+    prefix, unit = ("", "см³") if inline_exponent else ("3 ", "см")
+    raw_match = re.fullmatch(number + r", либо " + number + r", но не менее " + prefix + number
+                             + " евро за 1 " + unit + " объема двигателя, в зависимости от того, какая из исчисленных сумм таможенной пошлины ниже", raw)
     if not match or not raw_match or match.groups() != raw_match.groups():
         raise HTTPException(503, "Не удалось сверить формулу двух альтернатив с сохранённой строкой ЕТТ.")
     first_percent, second_percent, eur_per_cm3 = (Decimal(n.replace(",", ".")) for n in match.groups())
@@ -381,7 +406,7 @@ def pilot_payment_router(catalog: Path, check_snapshot: Callable[[], None], scra
             issue = catalog_code_issue(store, code)
             if issue:
                 raise HTTPException(422, issue["message"])
-            payload = req.model_dump(exclude={"compare_motorhome_duty", "vehicle_powertrain", "electric_motor_30min_kw", "customs_fee_basis", "manual_fx", "fx_date", "formula", "operation_date", "vehicle_category_m1", "engine_power_kw"}, exclude_none=True)
+            payload = req.model_dump(exclude={"compare_motorhome_duty", "motorhome_configuration_confirmed", "external_charging", "vehicle_powertrain", "electric_motor_30min_kw", "customs_fee_basis", "manual_fx", "fx_date", "formula", "operation_date", "vehicle_category_m1", "engine_power_kw"}, exclude_none=True)
             payload["hs_code"] = code
             f = req.formula
             rule = _FallbackDutyRule(code, f.kind, f.percent, f.amount, f.currency, f.unit) if f else None
@@ -397,6 +422,8 @@ def pilot_payment_router(catalog: Path, check_snapshot: Callable[[], None], scra
                     if item.code == "duty" and item.status == "manual_override":
                         item.rate_label = f.label()
             if req.compare_motorhome_duty and result.status != "EMBARGO":
+                if _MOTORHOME_ROWS[code].external_charging is not None and greater_ice is not True:
+                    raise HTTPException(503, "Требуется проверить условие мощности выбранной ветви справочника.")
                 compare_motorhome_alternatives(req, result, saved_rate(code)["rate"])
             if req.manual_fx:
                 for currency, rate in sorted(req.manual_fx.items()):

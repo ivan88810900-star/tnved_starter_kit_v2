@@ -12,6 +12,13 @@ type SourceEntry = { id: string; title: string; jurisdiction: string; published?
 type ApparelReview = {status: string; questions: string[]; limitations: string[]; routes: {rule_id: string; label: string; condition: string; source_url: string; locator: string; regulation_url: string; regulation_locator: string}[]};
 type ProductRoutes = { status: string; sources?: {label: string; url: string}[]; questions: string[]; limitations: string[];
   routes: {rule_id: string; label: string; condition: string; locator: string; source_url: string; amendment_url?: string; amendment_locator?: string; regulation_url?: string; regulation_locator?: string}[] };
+const dairyFields = {
+  dairy_form: ['Продукт по составу и обработке', ['pasteurized_milk', 'Пастеризованное питьевое коровье молоко'], ['milk_powder', 'Сухое молоко'], ['dairy_ice_cream', 'Мороженое с молочными ингредиентами'], ['fruit_ice', 'Фруктовый лёд без молочных ингредиентов'], ['other', 'Другой продукт']],
+  dairy_consignment: ['Назначение партии', ['commercial_food', 'Коммерческая партия для питания людей'], ['personal_luggage', 'Личный багаж'], ['other', 'Другое назначение']],
+  dairy_route: ['Маршрут поставки', ['third_country_to_ru', 'Прямой ввоз в Россию из Уругвая'], ['eaeu', 'Перемещение внутри ЕАЭС'], ['other', 'Другая страна или маршрут']],
+  dairy_animal_share: ['Массовая доля всех ингредиентов животного происхождения', ['lt50', 'Менее 50 %'], ['ge50', '50 % и более']],
+} as const;
+type DairyField = keyof typeof dairyFields;
 const electricalFields = {
   electrical_kind: ['Вид электротехники', ['personal_computer', 'Персональный компьютер'], ['household_vacuum', 'Бытовой пылесос'], ['network_router', 'Сетевой маршрутизатор'], ['other', 'Другой товар']],
   electrical_supply: ['Номинальное напряжение изделия', ['ac_in_range', '50–1000 В AC; максимум на всех входах и выходах до 1000 В AC и 1500 В DC'], ['dc_in_range', '75–1500 В DC; максимум на всех входах и выходах до 1000 В AC и 1500 В DC'], ['outside_range', 'Вне указанных диапазонов']],
@@ -20,7 +27,7 @@ const electricalFields = {
   electrical_scope: ['Состояние и назначение', ['new_finished', 'Новое готовое изделие'], ['used', 'Бывшее в употреблении'], ['component', 'Компонент'], ['special', 'Специальное назначение']],
 } as const;
 type ElectricalField = keyof typeof electricalFields;
-type RuleCorpus = { fruit_review?: ProductRoutes | null; vehicle_review?: ProductRoutes | null; furniture_review?: ProductRoutes | null; electrical_review?: ProductRoutes | null; apparel_review?: ApparelReview | null; match_count: number; matches: RuleMatch[]; families?: { id: string; source_journal?: {scope: string; limitation: string; entries: SourceEntry[]} }[] };
+type RuleCorpus = { dairy_review?: ProductRoutes | null; fruit_review?: ProductRoutes | null; vehicle_review?: ProductRoutes | null; furniture_review?: ProductRoutes | null; electrical_review?: ProductRoutes | null; apparel_review?: ApparelReview | null; match_count: number; matches: RuleMatch[]; families?: { id: string; source_journal?: {scope: string; limitation: string; entries: SourceEntry[]} }[] };
 const sourceDateLabels: Record<string, string> = {
   DATE_UNKNOWN: 'дата не установлена', BEFORE_PUBLICATION: 'до публикации', PENDING_EFFECT: 'до вступления в силу',
   BOUNDARY_REQUIRES_CONFIRMATION: 'границу действия нужно подтвердить', WITHIN_SOURCE_WINDOW: 'в пределах дат источника',
@@ -69,6 +76,9 @@ export function LocalNormativeCheck({ code }: { code: string }) {
   const [publication, setPublication] = useState('unknown');
   const [readerAge, setReaderAge] = useState('');
   const ageValid = readerAge === '' || (/^\d{1,2}$/.test(readerAge) && Number(readerAge) <= 18);
+  const dairyCode = ['0401209109', '0402101100', '2105001000'].includes(code);
+  const [dairy, setDairy] = useState<Partial<Record<DairyField, string>>>({});
+  const showAnimalShare = code === '2105001000' && dairy.dairy_form === 'dairy_ice_cream';
   const fruitCode = ['0805102000', '2007911000', '2008309009'].includes(code);
   const [fruitForm, setFruitForm] = useState('unknown');
   const [fruitConsignment, setFruitConsignment] = useState('unknown');
@@ -99,6 +109,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     setMessage('');
     try {
       const { data } = await api.post<Reply>('/non_tariff/normative-block', { items: [{ hs_code: code, description: description.trim(), operation_direction: direction, operation_date: operationDate || null,
+        ...(dairyCode && {...dairy, dairy_animal_share: showAnimalShare ? dairy.dairy_animal_share : undefined}),
         ...(fruitCode && {fruit_form: fruitForm, fruit_consignment: fruitConsignment, fruit_origin: fruitOrigin}),
         ...(vehicleCode && {vehicle_kind: vehicleKind, vehicle_context: vehicleContext}),
         ...(furnitureCode && {furniture_use: furnitureUse, furniture_state: furnitureState}),
@@ -123,7 +134,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     } finally {
       setBusy(false);
     }
-  }, [code, fruitCode, fruitForm, fruitConsignment, fruitOrigin, vehicleCode, vehicleKind, vehicleContext, furnitureCode, furnitureUse, furnitureState, electricalCode, electrical, description, direction, operationDate, country, documentType, documentNumber, tablewareCode, tablewareUse, age, apparelCode, audience, kind, showLayer, layer, months, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
+  }, [code, dairyCode, dairy, showAnimalShare, fruitCode, fruitForm, fruitConsignment, fruitOrigin, vehicleCode, vehicleKind, vehicleContext, furnitureCode, furnitureUse, furnitureState, electricalCode, electrical, description, direction, operationDate, country, documentType, documentNumber, tablewareCode, tablewareUse, age, apparelCode, audience, kind, showLayer, layer, months, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
 
   useEffect(() => {
     if (!needsLogin) return;
@@ -143,6 +154,19 @@ export function LocalNormativeCheck({ code }: { code: string }) {
       <input className="cc-input mt-1 w-full" value={description} maxLength={1000} disabled={busy}
         onChange={e => { setDescription(e.target.value); clearAssessment(); }} />
     </label>
+    {dairyCode && <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy}>
+      <legend>Молочная продукция и условия ввоза</legend>
+      {(Object.keys(dairyFields) as DairyField[]).filter(field => field !== 'dairy_animal_share' || showAnimalShare).map(field => {
+        const [label, ...options] = dairyFields[field];
+        return <label key={field}>{label}
+          <select className="cc-input mt-1 block" value={dairy[field] ?? 'unknown'}
+            onChange={e => {setDairy({...dairy, [field]: e.target.value}); clearAssessment();}}>
+            <option value="unknown">Не установлено</option>
+            {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+          </select>
+        </label>;
+      })}
+    </fieldset>}
     {fruitCode && <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy}>
       <legend>Цитрусовые и условия ввоза</legend>
       <label>Продукт по документам
@@ -348,6 +372,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
       {message && <p>{message}{needsLogin && <> <button type="button" className="underline" onClick={openLoginDialog}>Войти и проверить</button></>}</p>}
       {block && <>
         <p className="font-medium">{block.empty_message}</p>
+        {block.rule_corpus?.dairy_review && <ReviewRoutes label="Документы для ввоза молочной продукции" review={block.rule_corpus.dairy_review} />}
         {block.rule_corpus?.fruit_review && <ReviewRoutes label="Фитосанитарные условия ввоза цитрусовых" review={block.rule_corpus.fruit_review} />}
         {block.rule_corpus?.vehicle_review && <ReviewRoutes label="Условия для автомобиля и колеса" review={block.rule_corpus.vehicle_review} />}
         {block.rule_corpus?.furniture_review && <ReviewRoutes label="Условия для мебели" review={block.rule_corpus.furniture_review} />}
