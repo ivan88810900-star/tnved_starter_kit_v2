@@ -1,0 +1,244 @@
+{
+  "schema_version": 1,
+  "cycle": 495,
+  "automation_id": "tariff",
+  "native_turn_id": "01a230ed-5248-70c3-8ff3-7f4d7b670fe3",
+  "check_in": "2026-12-01T09:26:29.185Z",
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "trigger_subtype": "UNKNOWN",
+  "main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+  "base": "e59f199703a42ec49cef7a45411fac7b4775cf0f",
+  "product": "b972b3bd4000ea06f61a0f4b02fece52c2468d08",
+  "tree": "e48f1de5f13acde81646bb5b9403eacc59f8c715",
+  "acquire": "2dd70250a917fc254843ddc1fdd0085071a8c292",
+  "previous_checkpoint": "d55c5917a7f94adb2dfdd02294aee94e54c63ce2",
+  "previous_release": "4e83c90dce1239b7b1aedc61debaad5a708cf9af",
+  "primary_receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7306889793",
+  "local_manifest": {
+    "path": "evidence/2026-12-01-parallel/r495/MANIFEST.json",
+    "sha256": "8ceea3182d759365d9bf192b6b7f308be703dcdb6d751386bac1892df06e2b27",
+    "files": 424
+  },
+  "compact_sha256": "2ec3b9e2bd737ee638f76faf608d93a5ab6693b29fd533db29fadecec0ceacc9",
+  "inputs_outputs": {
+    "ett/assembled/inputs.json": "2fa30b23e253a9af99b0c698bbbac02b188823a30f4d9757f8bee3136b9f0fcd",
+    "ett/source-scopes-v2.json": "9e074be8d45f4edef118039c9fbcf8a51d9cc57d0598c784e67c11ab786a9ecc",
+    "ett/candidate-v2/reviewed-packages.json": "789c33da23c71435a72c406404e4cdd211ce5444506baf550dc427b790a651ba",
+    "ett/candidate-v2/display-manifest.json": "56313be86ff34ddca98723b3a596bf79f3c30f1ade99f9b4f7d7792992ac4e35",
+    "ett/verification-v2.json": "50c858af27d534b6373b06ff0741ffc2f1eca9c463d59f5bb150d029e1d21df8",
+    "ett/reused-candidate-v2.json": "bdbb336d618eaf6633ad98c554ed2765327c969953b90dd42b88be863a21a556",
+    "ett/vehicle-source.json": "435c6042598c92976bcd2eb53f55d39f11504c6cc7973bd495ecfc91d54ded62",
+    "ett/vehicle-runtime.json": "35464f8bbd945086fb89c55d1badc1dba964460e19b00a41882636c2f25a9784",
+    "ett/invoice-runtime.json": "6a0b206288ade8a621718e6ecf20f4993244b3098941ef1665ddb424c76363e9",
+    "ett/cards-runtime.json": "38a618b3eb96f294c3bd2250f90e264023d4f1dd2c2606316c2e209fd884bce9",
+    "ntm/vehicle-sources.json": "d1d42fd2d83ffc23f05c91a2b035b83122e41368804de6c7f5fda24cc546ed41",
+    "ntm/CHECK_RU.md": "4908bba910c7f5c4909c58499a6b37e3d56dbf7dbd62a22fd15877f39eae5b88",
+    "ntm/review-four.json": "30e158b3f09d0a0fe27858b86035e6a37a98b4ca9aa26bb832312b742c63230b",
+    "invoice/MANIFEST.sha256": "d88a32d49ee07019b777c0acfe4e706de29e510a14e11e235a201eeed390587f",
+    "invoice/regression-126.json": "cc7ab39e36b32b793e8abed6faca38d7908265825757193dfcc9862a1c2acced",
+    "invoice/export-check.json": "af079fbace8fb374e732e9d4933d7363cd812aa6a6f983259dab9762146a1f8e",
+    "invoice/vehicle-chrome-b972b3bd.json": "b233a38e3de0e4b3f015b5d4a454f4564f51177b0fa868e7e68b1282e9b68539",
+    "invoice/synthetic-recovery.json": "5aca0ecceb1812b45d88c8e7a5a412c1586fd32fe3f0c81ff3947e8280738080",
+    "FORECAST_RU.md": "82d1371db20728996dedf09c3034d9b4eab9a965120a0b75c1ae133e599dba6b",
+    "coverage.json": "3f3a1d34a93f2d76f6fd0f1927ae0fb86b0e7adf6ea490355abe864aee173e7f",
+    "stage-lineage.json": "f2c86924d9d83c83c13d3f100bcc3ac62a64ddc0298bf95f250d4f0b1d3bf07a",
+    "ett/ett-result.json": "6e91475c9407db6bbdeb1009d61a3f5d01c4efc63c243d8904bf5d57d47bb3bc"
+  },
+  "workers": [
+    {
+      "id": "/root/ett",
+      "task": "Проверить примечания и подключить 1173 архивные ставки 87/90/91/96, независимо проверить инвойс и платежи.",
+      "branch": "agent/mac-ett-transport-instruments-495",
+      "commits": [
+        "4d08c70c4560054efa84c26cac9f1b97e0a698b1",
+        "d6705ef2607aa18eca47c24a0315d992167ca8ce"
+      ]
+    },
+    {
+      "id": "/root/ntm",
+      "task": "Условия ТР 018 для гражданского автомобиля и отдельного компонента. Независимая сверка партии ЕТТ.",
+      "branch": "agent/mac-ntm-civil-vehicles-495",
+      "commits": [
+        "33dc2a6af3cdfcccedadaee66b22465e37ed1bab",
+        "09f9fc0a123f44ba702e916e567b7a97e6735f2f",
+        "724ddff7d091b4a7287c03cac003bab0523682e8"
+      ]
+    },
+    {
+      "id": "/root/invoice",
+      "task": "Уточнение назначения товара в многострочном инвойсе, контроль гражданской авиации и обычного использования, независимая проверка ТР.",
+      "branch": "agent/mac-invoice-intended-use-495",
+      "commits": [
+        "1638bbc66c34e3e6c38a2a2c94e3c83537142579",
+        "6d1bcc9e1c8cabd15131805cb575dd4053617054"
+      ]
+    }
+  ],
+  "independent": {
+    "rates": "A2 независимо сверил 1173 строки и их страницы с первичными PDF и 16 физическими частями SQLite, включая обе оговорки 96.4. A0 сверил рабочий и учебный HTTP и карточки в Chrome.",
+    "invoice": "A1 независимо воспроизвёл две ошибки выбора до исправления. На конечной версии проверил явный выбор, запрет преждевременного выбора, сохранение и экспорт нескольких строк в Chrome.",
+    "ntm": "A3 проверил 21 состояние, ссылки на акты и комплектность единичного ТС в учебном профиле.",
+    "fee": "A1 независимо прочитал сноску 2 на физической странице 15 ПП РФ № 1713. Проверены 18 HTTP-сценариев, отображение 140 кВт в Chrome, обе ссылки и скачанная расчётная квитанция."
+  },
+  "coverage": {
+    "catalog_codes": 13294,
+    "active_codes": 8316,
+    "active_chapters": 56,
+    "added": 1173,
+    "added_by_chapter": {
+      "87": 760,
+      "90": 270,
+      "91": 55,
+      "96": 88
+    },
+    "remaining": 4978,
+    "remaining_chapters": 40,
+    "remaining_by_chapter": {
+      "10": 66,
+      "11": 75,
+      "12": 81,
+      "13": 14,
+      "15": 156,
+      "16": 114,
+      "17": 130,
+      "18": 29,
+      "19": 51,
+      "20": 399,
+      "21": 59,
+      "22": 266,
+      "23": 66,
+      "24": 33,
+      "25": 81,
+      "26": 50,
+      "27": 151,
+      "28": 266,
+      "29": 539,
+      "55": 147,
+      "56": 59,
+      "57": 45,
+      "58": 50,
+      "59": 44,
+      "60": 58,
+      "65": 20,
+      "68": 81,
+      "71": 83,
+      "86": 42,
+      "89": 43,
+      "93": 24,
+      "01": 86,
+      "02": 433,
+      "03": 532,
+      "04": 186,
+      "05": 33,
+      "06": 46,
+      "07": 139,
+      "08": 137,
+      "09": 64
+    },
+    "next_chapters": [
+      "07",
+      "08",
+      "09",
+      "10",
+      "11",
+      "12",
+      "13",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20",
+      "21"
+    ],
+    "next_rows": 1514,
+    "admitted": 0,
+    "active_codes_sha256": "1df8093e4b41f12e2da4e6fdc91fe3f1bed5ce88142f3c2f8cb574782feec8a8"
+  },
+  "build": {
+    "js": "738cb79c7fd118a984c4557c67b3cdd0566fbf15550cfc81d3829692412f91e5",
+    "html": "1b08e27e8ae00e39a40c9cf600078f2d094a9d878bea2f05cac4c8ff9912e89b"
+  },
+  "ci": {
+    "id": 46619693301,
+    "head": "b972b3bd4000ea06f61a0f4b02fece52c2468d08",
+    "url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/46619693301",
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "id": 142546219351,
+        "name": "offline-safety",
+        "conclusion": "success"
+      },
+      {
+        "id": 142546219795,
+        "name": "payment-regression",
+        "conclusion": "success"
+      }
+    ],
+    "steps": [
+      [
+        "Run payment regression slice",
+        "success"
+      ],
+      [
+        "Run local pilot regression slice",
+        "success"
+      ]
+    ],
+    "tests": [
+      "612 passed, 2 warnings, 229 subtests passed in 21.46s",
+      "63 passed, 1 warning, 169 subtests passed in 2.43s"
+    ]
+  },
+  "qa": {
+    "technical": {
+      "PARSED": 953,
+      "AMBIGUOUS": 220
+    },
+    "forms": {
+      "percent": 1038,
+      "specific_EUR": 56,
+      "percent_minimum": 73,
+      "lower_of_alternatives": 6
+    },
+    "http": {
+      "18016": 1173,
+      "18017": 1173,
+      "previous_codes_with_new_refs": 20
+    },
+    "chrome_cards": 11,
+    "independent_cards": 13,
+    "ntm_cases": 21,
+    "payment_cases": 18,
+    "invoice_export_cells": 48,
+    "source_bound_previous_two_stage_sqlite_rollback": true,
+    "byte_identical_files_on_replay": 130
+  },
+  "staging96": {
+    "archive": "evidence/2026-12-01-parallel/r492/ett/staging96/Tariff-ETT-staging-96-chapters.zip",
+    "sha256": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+    "parts": 207,
+    "codes": 13294,
+    "PARSED": 10365,
+    "AMBIGUOUS": 2929,
+    "admitted": 0,
+    "proposed_read_only_sql": "evidence/2026-12-01-parallel/r492/minimal-target-read-96.sql",
+    "sql_sha256": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def",
+    "executed_on_postgresql": false
+  },
+  "limits": [
+    "UNVERIFIED, 0 legally admitted rates; no verified amount payable or registry decision for a shipment.",
+    "Private profile 18018 is offline after reboot. Prior local source of saved drafts is missing.",
+    "DB HOLD, no PostgreSQL/Neon access, no merge, deploy, enforcement or provider calls.",
+    "Coverage applies to the local reference UI and its quote route; approval of legal updates and special procedures is outstanding."
+  ],
+  "next": {
+    "primary": "Подключить 1 514 архивных ставок глав 07–13 и 15–21. Начать с области примечаний разделов II, III и IV, проверять каждую главу по сохранённому официальному PDF и отдельно проверить переходы между примечаниями, ставки на вес, сезон и состав. Сначала главы 07 и 08. Использовать готовые части и существующий загрузчик.",
+    "ntm": "Для свежих цитрусовых и переработанного продукта из той же группы сырья установить по официальным перечням область карантинного фитосанитарного контроля, вид продукции, направление, дату и связь с документами партии. Проверить границу перечня на заранее определённом соседе.",
+    "invoice_payments": "Развести свежий, сушёный и консервированный товар при сходных именах. Проверить на новых строках инвойса вопросы об обработке и составе, сохранение выбора и экспорт. Для платежей разобрать по документу и контрольным примерам альтернативу двух сумм на 8703221091. Сохранять отсутствие правового допуска.",
+    "private_invoice": "Для восстановления рабочих черновиков на 18018 требуется путь к прежней локальной SQLite или её резервной копии. Другие профили доступны.",
+    "forecast": "Обновить восемь направлений по очередной фактически подключённой партии."
+  }
+}
