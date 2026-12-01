@@ -72,7 +72,8 @@ class LocalInvoiceTests(unittest.TestCase):
         self.assertEqual(self.client.get(line + "/handoff", params=params).status_code, 409)
         self.client.put(line + "/choice", json=params).raise_for_status()
         details = self.client.get(line + "/handoff", params=params)
-        self.assertEqual(details.json(), {**params, "quantity": 2, "unit": "шт", "unit_price": "1.25", "line_total": "2.5", "currency": "EUR"})
+        self.assertRegex(details.json()["line_ref"], r"^[0-9a-f]{64}$")
+        self.assertEqual(details.json(), {**params, "line_ref": details.json()["line_ref"], "quantity": 2, "unit": "шт", "unit_price": "1.25", "line_total": "2.5", "currency": "EUR"})
         self.assertIn("no-store", details.headers["Cache-Control"])
         self.assertEqual(self.client.get(line + "/handoff", params={"code": "9401000002"}).status_code, 409)
         for number, amount in [(2, None), (3, "0")]:
@@ -88,6 +89,36 @@ class LocalInvoiceTests(unittest.TestCase):
         self.assertEqual(self.client.get(line + "/handoff", params=params).status_code, 404)
         login_viewer(self.client)
         self.assertEqual(self.client.get(line + "/handoff", params=params).status_code, 403)
+
+    def test_quote_binding_checks_selected_row_draft_user_and_actual_measure(self):
+        login_declarant(self.client)
+        book = Workbook()
+        book.active.append(["Описание", "Количество", "Единица"])
+        for _ in range(2):
+            book.active.append(["Стулья", 5, "шт"])
+        stream = io.BytesIO()
+        book.save(stream)
+        codes = {"code": "9401000001"}
+        paths = []
+        for _ in range(2):
+            draft = self.client.post(self.base + "/upload", files={"file": ("out.xlsx", stream.getvalue())}).json()
+            for number in [1, 2]:
+                path = self.base + "/" + draft["draft_id"] + "/lines/" + str(number)
+                self.client.put(path + "/choice", json=codes).raise_for_status()
+                paths.append(path)
+        inputs = {"hs_code": codes["code"], "customs_value": 500, "extra_quantity": 5,
+                  "formula": {"kind": "specific", "amount": 2, "currency": "RUB", "unit": "pcs"}}
+        body = {"inputs": inputs, "measure_source": "invoice"}
+        binding = self.client.post(paths[0] + "/quote-binding", json=body).json()
+        body["proof"] = binding["proof"]
+        self.assertEqual(self.client.post(paths[0] + "/quote-binding", json=body).json(), binding)
+        for other in paths[1:]:
+            self.assertEqual(self.client.post(other + "/quote-binding", json=body).status_code, 409)
+        for key, value, status in [("customs_value", 600, 409), ("extra_quantity", 6, 422)]:
+            self.assertEqual(self.client.post(paths[0] + "/quote-binding", json={**body, "inputs": {**inputs, key: value}}).status_code, status)
+        self.assertEqual(self.client.post(paths[0] + "/quote-binding", json={**body, "measure_source": "manual"}).status_code, 409)
+        login_admin(self.client)
+        self.assertEqual(self.client.post(paths[0] + "/quote-binding", json=body).status_code, 404)
 
     def test_ambiguous_source_headers_and_formula_amounts_stay_unknown(self):
         from app.services.local_pilot_invoice import invoice_source_fields

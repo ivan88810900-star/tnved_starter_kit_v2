@@ -2,12 +2,12 @@ import { parseManualDutyPercent } from '../../utils/dutyRate';
 import React from 'react';
 import { initialLocalInputs, LocalQuoteInputs, localQuoteFields, type InvoiceMeasure } from './LocalQuoteInputs';
 import { Calculator } from 'lucide-react';
+import { LocalQuoteComparison, invoiceQuoteProof, saveQuoteFile, type InvoiceQuoteContext, type MeasureSource, type Receipt } from './LocalQuoteComparison';
 import {
   fetchPaymentQuote,
   type PaymentLineStatus,
   type PaymentQuoteLineItem,
   type PaymentQuoteResponse,
-  type PaymentQuoteRequest,
 } from '../../api/paymentQuote';
 import { getUserFacingApiError } from '../../api/error';
 
@@ -66,10 +66,10 @@ type Props = {
   className?: string;
   localPreview?: boolean;
   invoiceMeasure?: InvoiceMeasure;
-  invoiceLine?: number;
+  invoiceContext?: InvoiceQuoteContext;
 };
 
-export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, className, localPreview = false, invoiceMeasure, invoiceLine }) => {
+export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, className, localPreview = false, invoiceMeasure, invoiceContext }) => {
   const [customsValue, setCustomsValue] = React.useState(localPreview ? '' : '100000');
   const [formula, setFormula] = React.useState(initialLocalInputs);
   const [manualDuty, setManualDuty] = React.useState('');
@@ -79,6 +79,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
   const [engineVolume, setEngineVolume] = React.useState('');
   const [categoryM1, setCategoryM1] = React.useState('');
   const [powerKw, setPowerKw] = React.useState('');
+  const [feeBasis,setFeeBasis] = React.useState<'unconfirmed'|'ordinary_single_line_import'>('unconfirmed');
   const [operationDate, setOperationDate] = React.useState('');
   const [country, setCountry] = React.useState('');
   const [quantity, setQuantity] = React.useState('');
@@ -87,7 +88,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
   >('unknown');
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [savedInputs, setSavedInputs] = React.useState<PaymentQuoteRequest>();
+  const [receipt, setReceipt] = React.useState<Receipt>();
   const [quote, setQuote] = React.useState<PaymentQuoteResponse | null>(null);
   const isLiveAnimalCode = /^010[2-5]\d{6}$/.test(hsCode.replace(/\D/g, ''));
 
@@ -99,6 +100,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
       return;
     }
     setLoading(true);
+    setReceipt(undefined);
     setError(null);
     try {
       const qty = quantity.trim().replace(',', '.');
@@ -117,7 +119,8 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
       }
       const payload = {
         hs_code: hsCode,
-        ...(vehicle && {operation_date: operationDate || null, vehicle_is_new: vehicleAge ? vehicleAge === 'new' : null,
+        ...(localPreview && {operation_date: operationDate || null, customs_fee_basis: feeBasis}),
+        ...(vehicle && {vehicle_is_new: vehicleAge ? vehicleAge === 'new' : null,
           engine_volume: engineVolume ? Number(engineVolume) : null,
           vehicle_category_m1: categoryM1 ? categoryM1 === 'm1' : null,
           engine_power_kw: power ? Number(power) : null}),
@@ -133,7 +136,12 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
       if (import.meta.env.DEV && result.warnings.length > 0) {
         console.warn('[SmartPayments]', result.warnings);
       }
-      if (localPreview) setSavedInputs(payload);
+      if (localPreview) {
+        const source: MeasureSource = formula.mode === 'percent' ? 'unused' : formula.measureConfirmed ? 'invoice' : 'manual';
+        const proof = invoiceContext ? await invoiceQuoteProof(invoiceContext, payload, source) : undefined;
+        setReceipt({format:'tariff.local-quote.v1',status:'Предварительный расчёт',invoice_line:invoiceContext?.line??null,
+          ...(invoiceContext && {invoice_ref:invoiceContext.reference,invoice_proof:proof,measure_source:source}),inputs:payload,result});
+      }
       setQuote(result);
     } catch (e: unknown) {
       setQuote(null);
@@ -141,7 +149,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
     } finally {
       setLoading(false);
     }
-  }, [hsCode, localPreview, formula, manualDuty, customsValue, currency, country, quantity, description, vehicle, operationDate, vehicleAge, engineVolume, categoryM1, powerKw, isLiveAnimalCode, liveAnimalBreedingStatus]);
+  }, [hsCode, localPreview, formula, manualDuty, customsValue, currency, country, quantity, description, vehicle, operationDate, feeBasis, invoiceContext, vehicleAge, engineVolume, categoryM1, powerKw, isLiveAnimalCode, liveAnimalBreedingStatus]);
 
   React.useEffect(() => {
     setQuote(null);
@@ -187,6 +195,14 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
                 <option value="CNY">CNY</option>
               </select>
             </label>
+            {localPreview && <>
+              <label className="block text-xs">Дата операции<input type="date" className="cc-input mt-1 block" value={operationDate} onChange={e=>setOperationDate(e.target.value)} /></label>
+              <label className="block text-xs">Основание для таможенного сбора<select className="cc-input mt-1 block" value={feeBasis}
+                onChange={e=>setFeeBasis(e.target.value as typeof feeBasis)}>
+                <option value="unconfirmed">Условия декларации не подтверждены</option>
+                <option value="ordinary_single_line_import">Обычный ввоз в РФ по п. 1 ПП № 1637. Одна товарная позиция, введена общая стоимость декларации</option>
+              </select></label>
+            </>}
             {localPreview && <LocalQuoteInputs data={formula} invoice={currency} set={next => { setQuote(null); setError(null); setFormula(next); }} source={invoiceMeasure} />}
             {localPreview && formula.mode !== 'specific' && <label className="block text-xs">
               <span className="mb-1 block font-medium text-slate-700">Ручная ставка пошлины, %</span>
@@ -220,7 +236,6 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
           {vehicle && <details className="mt-3">
             <summary className="cursor-pointer">Данные транспортного средства для проверки утилизационного сбора</summary>
             <div className="mt-2 grid gap-2 sm:grid-cols-3">
-              <label>Дата операции<input type="date" className="cc-input block" value={operationDate} onChange={e => setOperationDate(e.target.value)} /></label>
               <label>Состояние ТС по документам<select className="cc-input block" value={vehicleAge} onChange={e => setVehicleAge(e.target.value)}>
                 <option value="">Не указано</option><option value="new">Новое</option><option value="used">Бывшее в употреблении</option>
               </select></label>
@@ -301,6 +316,11 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
                               {' · '}<a className="underline" href={s.amendment_url} target="_blank" rel="noreferrer">Постановление №1713, п. 2</a>
                             </>}
                           </div>)}
+                        {localPreview && item.code === 'customs_fee' && (quote.sources ?? []).filter(s => s.component === item.code)
+                          .flatMap(s => [s.url, s.amendment_url]).filter((url,i,all): url is string => typeof url === 'string'
+                            && ['https://publication.pravo.gov.ru/document/0001202510250001','https://publication.pravo.gov.ru/document/0001202411290098'].includes(url)
+                            && all.indexOf(url) === i).map(url => <a className="mr-2 text-xs underline" key={url} href={url} target="_blank" rel="noreferrer">
+                              {url.endsWith('2510250001') ? 'ПП РФ № 1638' : 'ПП РФ № 1637'}</a>)}
                         {item.source.trim() ? (
                           <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
                             Источник: {item.source}
@@ -345,17 +365,8 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
             </table>
           </div>
 
-          {localPreview && savedInputs && <button type="button" className="cc-btn-secondary" onClick={() => {
-            const receipt = {format: 'tariff.local-quote.v1', status: 'Предварительный расчёт', invoice_line: invoiceLine ?? null,
-              inputs: savedInputs, result: quote};
-            const file = new Blob([JSON.stringify(receipt, null, 2) + '\n'], {type: 'application/json;charset=utf-8'});
-            const href = URL.createObjectURL(file);
-            const link = document.createElement('a');
-            link.href = href;
-            link.download = `Tariff-${quote.hs_code}-расчёт.json`;
-            link.click();
-            window.setTimeout(() => URL.revokeObjectURL(href), 1000);
-          }}>Сохранить предварительный расчёт (JSON)</button>}
+          {localPreview && receipt && <button type="button" className="cc-btn-secondary"
+            onClick={()=>saveQuoteFile(receipt,'Tariff-'+quote.hs_code+'-расчёт.json')}>Сохранить предварительный расчёт (JSON)</button>}
           {quote.warnings.length > 0 ? (
             <section aria-labelledby="payment-warnings-heading" className="space-y-2">
               <h4 id="payment-warnings-heading" className="text-sm font-semibold text-slate-800">
@@ -406,6 +417,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
       ) : loading ? (
         <p className="text-sm text-slate-500">Формирование расчёта платежей…</p>
       ) : null}
+      {localPreview && <LocalQuoteComparison context={invoiceContext} current={quote ? receipt : undefined}/>}
     </div>
   );
 };

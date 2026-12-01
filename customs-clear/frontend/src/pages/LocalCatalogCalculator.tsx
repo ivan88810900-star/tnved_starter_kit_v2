@@ -8,7 +8,7 @@ import { getUserFacingApiError } from '../api/error';
 import { SmartPaymentsBlock } from '../components/payments/SmartPaymentsBlock';
 
 type Selection = { draftId: string; line: number };
-type InvoiceSource = { code: string; quantity: number | null; unit: string; unit_price: string | null; line_total: string | null; currency: string | null };
+type InvoiceSource = { line_ref: string; code: string; quantity: number | null; unit: string; unit_price: string | null; line_total: string | null; currency: string | null };
 
 function readSelection(value: unknown): Selection | undefined {
   if (!value || typeof value !== 'object' || !('draftId' in value) || !('line' in value)) return;
@@ -66,7 +66,10 @@ function ProductPreview({ code, selection }: { code: string; selection?: Selecti
           </> : <p role="status">Загрузка строки…</p>}
       </section>}
       {detail.code === code && isRecoveredProduct(detail)
-        ? <SmartPaymentsBlock hsCode={code} description={detail.name} localPreview invoiceMeasure={invoice} invoiceLine={invoice ? selection?.line : undefined} />
+        ? <SmartPaymentsBlock hsCode={code} description={detail.name} localPreview invoiceMeasure={invoice} invoiceContext={invoice && selection ? {
+          line:selection.line, reference:invoice.line_ref,
+          endpoint:'/local-invoice/drafts/'+selection.draftId+'/lines/'+selection.line+'/quote-binding',
+        } : undefined} />
         : <p>Выберите конечную товарную позицию в справочнике.</p>}
     </>}
   </section>;

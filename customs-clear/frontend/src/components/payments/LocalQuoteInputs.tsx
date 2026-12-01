@@ -4,7 +4,7 @@ const units = { kg: 'кг', pcs: 'шт.', l: 'л', m2: 'м²', m3: 'м³', t: '�
 const modes = { percent: 'Процент от стоимости', specific: 'За единицу', combined_max: 'Процент, но не менее', combined_min: 'Процент, но не более', combined_add: 'Процент плюс сумма' } as const;
 type Mode = keyof typeof modes;
 type Unit = keyof typeof units;
-export type LocalInputs = { mode: Mode; unit: Unit; rateCurrency: string; amount: string; measure: string; fxDate: string; fx: Record<string, string> };
+export type LocalInputs = { mode: Mode; unit: Unit; measureConfirmed?: boolean; rateCurrency: string; amount: string; measure: string; fxDate: string; fx: Record<string, string> };
 export const initialLocalInputs: LocalInputs = { mode: 'percent', unit: 'kg', amount: '', rateCurrency: 'RUB', measure: '', fxDate: '', fx: {} };
 
 function numberField(value: string | undefined, label: string, positive: boolean) {
@@ -52,10 +52,10 @@ export function LocalQuoteInputs({data, invoice, set, source}: {data: LocalInput
       <label>Сумма за единицу<input className="cc-input block" inputMode="decimal" value={data.amount} onChange={e => change('amount', e.target.value)} /></label>
       <label>Валюта ставки<select className="cc-input block" value={data.rateCurrency} onChange={e => change('rateCurrency', e.target.value)}>
         {['RUB','USD','EUR','CNY'].map(c => <option key={c}>{c}</option>)}</select></label>
-      <label>Единица ставки<select className="cc-input block" value={data.unit} onChange={e => set({...data, unit: e.target.value as Unit, measure: ''})}>
+      <label>Единица ставки<select className="cc-input block" value={data.unit} onChange={e => set({...data, unit: e.target.value as Unit, measure: '', measureConfirmed:false})}>
         {Object.entries(units).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-      <label>Количество для ставки, {units[data.unit]}<input className="cc-input block" inputMode="decimal" value={data.measure} onChange={e => change('measure', e.target.value)} /></label>
-      {canUseQuantity && <button type="button" className="text-sm underline" onClick={() => change('measure', String(source?.quantity))}>
+      <label>Количество для ставки, {units[data.unit]}<input className="cc-input block" inputMode="decimal" value={data.measure} onChange={e => set({...data,measure:e.target.value,measureConfirmed:false})} /></label>
+      {canUseQuantity && <button type="button" className="text-sm underline" onClick={() => set({...data,measure:String(source?.quantity),measureConfirmed:true})}>
         {data.unit === 'kg' ? 'Подтвердить массу нетто' : 'Использовать количество из инвойса'} · {source?.quantity} {source?.unit}
       </button>}
     </>}

@@ -1,17 +1,21 @@
 """Protected invoice lines and catalog choices for the local pilot only."""
+import hashlib
+import hmac
 import io
+import json
 import math
 from threading import Lock
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, UploadFile
 from openpyxl import Workbook
 from pydantic import BaseModel, Field, StringConstraints
 
-from ..local_pilot_payments import pilot_catalog_reader
+from .auth import SECRET_KEY
+from ..local_pilot_payments import LocalQuoteRequest, pilot_catalog_reader
 from ..security import require_authenticated_user
 from ..services.declaration_draft_service import normalize_declaration_line
 from ..services.extractor import extract_invoice_and_packing_from_files
@@ -27,6 +31,17 @@ class TextLine(BaseModel):
 class TreeAnswers(BaseModel):
     clarification: Annotated[str, StringConstraints(strip_whitespace=True, max_length=250)] = ""
     answers: list[Annotated[str, Field(pattern=r"^[0-9a-f]{24}$")]] = Field(default_factory=list, max_length=24)
+
+
+class InvoiceQuoteBinding(BaseModel):
+    inputs: LocalQuoteRequest
+    measure_source: Literal["invoice", "manual", "unused"]
+    proof: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+
+
+def _proof(values) -> str:
+    data = json.dumps(values, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    return hmac.new(SECRET_KEY.encode(), data.encode(), hashlib.sha256).hexdigest()
 
 
 class ExplicitChoice(TreeAnswers):
@@ -107,16 +122,39 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
     def restore(draft_id: str, owner: str = owner_dep):
         return drafts.read(owner, draft_id)
 
-    @router.get("/{draft_id}/lines/{line}/handoff")
-    def handoff(draft_id: str, line: int, response: Response, code: str = Query(pattern=r"^[0-9]{10}$"), owner: str = owner_dep):
+    def checked_line(owner, draft_id, line, code):
         item = drafts.line(owner, draft_id, line)
         if item["selected_code"] != code:
             raise HTTPException(409, "Выбор кода для этой строки отсутствует или изменился. Откройте инвойс ещё раз.")
+        return item, _proof(["tariff.invoice.line.v1", owner, draft_id, line, item])
+
+    @router.get("/{draft_id}/lines/{line}/handoff")
+    def handoff(draft_id: str, line: int, response: Response, code: str = Query(pattern=r"^[0-9]{10}$"), owner: str = owner_dep):
+        item, reference = checked_line(owner, draft_id, line, code)
         response.headers["Cache-Control"] = "private, no-store"
         source_confirmed = item["quantity_confirmed_source"] == 1
-        return {"code": code, "quantity": item["quantity"] if source_confirmed else None,
+        return {"code": code, "line_ref": reference, "quantity": item["quantity"] if source_confirmed else None,
                 "unit": item["unit"] if source_confirmed else "",
                 **{key: item[key] for key in ("unit_price", "line_total", "currency")}}
+
+    @router.post("/{draft_id}/lines/{line}/quote-binding")
+    def bind_quote(draft_id: str, line: int, body: InvoiceQuoteBinding, response: Response, owner: str = owner_dep):
+        inputs = body.inputs
+        item, reference = checked_line(owner, draft_id, line, inputs.hs_code)
+        if bool(inputs.formula) != (body.measure_source != "unused"):
+            raise HTTPException(422, "Сверьте источник количества и форму ставки.")
+        if body.measure_source == "invoice":
+            units = {"шт": "pcs", "шт.": "pcs", "pcs": "pcs", "кг": "kg", "kg": "kg", "т": "t", "t": "t",
+                     "л": "l", "l": "l", "м2": "m2", "м²": "m2", "m2": "m2", "м3": "m3", "м³": "m3", "m3": "m3"}
+            quantity = inputs.net_weight_kg if inputs.formula.unit == "kg" else inputs.extra_quantity
+            if (item["quantity_confirmed_source"] != 1 or not quantity or quantity != item["quantity"]
+                    or units.get(item["unit"].strip().lower()) != inputs.formula.unit):
+                raise HTTPException(422, "Единица или количество расходятся с исходной строкой инвойса.")
+        proof = _proof(["tariff.invoice.quote.v1", reference, body.measure_source, inputs.model_dump(mode="json", exclude_unset=True)])
+        if body.proof is not None and not hmac.compare_digest(proof, body.proof):
+            raise HTTPException(409, "Квитанция относится к другой строке или её исходные данные изменены.")
+        response.headers["Cache-Control"] = "private, no-store"
+        return {"line_ref": reference, "proof": proof}
 
     @router.get("/{draft_id}/export.xlsx")
     def export(draft_id: str, owner: str = owner_dep):
