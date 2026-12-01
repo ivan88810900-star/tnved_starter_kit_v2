@@ -225,6 +225,17 @@ class LocalQuoteInputTests(unittest.TestCase):
             self.assertEqual(result.line_items, [])
             self.assertIsNone(result.total_payable_rub)
             self.assertFalse(detail["verified_rate"])
+        second_rate = {**rate, "hs_code":"8703231100", "page_number":28,
+                       "original_duty_text":rate["original_duty_text"].replace("0,6","0,79"),
+                       "display":{**rate["display"], "text":rate["display"]["text"].replace("0,6","0,79")}}
+        other_req = LocalQuoteRequest(**{**req.model_dump(),"hs_code":"8703231100","engine_volume":2000,"customs_value":1200000})
+        other_result = PaymentQuoteResponse(hs_code=other_req.hs_code, status="REVIEW_REQUIRED", customs_value_rub=1200000, invoice_currency="RUB")
+        compare_motorhome_alternatives(other_req, other_result, second_rate)
+        self.assertEqual(other_result.sources[0]["lower_rub"], "158000.00")
+        self.assertEqual(other_result.sources[0]["volume_floor_rub"], "158000.00")
+        self.assertTrue(other_result.sources[0]["url"].endswith("#page=28"))
+        with self.assertRaises(HTTPException):
+            compare_motorhome_alternatives(other_req, other_result, rate)
         for change in ({"pdf_sha256":"0"*64},{"original_duty_text":rate["original_duty_text"].replace("0,6","0,7")},
                        {"display":{**rate["display"],"note":"1)"}},{"display":{**rate["display"],"text":"15 %"}}):
             with self.subTest(change=change), self.assertRaises(HTTPException) as unavailable:

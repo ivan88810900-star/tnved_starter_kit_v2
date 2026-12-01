@@ -41,15 +41,15 @@ const invoiceUnits: Record<string, Unit> = {
   'л': 'l', l: 'l', 'м2': 'm2', 'м²': 'm2', m2: 'm2', 'м3': 'm3', 'м³': 'm3', m3: 'm3',
 };
 
-export function LocalQuoteInputs({data, invoice, set, source, allowMotorhome}: {data: LocalInputs; invoice: string; set: (next: LocalInputs) => void; source?: InvoiceMeasure; allowMotorhome?: boolean}) {
+export function LocalQuoteInputs({data, invoice, set, source, motorhomeRange}: {data: LocalInputs; invoice: string; set: (next: LocalInputs) => void; source?: InvoiceMeasure; motorhomeRange?: string}) {
   const canUseQuantity = source?.quantity != null && Number.isFinite(source.quantity) && source.quantity > 0
     && invoiceUnits[source.unit.trim().toLowerCase()] === data.unit;
   const change = <K extends keyof LocalInputs>(key: K, value: LocalInputs[K]) => set({...data, [key]: value});
   return <>
     <label>Форма ручной ставки<select className="cc-input block" value={data.mode} onChange={e => change('mode', e.target.value as Mode)}>
-      {Object.entries(modes).filter(([key]) => key !== 'motorhome' || allowMotorhome).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      {Object.entries(modes).filter(([key]) => key !== 'motorhome' || motorhomeRange).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
     </select></label>
-    {data.mode === 'motorhome' && <p className="text-xs sm:col-span-2">Для одного нового автомобиля с искровым ДВС, оборудованного для проживания. Введите количество 1, рабочий объём от 1 001 до 1 500 см³ и курс евро на дату операции. Сравнение справочное.</p>}
+    {data.mode === 'motorhome' && <p className="text-xs sm:col-span-2">Для одного нового автомобиля с искровым ДВС, оборудованного для проживания. Введите количество 1, рабочий объём {motorhomeRange} см³ и курс евро на дату операции. Сравнение справочное.</p>}
     {data.mode !== 'percent' && data.mode !== 'motorhome' && <>
       <label>Сумма за единицу<input className="cc-input block" inputMode="decimal" value={data.amount} onChange={e => change('amount', e.target.value)} /></label>
       <label>Валюта ставки<select className="cc-input block" value={data.rateCurrency} onChange={e => change('rateCurrency', e.target.value)}>

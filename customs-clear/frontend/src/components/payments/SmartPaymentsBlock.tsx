@@ -74,6 +74,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
   const [formula, setFormula] = React.useState(initialLocalInputs);
   const [manualDuty, setManualDuty] = React.useState('');
   const [currency, setCurrency] = React.useState('RUB');
+  const motorhomeRange = hsCode === '8703221091' ? '1 001–1 500' : hsCode === '8703231100' ? '1 501–3 000' : undefined;
   const vehicle = localPreview && /^87(?:0[1-5]|11)/.test(hsCode);
   const [vehicleAge, setVehicleAge] = React.useState('');
   const [engineVolume, setEngineVolume] = React.useState('');
@@ -166,7 +167,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
   React.useEffect(() => {
     setQuote(null);
     setError(null);
-    if (hsCode !== '8703221091') setFormula(current => current.mode === 'motorhome' ? initialLocalInputs : current);
+    if (!motorhomeRange) setFormula(current => current.mode === 'motorhome' ? initialLocalInputs : current);
     if (!localPreview) void loadQuote();
   }, [hsCode, localPreview]); // eslint-disable-line react-hooks/exhaustive-deps -- пересчёт при смене кода
 
@@ -216,7 +217,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
               </select></label>
               {feeBasis === 'annex1_single_line_import' && <p className="text-xs sm:col-span-2">Подтвердите по документам коммерческий ввоз в РФ по обычной декларации на товары. Для случаев пунктов 8–10 выберите другую процедуру.</p>}
             </>}
-            {localPreview && <LocalQuoteInputs data={formula} invoice={currency} set={next => { setQuote(null); setError(null); setFormula(next); }} source={invoiceMeasure} allowMotorhome={hsCode === '8703221091'} />}
+            {localPreview && <LocalQuoteInputs data={formula} invoice={currency} set={next => { setQuote(null); setError(null); setFormula(next); }} source={invoiceMeasure} motorhomeRange={motorhomeRange} />}
             {localPreview && !['specific','motorhome'].includes(formula.mode) && <label className="block text-xs">
               <span className="mb-1 block font-medium text-slate-700">Ручная ставка пошлины, %</span>
               <input inputMode="decimal" value={manualDuty} onChange={e => setManualDuty(e.target.value)}
@@ -422,7 +423,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
               </dl>
               <p className="mt-1 text-xs">Справочно. Применимость ставки на дату операции требует подтверждения.{' '}
                 {typeof s.url === 'string' && s.url.startsWith('https://eec.eaeunion.org/') &&
-                  <a className="underline" href={s.url} target="_blank" rel="noreferrer">ЕТТ, группа 87, стр. 27</a>}</p>
+                  <a className="underline" href={s.url} target="_blank" rel="noreferrer">ЕТТ, группа 87, стр. {String(s.page)}</a>}</p>
             </section>)}
 
           {quote.assumptions.length > 0 ? (

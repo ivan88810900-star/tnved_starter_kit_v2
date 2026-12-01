@@ -48,6 +48,10 @@ class LocalDutyFormula(BaseModel):
         return str(self.percent).removesuffix(".0").replace(".", ",") + f" % {join} {amount}"
 
 
+# Chapter 87, the two new spark-ignition motorhome leaves. Bounds in cm³ are (lower, upper].
+_MOTORHOME_ROWS = {"8703221091": (1000, 1500, 27), "8703231100": (1500, 3000, 28)}
+
+
 class LocalQuoteRequest(PaymentQuoteRequest):
     compare_motorhome_duty: bool = Field(default=False, strict=True)
     customs_fee_basis: Literal[
@@ -82,10 +86,12 @@ class LocalQuoteRequest(PaymentQuoteRequest):
         if self.formula:
             required.add(self.formula.currency)
         if self.compare_motorhome_duty:
-            if self.hs_code.replace(" ", "") != "8703221091" or self.vehicle_is_new is not True or self.quantity != 1:
-                raise ValueError("Для сравнения укажите один новый автомобиль для проживания с кодом 8703 22 109 1")
-            if self.engine_volume is None or not 1000 < self.engine_volume <= 1500:
-                raise ValueError("Для этой позиции нужен документированный объём двигателя свыше 1000 и не более 1500 см³")
+            scope = _MOTORHOME_ROWS.get(self.hs_code.replace(" ", ""))
+            if scope is None or self.vehicle_is_new is not True or self.quantity != 1:
+                raise ValueError("Для сравнения укажите один новый автомобиль для проживания в проверенной позиции ЕТТ")
+            lower, upper, _ = scope
+            if self.engine_volume is None or not lower < self.engine_volume <= upper:
+                raise ValueError(f"Для этой позиции нужен документированный объём двигателя свыше {lower} и не более {upper} см³")
             if self.vehicle_powertrain not in {"unknown", "combustion"}:
                 raise ValueError("Для этой позиции требуется только поршневой ДВС с искровым зажиганием")
             if self.formula is not None or self.duty_rate is not None:
@@ -284,9 +290,11 @@ def describe_vehicle_fee(req: LocalQuoteRequest, result: PaymentQuoteResponse, g
 def compare_motorhome_alternatives(req: LocalQuoteRequest, result: PaymentQuoteResponse, rate: dict | None) -> None:
     """Show both arithmetic alternatives, keeping them out of payable duty and downstream taxes."""
     display = (rate or {}).get("display") or {}
-    if (not rate or rate["hs_code"] != "8703221091" or rate.get("legal_status") != "UNVERIFIED"
+    code = result.hs_code
+    scope = _MOTORHOME_ROWS.get(code)
+    if (not scope or not rate or rate.get("hs_code") != code or rate.get("legal_status") != "UNVERIFIED"
             or rate.get("pdf_sha256") != "4c705ac9b62fd54b57ff40bb6aa88c17e2109a3bf3d00e706ded973e74071016"
-            or rate.get("page_number") != 27 or display.get("unit") != "шт" or display.get("note") or display.get("limitation")):
+            or rate.get("page_number") != scope[2] or display.get("unit") != "шт" or display.get("note") or display.get("limitation")):
         raise HTTPException(503, "Нужна проверенная строка сохранённой редакции ЕТТ для сравнения сумм.")
     number = r"(\d+(?:,\d+)?)"
     match = re.fullmatch(number + r" %, либо " + number + r" %, но не менее " + number
@@ -305,7 +313,7 @@ def compare_motorhome_alternatives(req: LocalQuoteRequest, result: PaymentQuoteR
     second = max(second_percent_amount, volume_floor)
     # Compare unrounded values. Two decimal places are only for display and the receipt.
     result.sources.append({"component": "motorhome_duty_comparison", "name": "Сравнение по строке ЕТТ",
-        "url": rate["source_url"] + "#page=27", "pdf_sha256": rate["pdf_sha256"], "page": rate["page_number"],
+        "url": rate["source_url"] + f"#page={rate[\'page_number\']}", "pdf_sha256": rate["pdf_sha256"], "page": rate["page_number"],
         "rate_text": display["text"], "legal_status": rate["legal_status"], "verified_rate": False,
         "first_rub": format(first, ".2f"), "second_percent_rub": format(second_percent_amount, ".2f"),
         "volume_floor_rub": format(volume_floor, ".2f"), "second_rub": format(second, ".2f"),
