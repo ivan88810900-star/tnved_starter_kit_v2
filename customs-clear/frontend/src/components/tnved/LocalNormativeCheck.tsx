@@ -21,6 +21,10 @@ type Reply = { items: { normative_block: Block }[] };
 
 export function LocalNormativeCheck({ code }: { code: string }) {
   const [description, setDescription] = useState('');
+  const ceramicTableware = /^(6911|691200)/.test(code);
+  const ceramicArt = /^(6913|6914)/.test(code);
+  const glassTableware = code.startsWith('7013');
+  const tablewareCode = ceramicTableware || ceramicArt || glassTableware;
   const [tablewareUse, setTablewareUse] = useState('unknown');
   const [age, setAge] = useState('unknown');
   const isBook = code === '4901990000' || code === '4903000000';
@@ -58,7 +62,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     setMessage('');
     try {
       const { data } = await api.post<Reply>('/non_tariff/normative-block', { items: [{ hs_code: code, description: description.trim(), operation_direction: direction, operation_date: operationDate || null,
-        ...(code.startsWith('7013') && { tableware_use: tablewareUse, tableware_age: age }),
+        ...(tablewareCode && { tableware_use: tablewareUse, tableware_age: age }),
         ...(apparelCode && {apparel_audience: audience, apparel_kind: kind, apparel_layer: showLayer ? layer : 'unknown',
           apparel_age_months: audience === 'child' && months !== '' ? Number(months) : null}),
         ...(isCottonTwill && { textile_use: textileUse, textile_stage: textileStage, textile_release_date: textileDate || null }),
@@ -78,7 +82,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     } finally {
       setBusy(false);
     }
-  }, [code, description, direction, operationDate, country, documentType, documentNumber, tablewareUse, age, apparelCode, audience, kind, showLayer, layer, months, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
+  }, [code, description, direction, operationDate, country, documentType, documentNumber, tablewareCode, tablewareUse, age, apparelCode, audience, kind, showLayer, layer, months, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
 
   useEffect(() => {
     if (!needsLogin) return;
@@ -170,11 +174,22 @@ export function LocalNormativeCheck({ code }: { code: string }) {
       </label>
       {!ageValid && <p role="alert">Укажите целое число от 0 до 18 или оставьте поле пустым.</p>}
     </fieldset>}
-    {code.startsWith('7013') && <fieldset className="space-y-2" disabled={busy}>
+    {tablewareCode && <fieldset className="space-y-2" disabled={busy}>
       <label className="block">Назначение по маркировке изготовителя
         <select className="cc-input mt-1 block" value={tablewareUse} onChange={e => { setTablewareUse(e.target.value); setAge('unknown'); clearAssessment(); }}>
           <option value="unknown">Не указано</option>
-          <option value="child_food_glass">Детская стеклянная посуда для еды или питья</option>
+          {ceramicTableware && <>
+            <option value="adult_ceramic_food">Столовая или кухонная пищевая керамическая посуда для взрослых</option>
+            <option value="child_food_ceramic">Детская пищевая керамическая посуда</option>
+          </>}
+          {(ceramicTableware || ceramicArt) && <option value="food_decorative_ceramic">Подарочное или декоративное керамическое изделие для пищевых продуктов</option>}
+          {(ceramicTableware || code.startsWith('6914')) && <option value="adult_artistic_ceramic">Художественная пищевая керамическая посуда или стопки для взрослых</option>}
+          {glassTableware && <>
+            <option value="child_food_glass">Детская стеклянная посуда для еды или питья</option>
+            <option value="heat_resistant_colorless_glass">Хозяйственная посуда из бесцветного жаростойкого стекла</option>
+            <option value="glass_ceramic_cookware">Хозяйственная посуда из ситалла</option>
+          </>}
+          <option value="non_food">Изделие без пищевого назначения</option>
           {code === '7013371000' && <option value="child_drinking_cup">Изготовитель подтвердил назначение детской чашки, поильника или аналогичного изделия для питья</option>}
         </select>
       </label>
@@ -183,7 +198,8 @@ export function LocalNormativeCheck({ code }: { code: string }) {
           <option value="unknown">Возраст не указан</option>
           <option value="under_3">До 3 лет</option>
           <option value="exactly_3">Ровно 3 года</option>
-          <option value="over_3">Старше 3 лет, включая подростков</option>
+          <option value="over_3">Дети старше 3 лет, включая подростков</option>
+          <option value="adult">Для взрослых</option>
         </select>
       </label>}
     </fieldset>}
