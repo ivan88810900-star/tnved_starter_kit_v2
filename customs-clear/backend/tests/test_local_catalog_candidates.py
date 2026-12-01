@@ -16,6 +16,45 @@ from tests.support_auth import login_admin, login_declarant
 
 
 class CatalogCandidatesTests(unittest.TestCase):
+    def test_confirmed_category_keeps_conditions_and_rejects_an_accessory(self):
+        category = "Светильники настольные"
+        rows = [
+            ("1100000101", "фонари", ["Группа", "Светильники", "Переносные приборы", "фонари"]),
+            ("1100000102", "до предела", ["Группа", "Светильники", category, "до предела"]),
+            ("1100000103", "прочие", ["Группа", "Светильники", category, "прочие"]),
+        ]
+        index = CatalogCandidateIndex(rows, _positive_label)
+        found, _, _ = find_candidates(None, "фонарь", category, index)
+        self.assertEqual([r["code"] for r in found], [x[0] for x in rows[1:]])
+        self.assertTrue(all(r["needs_branch"] for r in found))
+        self.assertEqual(len(narrow_candidates(found, [])[1]["options"]), 2)
+        for accessory in ("деталь фонаря", "ручка для фонаря"):
+            self.assertEqual(index.confirmed_branch(accessory, category), [])
+
+    def test_purpose_conflict_and_related_article_cannot_replace_original_subject(self):
+        category, name = "Мебель деревянная типа спальной", "замки, предназначенные для установки в мебели"
+        index = CatalogCandidateIndex([
+            ("1100000101", "шкафы", ["Группа", "Мебель", "Офисная мебель", "шкафы"]),
+            ("1100000102", "прочая", ["Группа", "Мебель", category, "прочая"]),
+            ("2200000101", name, ["Группа", "Замки и ключи", name]),
+        ], _positive_label)
+        self.assertEqual(index.confirmed_branch("шкаф для кухни", category), [])
+        self.assertEqual(index.confirmed_branch("шкаф для ванной", category), [])
+        for detail in (name, "замки, используемые в мебели"):
+            for wrong in ("ключ от мебельного замка", "замок автомобильный", "ручка для шкафа"):
+                self.assertEqual(index.confirmed_branch(wrong, detail), [])
+            self.assertEqual([r["code"] for r in index.confirmed_branch("мебельный замок", detail)], ["2200000101"])
+
+    def test_direct_material_shared_with_a_deeper_parent_keeps_each_alternative(self):
+        title, feature = "Рамки настенные", "из алюминия"
+        rows = [("1100000101", feature, ["Группа", title, "с узором", "с ручной отделкой", feature]),
+                ("1100000102", feature, ["Группа", title, "прочие", feature]),
+                ("1100000103", "из дерева", ["Группа", title, "прочие", "из дерева"])]
+        index = CatalogCandidateIndex(rows, _positive_label)
+        found, _, _ = find_candidates(None, title, feature, index)
+        self.assertEqual([row["code"] for row in found], [r[0] for r in rows[:2]])
+        self.assertTrue(all(r["needs_branch"] for r in found))
+
     def test_synonyms_need_positive_catalog_wording(self):
         rows = [
             ("8471300000", "вычислительные машины портативные", ["Группа", "машины вычислительные", "вычислительные машины портативные"]),

@@ -226,7 +226,11 @@ def find_candidates(store: TnvedRecoveryStore, description: str, clarification: 
     subject_text = _GOVERNED_NOTEBOOK.sub(" ", source_text)
     mentions_notebook_as_use = source_text != subject_text and not _names_notebook(description)
     source_terms = _terms(subject_text)
-    answer_terms = _terms(clarification)
+    # In a locative statement "X, used in Y", the product and the actual
+    # relation "in Y" carry the classification facts. The source may say
+    # "intended for installation in Y"; keep the locative check below.
+    purpose_text = re.sub(r"\b(?:используем|применяем)[а-я]*\s+(?=в(?:о)?\s+)", "", _search_text(clarification))
+    answer_terms = _terms(purpose_text)
     is_notebook = _names_notebook(description) or (not mentions_notebook_as_use and _names_notebook(clarification))
     cover = ("обложк" in source_terms and mentions_notebook_as_use) or _cover_product_label(description)
     notice = _description_notice(description) or _description_notice(clarification)
@@ -252,11 +256,16 @@ def find_candidates(store: TnvedRecoveryStore, description: str, clarification: 
                 return [], False, PRODUCT_KIND_QUESTION
             matches, truncated = index.search(clarification + " " + description)
             return matches, truncated, None if matches else PRODUCT_KIND_QUESTION
+        branch = index.confirmed_branch(description, clarification)
+        if branch is not None:
+            return branch, False, None if branch else PRODUCT_KIND_QUESTION
         # Preserve the established relation/negation checks for explicit tree phrases.
         if not clarification or not re.search(r"\b(?:в|во|кроме|исключая)\b", _search_text(clarification)):
             if not clarification:
                 matches, truncated = index.search(description)
                 if matches:
+                    if index.needs_branch_choice(description, matches):
+                        matches = [{**m, "needs_branch": True} for m in matches]
                     return matches, truncated, None
             elif index.search(description)[0]:
                 matches, truncated = index.search(description + " " + clarification, within_title=description)

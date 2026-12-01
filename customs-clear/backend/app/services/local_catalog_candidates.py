@@ -80,6 +80,28 @@ def _material_roles(label: str):
     return roles
 
 
+_USE_CLAUSE = re.compile(r",?\s+(?:используем[а-я]*|применяем[а-я]*|предназначенн[а-я]* для установки)\s+(?=во?\s)")
+
+
+def _word_forms(word: str) -> set[str]:
+    stem = _stem(word)
+    forms = {stem}
+    # Inflection can drop a fleeting vowel, and a noun can become a
+    # relational adjective: замок/замки, мебель/мебельный, кухня/кухонный.
+    if len(stem) >= 4 and stem.endswith(("ок", "ек", "ец")):
+        forms.add(stem[:-2] + stem[-1])
+    if stem.endswith("ьн"):
+        forms.add(stem[:-2])
+    if stem.endswith("онн"):
+        forms.add(stem[:-3] + "н")
+    return forms
+
+
+def _subject_words(phrase: str) -> list[str]:
+    main = re.split(r"[(),;]|\b(?:для|из|в|во|на|с|со|от|под)\b", phrase.casefold(), maxsplit=1)[0]
+    return [w for w in _words(main) if not _ADJECTIVE.search(w)]
+
+
 class CatalogCandidateIndex:
     """A process-local posting list derived solely from terminal nodes of the pinned SQLite."""
 
@@ -89,6 +111,9 @@ class CatalogCandidateIndex:
         self.sources = {}
         self.trade_branches = {}
         self.named_headings = defaultdict(list)
+        self.categories = defaultdict(list)
+        self.named_purposes = defaultdict(list)
+        self.heading_subjects = defaultdict(set)
         self.qualifiers = set()
         self.postings = defaultdict(dict)
         label_words = lru_cache(maxsize=None)(lambda label: set(map(_stem, _words(positive_label(label)))))
@@ -105,8 +130,19 @@ class CatalogCandidateIndex:
             title = _specific_title(label)
             if title:
                 self.titles[title].append(document)
+                purpose = _USE_CLAUSE.sub(" ", title)
+                if purpose != title:
+                    self.named_purposes[purpose].append(document)
             elif _qualifier(_normalize_title(label)):
                 self.qualifiers.add(_normalize_title(label))
+            for name in dict.fromkeys(path[1:-1]):
+                category = _specific_title(name)
+                if category:
+                    self.categories[category].append(document)
+            for name in path[1:]:
+                subject = _subject_words(positive_label(name))
+                if subject:
+                    self.heading_subjects[code[:4]].update(_word_forms(subject[0]))
             for depth, name in enumerate(path[1:], 1):
                 # Closer labels are stronger evidence. Mark names from broad
                 # enumerations below short, dedicated labels at the same depth.
@@ -281,6 +317,74 @@ class CatalogCandidateIndex:
                                "evidence": [f"{' '.join(matched)} → {label.rstrip(':')}", *required]})
             return result
         return None
+
+    def needs_branch_choice(self, description: str, matches: list[dict]) -> bool:
+        words = _words(description)
+        if len(matches) < 2 or not words:
+            return False
+        # A general product name can cross headings. A bare set or assembly
+        # does not establish the distinguishing contents of its individual leaves.
+        return words[0] in _GENERIC or (len(words) == 1 and len({m["code"][:4] for m in matches}) > 1)
+
+    def confirmed_branch(self, description: str, clarification: str) -> list[dict] | None:
+        """Resolve an official category or shared leaf qualifier without guessing its child."""
+        wanted = _normalize_title(clarification)
+        if not wanted:
+            return None
+        categories = self.categories.get(wanted, ())
+        titles = self.titles.get(wanted) or self.named_purposes.get(_USE_CLAUSE.sub(" ", wanted), ())
+        if categories or titles:
+            original = _subject_words(description)
+            if not original:
+                return []
+            subject = original[0]
+            forms = _word_forms(subject)
+            pool = []
+            for d in dict.fromkeys([*categories, *titles]):
+                row = self.rows[d]
+                if d in titles:
+                    name = _subject_words(self.positive_label(row["label"]))
+                    named = bool(name and forms & _word_forms(name[0]))
+                else:
+                    named = subject not in _GENERIC and bool(forms & self.heading_subjects[row["code"][:4]])
+                if not named:
+                    continue
+                # An express different use or material cannot be overwritten
+                # by a later category. Unknown wording asks for clarification.
+                available = {form for label in row["path"][1:] for w in _words(self.positive_label(label))
+                             for form in _word_forms(w)}
+                if all(w == subject or _word_forms(w) & available for w in _words(description)):
+                    pool.append(d)
+            if categories:
+                specific = []
+                for d in pool:
+                    path = self.rows[d]["path"]
+                    if d not in categories:
+                        continue
+                    level = next(i for i, label in enumerate(path) if _normalize_title(label) == wanted)
+                    if any(forms & _word_forms(word) for label in path[level + 1:]
+                           for word in _subject_words(self.positive_label(label))[:1]):
+                        specific.append(d)
+                if specific:
+                    pool = specific
+            return [{**self.rows[d], "needs_branch": len(pool) > 1 or d in categories,
+                     "evidence": [subject, clarification]} for d in pool]
+
+        if wanted not in self.qualifiers:
+            return None
+        # Two identical material leaves under different parent conditions can
+        # both match. A deeper parent by itself is no reason to discard one.
+        product, _ = self.search(description)
+        headings = {r["code"][:4] for r in product}
+        if not headings:
+            return None
+        words = _words(description)
+        product_hits = [self._evidence(w, True) for w in words]
+        matches = [r for d, r in enumerate(self.rows) if r["code"][:4] in headings
+                   and _normalize_title(r["label"]) == wanted and all(d in hits for hits in product_hits)]
+        if len(matches) < 2:
+            return None
+        return [{**r, "needs_branch": True, "evidence": [description, clarification]} for r in matches]
 
     def search(self, text: str, limit: int=40, *, within_title: str = "") -> tuple[list[dict],bool]:
         text = _IDENTIFIERS.sub(" ",text)
