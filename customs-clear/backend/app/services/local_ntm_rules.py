@@ -264,9 +264,91 @@ def _apparel_review(code, matches, direction, operation, audience, kind, layer, 
     return review
 
 
+_ELECTRICAL_KINDS = {
+    "8471300000": "personal_computer", "8508110000": "household_vacuum", "8517620009": "network_router",
+}
+_RADIO_PROCEDURE = "https://eec.eaeunion.org/upload/medialibrary/794/vtlhhj3e8kox3rzx6gxxz3uue8ux8mos/PR15_68.pdf"
+_CRYPTO_PROCEDURE = "https://eec.eaeunion.org/upload/medialibrary/299/6km9eqf2eu90b49t2r69612x2eean220/pr9_69.pdf"
+
+
+def _electrical_review(code, matches, direction, operation, kind, scope, supply, radio, crypto):
+    if code not in _ELECTRICAL_KINDS:
+        return None
+    questions, routes = [], []
+    limits = ["Сверка относится к опубликованным редакциям и торговле с третьими странами. Проверьте процедуру, редакцию на дату и модель. Документы конкретной поставки и записи реестров не проверены."]
+    review = {"status": "NEEDS_FACTS", "questions": questions, "routes": routes, "limitations": limits}
+    if kind != _ELECTRICAL_KINDS[code]:
+        questions.append("Уточните фактический вид изделия и сопоставьте его с выбранной конечной позицией.")
+    if direction not in {"import", "export"}:
+        questions.append("Уточните направление перемещения через границу ЕАЭС.")
+    if not operation or operation > "2026-12-01":
+        questions.append("Укажите дату операции в границах изученных источников по 01.12.2026. Для более поздней даты проверьте изменения.")
+    if questions:
+        return review
+    if direction == "import":
+        if scope != "new_finished":
+            questions.append("Уточните новое самостоятельное потребительское назначение. Для бывшей в употреблении продукции, компонентов и специальных изделий проверьте исключения в примечании 2 каждого перечня.")
+        elif operation < "2023-04-16":
+            questions.append("До 16.04.2023 применялась другая редакция импортных перечней № 2 и № 91.")
+        elif kind == "network_router":
+            questions.append("Для маршрутизатора в этой выборке нет подтверждённой строки по ТР ТС 004/020. Уточните его назначение и состав поставки.")
+        else:
+            for row in matches:
+                if row.get("electrical_kind") != kind:
+                    continue
+                low = row["edition_id"] == "29.pdf"
+                if low and supply not in {"ac_in_range", "dc_in_range"}:
+                    if supply == "outside_range":
+                        limits.append("Входное напряжение самого изделия вне диапазона ТР ТС 004/2011. Характеристики отдельного сетевого адаптера и его комплектность проверяются отдельно.")
+                    else:
+                        questions.append("Какое номинальное напряжение на входе самого изделия? Для ТР ТС 004/2011 диапазон 50–1000 В AC или 75–1500 В DC включительно. Сетевой адаптер проверяется отдельно.")
+                    continue
+                regulation = "004/2011" if low else "020/2011"
+                routes.append({"rule_id": row["id"], "label": f"ТР ТС {regulation} — сертификат соответствия",
+                               "condition": row["description"] + ". " + row["conditions"] + " " + row["exceptions"],
+                               "locator": row["locator"], "source_url": row["source_url"]})
+    else:
+        limits.append("При вывозе импортные перечни по ТР и порядок ввоза РЭС не применяются к этому направлению. Раздел 2.19 предусматривает также вывоз.")
+    if operation < "2025-08-09":
+        questions.append("Для РЭС и шифрования требуется историческая сверка процедуры. Комплект с изменением № 68 к приложению 15 используется с 09.08.2025.")
+        review["status"] = "CONDITIONAL_ROUTE" if routes else "EDITION_REVIEW"
+        return review
+
+    if direction == "import":
+        if radio == "present":
+            routes.append({"rule_id": "eec30-216-radio-module", "label": "РЭС — проверить порядок ввоза",
+                           "condition": "Установите назначение и модель передающего или приёмного модуля. Примечание 2 охватывает встроенное РЭС независимо от кода готового товара. Сопоставьте диапазон, мощность и условия исключений приложения 2. Сведения в едином реестре РЭС, лицензия или заключение зависят от процедуры и параметров.",
+                           "locator": "Раздел 2.16, поз. 2 и прим. 1–2; приложение 15 к № 30, пп. 3–10, приложение 2 в редакции № 68",
+                           "source_url": _RADIO_PROCEDURE})
+        elif radio != "absent":
+            questions.append("Есть ли по документации радиоприёмник или передатчик, в том числе встроенный? Уточните модель, диапазон и мощность.")
+    if crypto == "present":
+        number = {"personal_computer": 4, "network_router": 9}.get(kind)
+        row = next((r for r in matches if r.get("crypto_position") == number and number is not None), None)
+        if row:
+            routes.append({"rule_id": row["id"], "label": "Шифрование — проверить категорию и порядок оформления",
+                           "condition": "Сопоставьте модель, функцию и категорию по приложению 9. Для предусмотренных им категорий проверяют сведения о зарегистрированной нотификации. В других случаях проверяют лицензию, заключение либо исключение по процедуре. Наличие функции не подтверждает регистрацию.",
+                           "locator": row["locator"] + "; приложение 9 к № 30, пп. 3–8 и приложения 3–4",
+                           "source_url": row["source_url"], "regulation_url": _CRYPTO_PROCEDURE,
+                           "regulation_locator": "Положение о ввозе и вывозе шифровальных средств"})
+        else:
+            questions.append("У готового изделия в выбранной строке раздела 2.19 совпадения нет. Идентифицируйте компонент с шифрованием, его характеристики и соответствующую позицию.")
+    elif crypto != "absent":
+        questions.append("Указаны ли в документации функции шифрования? Для проверки нужны исполнение и назначение функции конкретной модели.")
+    if direction == "import" and radio == "present" and crypto == "present":
+        limits.append("При сочетании функций проверьте взаимосвязь приложения 9 п. 4 и приложения 15 п. 10. Конкретный порядок зависит от таможенной процедуры.")
+    if routes:
+        review["status"] = "CONDITIONAL_ROUTE"
+    elif not questions:
+        review["status"] = "NO_SELECTED_SOURCE_ROUTE"
+        limits.append("По заданным характеристикам в предметной выборке маршрут не определён.")
+    return review
+
+
 def evaluate_local_rules(code: str, description: str = "", *, direction: str | None = None, operation_date=None,
                          document_count: int = 0, apparel_audience=None, apparel_kind=None, apparel_layer=None,
-                         apparel_age_months=None, tableware_use=None, tableware_age=None):
+                         apparel_age_months=None, tableware_use=None, tableware_age=None,
+                         electrical_kind=None, electrical_scope=None, electrical_supply=None, electrical_radio=None, electrical_crypto=None):
     data = _corpus()
     operation = _iso_date(operation_date)
     matches = []
@@ -293,7 +375,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                 **{key: rule[key] for key in ("id", "family", "description", "code_expression", "conditions",
                                                "exceptions", "document_types", "document_expression", "locator", "directions")},
                 **({"apparel": rule["apparel"]} if "apparel" in rule else {}),
-                **{k: rule[k] for k in ("tableware_position", "tableware_age", "source_page") if k in rule},
+                **{k: rule[k] for k in ("tableware_position", "tableware_age", "source_page", "electrical_kind", "crypto_position") if k in rule},
                 **({"tableware_reviewed_on": "2026-12-01"} if rule.get("tableware_position") else {}),
                 "direction": rule["direction"], "act_title": act["title"], "edition": edition["label"],
                 "act_id": edition["act_id"], "edition_id": rule["edition_id"], "source_url": edition["source_url"],
@@ -311,5 +393,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                               "shipment_verified": False},
         "apparel_review": _apparel_review(code, matches, direction, operation, apparel_audience, apparel_kind,
                                           apparel_layer, apparel_age_months, data["observed_on"]),
+        "electrical_review": _electrical_review(code, matches, direction, operation, electrical_kind, electrical_scope,
+                                                electrical_supply, electrical_radio, electrical_crypto),
         "operation_direction": direction or "unknown", "operation_date": operation,
     }

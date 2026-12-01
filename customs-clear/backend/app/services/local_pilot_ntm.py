@@ -513,6 +513,8 @@ def archive_normative_block(
     operation_direction: str | None = None, operation_date: date | str | None = None,
     apparel_audience: str | None = None, apparel_kind: str | None = None,
     apparel_layer: str | None = None, apparel_age_months: int | None = None,
+    electrical_kind: str | None = None, electrical_scope: str | None = None, electrical_supply: str | None = None,
+    electrical_radio: str | None = None, electrical_crypto: str | None = None,
 ) -> dict:
     # The catalog prefixes are lookup hints. Only cards present in the pinned
     # registry may be displayed, and none of them establish applicability.
@@ -537,6 +539,8 @@ def archive_normative_block(
         code, description, direction=operation_direction, operation_date=operation_date,
         tableware_use=tableware_use, tableware_age=tableware_age,
         apparel_audience=apparel_audience, apparel_kind=apparel_kind, apparel_layer=apparel_layer,
+        electrical_kind=electrical_kind, electrical_scope=electrical_scope, electrical_supply=electrical_supply,
+        electrical_radio=electrical_radio, electrical_crypto=electrical_crypto,
         apparel_age_months=apparel_age_months, document_count=_unverified_submitted_documents(permits)["submitted_count"],
     )
     positions = _tableware_candidates(code)

@@ -8,6 +8,58 @@ class LocalRuleCorpusTests(unittest.TestCase):
     def matches(self, code, family, **kwargs):
         return [row for row in evaluate_local_rules(code, **kwargs)["matches"] if row["family"] == family]
 
+    def test_electrical_scope_keeps_independent_source_conditions(self):
+        def review(code="8471300000", **extra):
+            facts = dict(direction="import", operation_date="2026-12-01", electrical_kind="personal_computer",
+                         electrical_scope="new_finished", electrical_supply="dc_in_range",
+                         electrical_radio="present", electrical_crypto="present")
+            return evaluate_local_rules(code, **(facts | extra))["electrical_review"]
+
+        def labels(view):
+            return [r["label"] for r in view["routes"]]
+
+        full = review()
+        self.assertEqual(len(full["routes"]), 4)
+        self.assertIn("поз. 4", full["routes"][-1]["locator"])
+        self.assertTrue(all(r["source_url"].startswith("https://") for r in full["routes"]))
+        low = review(electrical_supply="outside_range", electrical_radio="unknown", electrical_crypto="unknown")
+        self.assertEqual(labels(low), ["ТР ТС 020/2011 — сертификат соответствия"])
+        self.assertEqual(len(low["questions"]), 2)
+        self.assertIn("адаптер", " ".join(low["limitations"]))
+        for scope in ("unknown", "used", "component", "special"):
+            current = labels(review(electrical_scope=scope))
+            self.assertEqual(len(current), 2)
+            self.assertFalse(any("сертификат" in l for l in current))
+        for when in (None, "2026-12-02", "2015-03-31"):
+            self.assertFalse(review(operation_date=when)["routes"])
+        self.assertEqual(len(review(operation_date="2023-04-16")["routes"]), 2)
+        self.assertFalse(review(operation_date="2023-04-15")["routes"])
+        self.assertEqual(len(review(direction="export")["routes"]), 1)
+        self.assertIn("2.19", review(direction="export")["routes"][0]["locator"])
+        self.assertFalse(review(direction="unknown")["routes"])
+        self.assertFalse(review(electrical_kind="network_router")["routes"])
+        self.assertIsNone(review("8517620002"))
+        self.assertIsNone(review("8517620003"))
+        vacuum = review("8508110000", electrical_kind="household_vacuum", electrical_crypto="absent")
+        self.assertEqual(len(vacuum["routes"]), 3)
+        self.assertTrue(any("независимо от кода" in r["condition"] for r in vacuum["routes"]))
+        self.assertEqual(len(review("8508110000", electrical_kind="household_vacuum", electrical_crypto="absent", electrical_radio="absent")["routes"]), 2)
+        router = review("8517620009", electrical_kind="network_router", electrical_radio="absent")
+        self.assertEqual(len(router["routes"]), 1)
+        self.assertIn("поз. 9", router["routes"][0]["locator"])
+        router = review("8517620009", electrical_kind="network_router", electrical_crypto="absent")
+        self.assertEqual(len(router["routes"]), 1)
+        self.assertIn("РЭС", router["routes"][0]["label"])
+
+    def test_crypto_source_replacement_and_full_continued_source_row(self):
+        self.assertFalse(self.matches("8517130000", "crypto", operation_date="2021-12-31"))
+        smartphone, = self.matches("8517130000", "crypto", operation_date="2022-01-01")
+        self.assertEqual(smartphone["crypto_position"], 7)
+        self.assertEqual(smartphone["valid_from"], "2022-01-01")
+        row = next(r for r in self.matches("8523519101", "crypto", operation_date="2026-12-01") if r["crypto_position"] == 11)
+        self.assertIn("с. 2–3", row["locator"])
+        self.assertEqual({i["crypto_position"] for i in _corpus()["rules"] if i.get("crypto_position")}, set(range(1, 18)))
+
     def test_every_row_has_a_traceable_edition_and_conditional_outcome(self):
         data = _corpus()
         self.assertEqual(len(data["rules"]), len({r["id"] for r in data["rules"]}))

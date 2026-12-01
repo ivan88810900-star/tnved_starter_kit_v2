@@ -18,10 +18,10 @@ WORD = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
 CODE = r"(?:\d{10}|\d{9}|\d{6}|\d{4}(?: \d{2}(?: \d{3}(?: \d)?)?)?|\d{2})(?!\d)"
 SPAN = re.compile(r"(?<!\d)(" + CODE + r")(?:\s*[-–—]\s*(?:из\s*)?(" + CODE + r"))?")
 FAMILIES = {
-    "tr": ("ТР ЕАЭС, СС и ДС", "Перечни одежды, мебели и игрушек. Применимость к конкретному изделию и последующие поправки проверяются отдельно."),
+    "tr": ("ТР ЕАЭС, СС и ДС", "Выборка строк для одежды, мебели, игрушек и электротехники. Применимость к конкретному изделию и последующие поправки проверяются отдельно."),
     "rf_conformity": ("Национальные перечни РФ и ГОСТ", "Семь позиций ПП № 2425. Области и обязательные пункты стандартов для остальных позиций не извлечены."),
     "sanitary": ("Санитарные меры и СГР", "Товарные строки исходного раздела II № 299. Изменения, более поздние ТР, исключения раздела III и записи реестра требуют сверки."),
-    "crypto": ("Шифровальные средства и нотификации", "Раздел 2.19 исходного перечня. Нужны фактическая функция и применимая редакция приложения 9."),
+    "crypto": ("Шифровальные средства и нотификации", "Раздел 2.19 исходного перечня и перечня в редакции № 137 с 01.01.2022. Промежуточные изменения исторических строк полностью не восстановлены. Нужны фактическая функция и применимая редакция приложения 9."),
     "radio": ("РЭС и ВЧУ", "Три позиции раздела 2.16. Для модели проверяются диапазон, режим и перечень исключений приложения 2 к положению."),
     "licensing": ("Лицензирование", "Извлечён частный товарный охват раздела 2.2. Форма и исключения разрешительного порядка требуют проверки."),
     "vet": ("Ветеринарный контроль", "Строки единого перечня № 317. Маршрут, вид продукции и примечания проверяются отдельно."),
@@ -123,8 +123,9 @@ def html_tables(text):
 
 
 class CorpusBuilder:
-    def __init__(self, inputs, apparel_sources=None):
+    def __init__(self, inputs, apparel_sources=None, electrical_sources=None):
         self.apparel_sources = apparel_sources or inputs
+        self.electrical_inputs = electrical_sources or inputs
         self.inputs = inputs
         self.files = json.loads((inputs / "sources.json").read_bytes())
         self.acts, self.editions, self.rules, self.omissions = {}, {}, [], []
@@ -424,6 +425,70 @@ class CorpusBuilder:
             if pos in {"47.1", "48.1", "48.2", "48.3"}:
                 self.rules[-1].update(tableware_position=pos, source_page=page)
 
+    def electrical_sources(self):
+        # All four conformity rows are a transcription of the original sealed table,
+        # including the document form inherited from its parent row.
+        editions = [
+            ("28.pdf", "eec28_emc", "Решение Коллегии ЕЭК № 28 от 14.03.2023, перечень к ТР ТС 020/2011", "2023-03-14", "2023-04-16",
+             "https://docs.eaeunion.org/upload/iblock/981/xdn9s7ljhppzdhd8tdlwqiw2fwq39jb7/err_17032023_28_doc.pdf", "c427075c346a046388552ff6170d7559954fbc7c228f1ec02ad813352fb254e7"),
+            ("29.pdf", "eec29_low_voltage", "Решение Коллегии ЕЭК № 29 от 14.03.2023, перечень к ТР ТС 004/2011", "2023-03-14", "2023-04-16",
+             "https://docs.eaeunion.org/upload/iblock/7c2/e0mgbdlk7e141281far0ztucf2rp0tin/err_17032023_29_doc.pdf", "e3dc5e6889c6373f29af2ff706b49b83fdeb0f6e8ef5d55b3de64d61f10660fb"),
+            ("section219.pdf", "eec137_crypto", "Решение Коллегии ЕЭК № 30, раздел 2.19 в редакции № 137", "2021-10-11", "2022-01-01",
+             "https://eec.eaeunion.org/upload/files/catr/EP.pdf/2.19_137.pdf", "fb36fe473e8de8b845d8cb08dea2dbe3af67581e4fa6588dcc908dfe28b8ad73"),
+        ]
+        for name, act, title, adopted, since, url, digest in editions:
+            if hashlib.sha256((self.electrical_inputs / name).read_bytes()).hexdigest() != digest:
+                raise ValueError(f"Изменился официальный файл {name}")
+            self.acts[act] = {"title": title, "adopted": adopted}
+            self.editions[name] = {"act_id": act, "label": title, "source_url": url, "sha256": digest, "effective_from": since}
+        computer = ("2 подп. 1", "Персональные электронные вычислительные машины, в том числе системные блоки",
+                    "8471 30 000 0, 8471 41 000 0, 8471 49 000 0", "personal_computer")
+        vacuum = ("1 подп. 3", "Бытовые пылесосы сухой и влажной чистки", "8508 11 000 0, 8508 19 000 1, 8508 19 000 9, 8508 60 000 0", "household_vacuum")
+        for name, number, computer_page, last in [("28.pdf", "2", 15, "18"), ("29.pdf", "91", 17, "19–20")]:
+            for (position, desc, codes, kind), page in [(computer, computer_page), (vacuum, 6)]:
+                low = name == "29.pdf"
+                condition = "Новая самостоятельная продукция для конечного пользователя."
+                exclusion = ("Оговорки примечания 2 включают специальное оборудование, бывшее в употреблении, медицинские изделия и определённые компоненты."
+                             if low else "Примечание 2 исключает использованные устройства, встраиваемые несамостоятельные компоненты, пассивные технические средства, медицинское, специальное атомное и оборонное оборудование.")
+                if low:
+                    condition += " Вход самого изделия 50–1000 В переменного или 75–1500 В постоянного тока включительно."
+                self.add(name, "tr", f"Перечень № {number}, поз. {position}, PDF с. {page}; прим. 1–2 с. {last}",
+                         desc, codes, documents=["сертификат соответствия"], document_expression="сертификат соответствия",
+                         conditions=condition, exceptions=exclusion)
+                self.rules[-1]["electrical_kind"] = kind
+        for row in self.rules:
+            if row["edition_id"] == "crypto.zip":
+                row["valid_to"] = "2021-12-31"
+        entries = []
+        with pdfplumber.open(self.electrical_inputs / "section219.pdf") as doc:
+            for page in doc.pages:
+                header = page.find_tables()[0].rows[0].cells
+                boundary, header_bottom = header[0][2], header[0][3]
+                words = [w for w in page.extract_words() if w["top"] > header_bottom]
+                anchors = [(w["top"] - .4, int(w["text"][:-1])) for w in words
+                           if w["x0"] < 80 and re.fullmatch(r"\d+\.", w["text"])]
+                bottom = min((w["top"] - .4 for w in words if w["text"] == "Примечание"), default=page.height)
+                for start, end, number in zip([header_bottom] + [y for y,n in anchors],
+                                               [y for y,n in anchors] + [bottom], [None] + [n for y,n in anchors]):
+                    if number:
+                        entries.append({"number": number, "description": [], "codes": [], "pages": []})
+                    body = [w for w in words if start <= w["top"] < end]
+                    if not body:
+                        continue
+                    entry = entries[-1]
+                    entry["pages"].append(str(page.page_number))
+                    for w in body:
+                        entry["description" if w["x0"] < boundary else "codes"].append(w["text"])
+        if [e["number"] for e in entries] != list(range(1, 18)):
+            raise ValueError("Ожидались позиции 1–17 раздела 2.19.")
+        for e in entries:
+            description, expr = " ".join(e["description"]), " ".join(e["codes"])
+            if not re.fullmatch(r"(?:из [0-9 ]+)+", expr):
+                raise ValueError(f"Неоднозначный код в позиции {e['number']}: {expr}")
+            self.add("section219.pdf", "crypto", f"Раздел 2.19, поз. {e['number']}, PDF с. {'–'.join(e['pages'])}; примечание с. 4",
+                     description, expr, direction="both")
+            self.rules[-1]["crypto_position"] = e["number"]
+
     def build(self):
         self.conformity()
         self.child_goods()
@@ -433,6 +498,7 @@ class CorpusBuilder:
         self.border_tables("vet.pdf", "vet")
         self.border_tables("phyto.pdf", "phyto")
         self.additional()
+        self.electrical_sources()
         counts = Counter(rule["family"] for rule in self.rules)
         if len({r["id"] for r in self.rules}) != len(self.rules):
             raise ValueError("Повтор идентификатора правила.")
@@ -460,7 +526,8 @@ if __name__ == "__main__":
     parser.add_argument("sources", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--apparel-sources", type=Path, help="Папка с официальными 235-rus.zip и 136-2.zip")
+    parser.add_argument("--electrical-sources", type=Path, help="Официальные сканы 28.pdf, 29.pdf и раздел section219.pdf")
     args = parser.parse_args()
-    result = CorpusBuilder(args.sources, args.apparel_sources).build()
+    result = CorpusBuilder(args.sources, args.apparel_sources, args.electrical_sources).build()
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     print({f["id"]: f["rule_count"] for f in result["families"]}, "unindexed", len(result["unindexed"]))

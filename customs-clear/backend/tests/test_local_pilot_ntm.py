@@ -11,6 +11,19 @@ from app.services.local_pilot_ntm import archive_normative_block
 
 class LocalNormativeBlockTests(unittest.TestCase):
     @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
+    def test_electrical_source_review_preserves_no_automatic_documents(self, _lookup):
+        block = archive_normative_block("8508110000", "Бытовой пылесос", operation_direction="import",
+                                        operation_date="2026-12-01", electrical_kind="household_vacuum",
+                                        electrical_scope="new_finished", electrical_supply="ac_in_range",
+                                        electrical_radio="present", electrical_crypto="absent",
+                                        permits=[{"type": "сертификат", "number": "SYNTHETIC"}])["normative_block"]
+        self.assertEqual(len(block["rule_corpus"]["electrical_review"]["routes"]), 3)
+        self.assertFalse(block["rule_corpus"]["shipment_evidence"]["registry_verified"])
+        self.assertFalse(block["rule_corpus"]["shipment_evidence"]["shipment_verified"])
+        self.assertEqual(block["required_documents"], [])
+        self.assertEqual(block["assessment"], "INSUFFICIENT_EVIDENCE")
+
+    @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
     def test_corpus_works_without_an_archived_tr_card(self, lookup):
         result = archive_normative_block("9503002100", "Кукла", operation_direction="import",
                                         operation_date="2026-11-30")["normative_block"]
