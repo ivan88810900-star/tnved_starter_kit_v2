@@ -520,6 +520,10 @@ def _fruit_review(code, direction, operation, form, consignment, origin, country
     sources = [{"label": "Перечень № 318 в редакции № 102, разделы I и II, примечание и сноска *", "url": _FRUIT_LIST},
                {"label": "Единые требования № 157 в редакции № 101, пп. 6–10 и 36–38, таблица 4", "url": _FRUIT_REQUIREMENTS}]
     review = {"status": "NEEDS_FACTS", "questions": questions, "routes": routes, "limitations": limits, "sources": sources}
+    if expected == "preserved_citrus":
+        limits.append("Для долек апельсина проверьте сахар по доп. прим. 2–3 группы 20. По прим. 3 показатель свыше 9 мас.% относит такие плоды к содержащим добавки сахара. Одного состава на этикетке недостаточно.")
+        sources.append({"label": "ТН ВЭД ЕАЭС, группа 20, доп. прим. 2–3, физ. с. 2–3",
+                        "url": "https://eec.eaeunion.org/comission/department/catr/ett/ru.2022/ru.20_2022_12.06.2025.pdf"})
     if direction != "import" or origin == "eaeu":
         questions.append("Уточните направление. Карточка охватывает прямой ввоз в Россию из третьей страны. "
                          "Для вывоза и перемещения между государствами ЕАЭС проверяют отдельный маршрут.")

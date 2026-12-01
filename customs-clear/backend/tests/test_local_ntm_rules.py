@@ -22,7 +22,9 @@ class LocalRuleCorpusTests(unittest.TestCase):
             self.assertEqual(processed["status"], "SOURCE_BOUNDARY")
             self.assertFalse(processed["routes"])
             self.assertIn(code[:4], processed["limitations"][0])
-            self.assertEqual(len(processed["sources"]), 2)
+            self.assertEqual(len(processed["sources"]), 3 if form == "preserved_citrus" else 2)
+            if form == "preserved_citrus":
+                self.assertIn("свыше 9 мас.%", " ".join(processed["limitations"]))
             self.assertEqual(check(code)["status"], "NEEDS_FACTS")
         for change in [dict(direction="export"), dict(fruit_origin="eaeu"), dict(fruit_origin="other_third_country"),
                        dict(fruit_origin="unknown"), dict(fruit_consignment="unknown"),
