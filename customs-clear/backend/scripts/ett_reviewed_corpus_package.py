@@ -242,6 +242,75 @@ def bundle(path, files):
         require(not z.testzip(), "Invalid ETT archive")
 
 
+def external_notes(ch, policy, docs):
+    """Bind a full printed note or selected lettered paragraphs to documented recipient prefixes."""
+    notes, pdfs = [], {}
+    for ref in policy.get("external_notes", {}).get(ch, []):
+        origin = ref["source"]
+        source = policy["sources"][origin]
+        settings = policy["chapters"][origin]
+        printed, _ = format_notes("chapter", origin, settings["section"], docs[origin]["chapter"],
+                                  policy, settings["notes"], source, origin)
+        matches = [n for n in printed if (n["printed_group"], n["number"]) == (ref["group"], ref["number"])]
+        require(len(matches) == 1 and ref["prefixes"] and
+                all(prefix.startswith(ch) for prefix in ref["prefixes"]), "Invalid cross-chapter note")
+        note = {**matches[0], "prefixes":ref["prefixes"], "scope":"code_prefixes"}
+        if "paragraphs" in ref:
+            wanted = ref["paragraphs"]
+            selected = []
+            found = []
+            active = False
+            for row in note["source_lines"]:
+                mark = re.match(r"^\(([а-я])\)\s", row["text"].strip())
+                if mark:
+                    active = mark[1] in wanted
+                    if active:
+                        found.append(mark[1])
+                if active:
+                    selected.append(row)
+            require(found == wanted and selected, "Printed cross-reference paragraphs changed")
+            note.update(source_lines=selected, source_text_sha256=digest(encoded(selected)),
+                        page=selected[0]["page"], last_page=selected[-1]["page"],
+                        source_url=source["url"] + f"#page={selected[0]['page']}",
+                        label=f"Примечание {note['number']} ({', '.join(found)}) группы {origin}",
+                        source_paragraphs=found)
+        if "limitation" in ref:
+            note["limitation"] = ref["limitation"]
+        notes.append(note)
+        pdfs["source/referenced-chapter-"+origin+".pdf"] = docs[origin]["pdf"]
+    return notes, pdfs
+
+
+def supplement_notes(ch, package, display, archives, policy, docs):
+    """Create a successor ZIP from a pinned former package; all its rate parts stay identical."""
+    notes, documents = external_notes(ch, policy, docs)
+    require(notes and all(any(code.startswith(prefix) for code in display["rates"])
+                          for note in notes for prefix in note["prefixes"]), "Missing cross-reference recipient")
+    original = archives / package["ZIP"]
+    require(file_sha(original) == package["ZIP_sha256"], "Earlier note package changed")
+    with zipfile.ZipFile(original) as z:
+        checks = json.loads(z.read("MANIFEST.json"))
+        require(set(z.namelist()) == set(checks) | {"MANIFEST.json"}, "Unexpected prior ZIP members")
+        files = {k:z.read(k) for k in checks}
+        require(all(digest(v) == checks[k] for k,v in files.items()), "Changed prior ZIP member")
+    require(json.loads(files["display.json"]) == display, "Earlier ZIP/display mismatch")
+    for note in notes:
+        require(note not in display["notes"], "Duplicate supplemented note")
+        display["notes"].append(note)
+        display.setdefault("note_sources", {})[note["source_pdf_sha256"]] = note["source_url"].split("#")[0]
+    inventory = json.loads(files["note-inventory.json"])
+    files["note-inventory.json"] = encoded(inventory + [{"visible":True, **n} for n in notes])
+    files["display.json"] = encoded(display)
+    existing_pdf_shas = {v for k,v in checks.items() if k.endswith(".pdf")}
+    for name,path in documents.items():
+        if file_sha(path) not in existing_pdf_shas:
+            require(name not in files, "Conflicting referenced PDF name")
+            files[name] = path
+    successor = archives / (original.stem + "-notes-" + digest(encoded(notes))[:12] + ".zip")
+    bundle(successor, files)
+    return {**package, "ZIP":successor.name, "ZIP_sha256":file_sha(successor)}
+
+
 def build(project, out, policy_path, poppler):
     from app.services.local_ett_manifest import _write_json
 
@@ -323,23 +392,11 @@ def build(project, out, policy_path, poppler):
                 inventory.extend(recorded)
                 if refs:
                     note_sources[p["sources"][origin]["sha256"]] = p["sources"][origin]["url"]
-            related_pdfs = {}
-            for ref in p.get("external_notes", {}).get(ch, []):
-                origin = ref["source"]
-                origin_source = p["sources"][origin]
-                scope = p["chapters"][origin]
-                printed, _ = format_notes("chapter", origin, scope["section"], docs[origin]["chapter"], p,
-                                          scope["notes"], origin_source, origin)
-                matches = [n for n in printed if (n["printed_group"], n["number"]) == (ref["group"], ref["number"])]
-                require(len(matches) == 1 and ref["prefixes"] and
-                        all(prefix.startswith(ch) for prefix in ref["prefixes"]), "Invalid cross-chapter note")
-                note = {**matches[0], "prefixes":ref["prefixes"], "scope":"code_prefixes"}
-                if "limitation" in ref:
-                    note["limitation"] = ref["limitation"]
-                notes.append(note)
-                inventory.append({"visible":True, **note})
-                note_sources[origin_source["sha256"]] = origin_source["url"]
-                related_pdfs["source/referenced-chapter-"+origin+".pdf"] = docs[origin]["pdf"]
+            related, related_pdfs = external_notes(ch, p, docs)
+            notes.extend(related)
+            inventory.extend({"visible":True, **n} for n in related)
+            for n in related:
+                note_sources[n["source_pdf_sha256"]] = n["source_url"].split("#")[0]
             description_marks, inline = checked_print_columns(docs[ch]["pdf"], rows, reviewed_rates)
             anchors = sorted((row["page"], row["anchor"]["line"]) for row in rows.values())
             for mark in description_marks:
@@ -426,6 +483,15 @@ def build(project, out, policy_path, poppler):
             summary.append({"chapter":ch,"rows":len(forms),"parts":len(parts),"source":source,
                             "visible_notes":len(notes),"printed_notes":len(inventory),"description_markers":description_marks,
                             "rate_markers":sum(bool(v["marker"]) for v in forms.values()),"units":dict(Counter(x["unit"] for x in forms.values()))})
+        supplements = {}
+        require(set(p.get("external_notes", {})) <= set(chapters), "Unknown cross-reference chapter")
+        for ch in p.get("external_notes", {}):
+            if ch in p["chapters"]:
+                continue
+            old = chapters[ch]
+            chapters[ch] = supplement_notes(ch, old, displays[old["source"]["sha256"]], archives, p, docs)
+            supplements[ch] = {"previous_ZIP_sha256":old["ZIP_sha256"], "ZIP_sha256":chapters[ch]["ZIP_sha256"],
+                               "added_note_count":len(p["external_notes"][ch])}
         display_sha = _write_json(stage/"display-manifest.json", {"schema_version":1,"sources":displays})
         manifest = {"schema_version":1,"chapters":chapters,"display":{"file":"display-manifest.json","sha256":display_sha}}
         sha = _write_json(stage/"reviewed-packages.json", manifest)
@@ -435,6 +501,8 @@ def build(project, out, policy_path, poppler):
                   "previous_display_sha256":old_manifest["display"]["sha256"], "chapters":summary,
                   "new_rows":sum(r["rows"] for r in summary),"combined_rows":sum(c["rows"] for c in chapters.values()),
                   "scope_policy_sha256":file_sha(policy_path),"verified":0,"admitted":0}
+        if supplements:
+            result["supplemented_notes"] = supplements
         _write_json(stage/"result.json", result)
         if not out.exists():
             os.rename(stage, out)

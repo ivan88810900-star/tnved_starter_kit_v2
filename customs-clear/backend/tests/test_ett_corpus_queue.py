@@ -51,6 +51,30 @@ class ManifestTests(unittest.TestCase):
         rows = [{"text":"Дополнительное примечание:"}, {"text":"1. Отдельный пункт."}]
         self.assertEqual(packager.note_groups(rows)[0]["group"], "additional")
 
+    def test_cross_chapter_excerpt_validates_source_paragraphs_and_pages(self):
+        path = queue_path.with_name("ett_reviewed_corpus_package.py")
+        spec = importlib.util.spec_from_file_location("ett_reviewed_corpus_package", path)
+        packager = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(packager)
+        lines = [{"page":page,"page_line":idx,"global_line":idx,"text":text}
+                 for idx,(page,text) in enumerate([(1,"1. Определения:"),(2,"(г) Сталь"),
+                                                   (2,"продолжение"),(3,"(д) Другая сталь")],1)]
+        docs = {"72":{"chapter":[{"group":"ordinary","number":1,"source_lines":lines}],"pdf":self.root/"72.pdf"}}
+        ref = {"source":"72","group":"ordinary","number":1,"prefixes":["73"],"paragraphs":["г"]}
+        policy = {"external_notes":{"73":[ref]},"sources":{"72":{"url":self.url,"sha256":self.source_sha}},
+                  "chapters":{"72":{"section":"XV","notes":{"ordinary":[["72"]]}}},"limitations":{}}
+        notes, pdfs = packager.external_notes("73",policy,docs)
+        self.assertEqual(notes[0]["source_lines"], lines[1:3])
+        self.assertEqual(notes[0]["source_url"], self.url+"#page=2")
+        self.assertEqual(notes[0]["source_paragraphs"], ["г"])
+        self.assertIn("source/referenced-chapter-72.pdf", pdfs)
+        ref["paragraphs"] = ["е"]
+        with self.assertRaisesRegex(ValueError,"paragraphs changed"):
+            packager.external_notes("73",policy,docs)
+        ref.update(paragraphs=["г"],prefixes=["74"])
+        with self.assertRaisesRegex(ValueError,"cross-chapter note"):
+            packager.external_notes("73",policy,docs)
+
     def test_split_count_unit_keeps_the_multiplier(self):
         rate = {"raw":"15", "display":"15 %", "display_unit":"1000 шт", "unit":"1000\nшт",
                 "raw_row_sha256":"b"*64, "page":3, "source_line_sha256":"c"*64, "limitation":None}
