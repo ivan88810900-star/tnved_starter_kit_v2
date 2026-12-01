@@ -570,12 +570,91 @@ def _fruit_review(code, direction, operation, form, consignment, origin, country
     return review
 
 
+_DAIRY_FORMS = {
+    "0401209109": {"pasteurized_milk"},
+    "0402101100": {"milk_powder"},
+    "2105001000": {"dairy_ice_cream", "fruit_ice"},
+}
+_DAIRY_LIST = "https://eec.eaeunion.org/upload/medialibrary/89f/Pr.1-Edinyy-perechen-tov.pdf"
+_DAIRY_MEASURES = "https://eec.eaeunion.org/comission/department/depsanmer/veterinarno-sanitarnye-mery/%D0%9F%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D0%B5%20%E2%84%96%201.pdf"
+_DAIRY_FORM28 = "https://eec.eaeunion.org/upload/medialibrary/026/28-moloko.pdf"
+_DAIRY_EXEMPTIONS = "https://eec.eaeunion.org/upload/medialibrary/ec5/t1cyibuo2dwiv78cmwf3irrm2jlf4e1z/Reshenie-810-s-izmeneniyami.pdf"
+_DAIRY_COUNTRY = "https://www.gub.uy/ministerio-ganaderia-agricultura-pesca/datos-y-estadisticas/datos/situacion-requisitos-mercados-exportacion-lacteos"
+
+
+def _dairy_review(code, direction, operation, form, consignment, route, animal_share, country):
+    forms = _DAIRY_FORMS.get(code)
+    if forms is None:
+        return None
+    frozen = code == "2105001000"
+    questions, routes = [], []
+    limits = ["Проверьте действующие временные ограничения и условия конкретной отгрузки. "
+              "Документы предприятия и партии, право ввоза и регистрация изготовителя по этой карточке не устанавливаются."]
+    sources = [{"label": "Единый перечень № 317, с. 3, 8 и примечания с. 12", "url": _DAIRY_LIST},
+               {"label": "Приложение 1 к Единым ветеринарным требованиям, раздел II, графы 3–6", "url": _DAIRY_MEASURES}]
+    review = {"status": "NEEDS_FACTS", "questions": questions, "routes": routes, "limitations": limits, "sources": sources}
+    if frozen:
+        sources.append({"label": "Решение № 810, п. 1, приложение «из 2105 00», сноска *, с. 4–5", "url": _DAIRY_EXEMPTIONS})
+    if operation != "2026-12-01":
+        questions.append("Снимок источников проверен на 01.12.2026. Уточните редакцию на другую дату.")
+    if direction != "import" or route != "third_country_to_ru":
+        questions.append("Проверьте направление, государство назначения и страну отправления. Рассмотрен прямой ввоз из Уругвая в Россию.")
+    origin = " ".join(re.findall(r"[^\W_]+", (country or "").casefold()))
+    if origin not in {"уругвай", "uy", "ury", "858", "uruguay", "восточная республика уругвай", "уругвай uy", "uruguay uy"}:
+        questions.append("Подтвердите Уругвай как страну происхождения. Для иной страны необходимы её собственные условия и согласованная форма документа.")
+    if consignment == "personal_luggage":
+        questions.append("Для физлица проверьте п. 10.1 Положения № 317. В нём отдельно указаны личное пользование, до 5 кг включительно на человека, заводская упаковка готовой продукции и условия для стран производителя и вывоза.")
+    elif consignment != "commercial_food":
+        questions.append("Уточните назначение и способ ввоза. Рассмотрена обычная коммерческая партия пищевой продукции.")
+    if form not in forms:
+        questions.append({"0401209109": "Сверьте, что это пастеризованное питьевое коровье молоко, несгущённое и без подсластителей. В примере 3,2% жира, первичный пакет 1 л. Сырое молоко относится к другой строке мер.",
+                          "0402101100": "Подтвердите сухое коровье молоко без добавок сахара или других подсластителей. В примере 1,2% жира, первичный пакет нетто 1 кг.",
+                          "2105001000": "Укажите основу продукта. Код допускает разные товары с молочным жиром менее 3% или без него. Уточните, это молочное мороженое либо фруктовый лёд без компонентов животного происхождения."}[code])
+    if form == "dairy_ice_cream" and animal_share not in {"lt50", "ge50"}:
+        questions.append("Установите по рецептуре суммарную долю компонентов животного происхождения. Порог 50% относится к их общей доле; молочный жир служит отдельным признаком кода.")
+    if form == "fruit_ice" and animal_share == "ge50":
+        questions.append("Перепроверьте состав. Заявлены фруктовый лёд без животных компонентов и одновременно не менее 50% таких компонентов.")
+    if questions:
+        return review
+    if form == "fruit_ice":
+        review["status"] = "SOURCE_BOUNDARY"
+        limits.insert(0, "Фруктовый и пищевой лёд и мороженое на плодово-ягодной основе прямо исключены из строки «из 2105 00». Для заявленного фруктового льда эта строка не устанавливает ветеринарный документ.")
+        return review
+    sources.append({"label": "MGAP Уругвая, экспорт молочной продукции, 13.04.2026, Hoja1 строка 106 «Rusia»", "url": _DAIRY_COUNTRY})
+    limits.append("Уругвайский MGAP для экспорта молочной продукции в Россию указывает регистрацию предприятия в стране назначения и официальный контроль отгрузки. Сведения конкретного предприятия следует сверить отдельно.")
+    if frozen:
+        limits.append("Проверьте сноску 4 к приложению 1 и сноску * к решению № 810. Для готовой продукции учитывают состав, упаковку в чистую тару, возможность хранения при комнатной температуре либо доведение до готовности или полную обработку при производстве. Нужны сведения изготовителя.")
+        if animal_share == "lt50":
+            review["status"] = "SOURCE_BOUNDARY"
+            limits.insert(0, "Для ввоза в РФ графа 4 строки 80 исключает продукты с долей животных компонентов менее 50% из указанного требования о ветеринарном сертификате. Условия контроля и применимость сноски 4 оцениваются отдельно.")
+            return review
+        label = "Ветеринарный сертификат по строке 80 — при применимости меры"
+        condition = ("Доля 50% или более не подпадает под исключение графы 4 для меньшей доли. До вывода о сертификате проверьте сноску 4 и решение № 810. "
+                     "Для ввоза в РФ строка 80 не предусматривает разрешения по графе 5. Для охваченного товара в сертификате указывают номер и (или) наименование предприятия.")
+        locator = "Приложение 1, раздел II, строка 80, физ. с. 27, сноска 4 на с. 43"
+    else:
+        label = "Ветеринарный сертификат и разрешение на ввоз"
+        condition = ("По графам 4–6 для ввоза в РФ проверяют сертификат и разрешение. В обоих указывают номер и (или) название предприятия, выпустившего продукт в оборот. "
+                     "В графе 6 для РФ указано, что включение в реестр предприятий третьих стран по этой мере не требуется. "
+                     "Сверьте согласованную для страны форму и партию с маркировкой, упаковкой, датой производства, количеством мест и массой нетто. "
+                     "Образец ЕАЭС для молока и молочной продукции — форма № 28.")
+        locator = ("Приложение 1, раздел II, строка 26 «из 0401», физ. с. 5–6. Сырое молоко вынесено в строку 27." if form == "pasteurized_milk"
+                   else "Приложение 1, раздел II, строка 28 «0402», физ. с. 6–7; сноска 1 на с. 43 — эпизоотическое благополучие.")
+        sources.append({"label": "Единые ветеринарные требования, глава 27, физ. с. 41–42", "url": "https://eec.eaeunion.org/upload/medialibrary/951/cqsrc6lzkf0smu9703ncu7vlpdfco19r/Ed.vet.treb.-s-izmen.pdf"})
+        sources.append({"label": "Форма № 28 к решению № 607, поля 1–3 и удостоверение, с. 1–2", "url": _DAIRY_FORM28})
+    routes.append({"rule_id": "vet317-dairy-" + code, "label": label, "condition": condition,
+                   "locator": locator, "source_url": _DAIRY_MEASURES})
+    review["status"] = "CONDITIONAL_ROUTE"
+    return review
+
+
 def evaluate_local_rules(code: str, description: str = "", *, direction: str | None = None, operation_date=None,
                          document_count: int = 0, apparel_audience=None, apparel_kind=None, apparel_layer=None,
                          apparel_age_months=None, tableware_use=None, tableware_age=None,
                          electrical_kind=None, electrical_scope=None, electrical_supply=None, electrical_radio=None, electrical_crypto=None,
                          furniture_use=None, furniture_state=None, vehicle_kind=None, vehicle_context=None,
-                         fruit_form=None, fruit_consignment=None, fruit_origin=None, country=None):
+                         fruit_form=None, fruit_consignment=None, fruit_origin=None, country=None,
+                         dairy_form=None, dairy_consignment=None, dairy_route=None, dairy_animal_share=None):
     data = _corpus()
     operation = _iso_date(operation_date)
     matches = []
@@ -583,6 +662,8 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
     if len(code) == 10 and code.isascii() and code.isdigit():
         for rule in data["rules"]:
             if not _in_scope(code, rule["included"]) or _in_scope(code, rule["excluded"]):
+                continue
+            if code == "2105001000" and dairy_form == "fruit_ice" and rule["family"] == "vet" and rule["code_expression"] == "из 2105 00":
                 continue
             if rule.get("vehicle_kind") and vehicle_kind not in {None, "unknown", rule["vehicle_kind"]}:
                 continue
@@ -626,6 +707,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                               "shipment_verified": False},
         "apparel_review": _apparel_review(code, matches, direction, operation, apparel_audience, apparel_kind,
                                           apparel_layer, apparel_age_months, data["observed_on"]),
+        "dairy_review": _dairy_review(code, direction, operation, dairy_form, dairy_consignment, dairy_route, dairy_animal_share, country),
         "fruit_review": _fruit_review(code, direction, operation, fruit_form, fruit_consignment, fruit_origin, country),
         "vehicle_review": _vehicle_review(code, matches, direction, operation, vehicle_kind, vehicle_context),
         "furniture_review": _wardrobe_review(code, matches, direction, operation, furniture_use, furniture_state),

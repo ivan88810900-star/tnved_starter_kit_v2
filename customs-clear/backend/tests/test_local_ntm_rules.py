@@ -5,6 +5,38 @@ from app.services.local_ntm_rules import _corpus, _in_scope, evaluate_local_rule
 
 
 class LocalRuleCorpusTests(unittest.TestCase):
+    def test_dairy_documents_depend_on_product_destination_and_composition(self):
+        args = dict(direction="import", operation_date="2026-12-01", dairy_form="pasteurized_milk",
+                    dairy_consignment="commercial_food", dairy_route="third_country_to_ru", country="Уругвай")
+
+        def review(code="0401209109", **extra):
+            return evaluate_local_rules(code, **(args | extra))["dairy_review"]
+
+        milk = review()
+        self.assertIn("разрешение", milk["routes"][0]["label"])
+        self.assertIn("строка 26", milk["routes"][0]["locator"])
+        self.assertIn("MGAP", " ".join(milk["limitations"]))
+        self.assertIn("строка 28", review("0402101100", dairy_form="milk_powder")["routes"][0]["locator"])
+        for v in ["UY", "URY", "858", "Uruguay", " УРУГВАЙ (UY) "]:
+            self.assertEqual(review(country=v)["status"], "CONDITIONAL_ROUTE")
+        for change in [dict(dairy_route="eaeu"), dict(dairy_consignment="personal_luggage"),
+                       dict(dairy_consignment="unknown"), dict(country="Россия"), dict(country=""),
+                       dict(direction="export"), dict(dairy_form="other"), dict(operation_date="2026-11-30")]:
+            self.assertFalse(review(**change)["routes"])
+        self.assertIsNone(review("0401201109"))
+        self.assertIsNone(review("2105009100", dairy_form="dairy_ice_cream", dairy_animal_share="ge50"))
+        def ice(form, share):
+            return review("2105001000", dairy_form=form, dairy_animal_share=share)
+        self.assertEqual(ice("fruit_ice", "unknown")["status"], "SOURCE_BOUNDARY")
+        excluded = evaluate_local_rules("2105001000", **(args | {"dairy_form": "fruit_ice"}))
+        self.assertFalse(any(r["family"] == "vet" and r["code_expression"] == "из 2105 00" for r in excluded["matches"]))
+        self.assertEqual(ice("fruit_ice", "ge50")["status"], "NEEDS_FACTS")
+        self.assertEqual(ice("dairy_ice_cream", "unknown")["status"], "NEEDS_FACTS")
+        self.assertEqual(ice("dairy_ice_cream", "lt50")["status"], "SOURCE_BOUNDARY")
+        route = ice("dairy_ice_cream", "ge50")["routes"][0]
+        self.assertIn("сноску 4", route["condition"])
+        self.assertIn("не предусматривает разрешения", route["condition"])
+
     def test_fruit_import_matches_product_origin_and_type_of_consignment(self):
         args = dict(direction="import", operation_date="2026-12-01", fruit_form="fresh_whole",
                     fruit_consignment="commercial_food", fruit_origin="EG")
