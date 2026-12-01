@@ -489,7 +489,30 @@ class CorpusBuilder:
                      description, expr, direction="both")
             self.rules[-1]["crypto_position"] = e["number"]
 
-    def build(self):
+    def vehicle_sources(self, path):
+        name = "77-official-zip.zip"
+        digest = "45596fd131983be2bccf68cb41b80edccbda9ffb76a8545a9d6206d23a802495"
+        if hashlib.sha256((path / name).read_bytes()).hexdigest() != digest:
+            raise ValueError("Изменилось исходное приложение № 77 к ТР ТС 018/2011.")
+        title = "Перечень к ТР ТС 018/2011, решение Коллегии ЕЭК от 14.07.2015 № 77"
+        self.acts["eec77vehicles"] = {"title": title, "adopted": "2015-07-14"}
+        self.editions[name] = {
+            "act_id": "eec77vehicles", "label": "Исходная таблица № 77, изученные позиции 2 и 20",
+            "source_url": "https://docs.eaeunion.org/documents/292/1711/", "sha256": digest, "effective_from": "2015-08-14",
+        }
+        table, = doc_tables(path / name, "Приложение к решению № 77.docx")
+        cases = [("2", "8703221099", "m1_passenger", "Для четырёхколёсного дорожного автомобиля M1 проверьте пассажирское назначение и не более восьми мест помимо места водителя."),
+                 ("20", "8708705009", "replacement_wheel", "Для отдельно поставленного нового сменного колеса установите модель, применяемость к эксплуатируемому автомобилю и условия поставки.")]
+        for position, code, kind, condition in cases:
+            row, = [r for r in table if r[0].startswith(position + ". ")]
+            locator = f"Перечень № 77, поз. {position}, прим. 1–2"
+            forms = row[2].split(" или ")
+            self.add(name, "tr", locator, row[0].split(". ", 1)[1], code, documents=forms, document_expression=row[2],
+                     conditions=condition, exceptions="Уточните исключения перечня и область ТР ТС 018/2011. Сверены две конечные позиции.")
+            # Keep the complete printed expression alongside the locally reviewed code.
+            self.rules[-1].update(code_expression=row[1], vehicle_kind=kind)
+
+    def build(self, vehicle_sources=None):
         self.conformity()
         self.child_goods()
         self.conformity_amendments()
@@ -499,6 +522,8 @@ class CorpusBuilder:
         self.border_tables("phyto.pdf", "phyto")
         self.additional()
         self.electrical_sources()
+        if vehicle_sources is not None:
+            self.vehicle_sources(vehicle_sources)
         counts = Counter(rule["family"] for rule in self.rules)
         if len({r["id"] for r in self.rules}) != len(self.rules):
             raise ValueError("Повтор идентификатора правила.")
@@ -527,7 +552,8 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--apparel-sources", type=Path, help="Папка с официальными 235-rus.zip и 136-2.zip")
     parser.add_argument("--electrical-sources", type=Path, help="Официальные сканы 28.pdf, 29.pdf и раздел section219.pdf")
+    parser.add_argument("--vehicle-sources", type=Path, help="Официальное исходное приложение 77-official-zip.zip")
     args = parser.parse_args()
-    result = CorpusBuilder(args.sources, args.apparel_sources, args.electrical_sources).build()
+    result = CorpusBuilder(args.sources, args.apparel_sources, args.electrical_sources).build(args.vehicle_sources)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     print({f["id"]: f["rule_count"] for f in result["families"]}, "unindexed", len(result["unindexed"]))

@@ -5,6 +5,31 @@ from app.services.local_ntm_rules import _corpus, _in_scope, evaluate_local_rule
 
 
 class LocalRuleCorpusTests(unittest.TestCase):
+    def test_vehicle_source_routes_distinguish_type_single_unit_and_component(self):
+        def review(code="8703221099", kind="m1_passenger", context="series", **extra):
+            args = dict(direction="import", operation_date="2026-12-01", vehicle_kind=kind, vehicle_context=context)
+            return evaluate_local_rules(code, **(args | extra))["vehicle_review"]
+
+        self.assertIn("ОТТС", review()["routes"][0]["label"])
+        single = review(context="single")
+        self.assertIn("СБКТС", single["routes"][0]["label"])
+        self.assertIn("личного имущества", " ".join(single["limitations"]))
+        wheel = review("8708705009", "replacement_wheel", "replacement")
+        self.assertIn("Сертификат", wheel["routes"][0]["label"])
+        self.assertIn("конкретной идентифицированной партии", wheel["routes"][0]["condition"])
+        for context in ("unknown", "temporary", "assembly", "used_component", "special", "other"):
+            for code, kind in [("8703221099", "m1_passenger"), ("8708705009", "replacement_wheel")]:
+                with self.subTest(code=code, context=context):
+                    self.assertFalse(review(code, kind, context)["routes"])
+        for args in [dict(direction="export"), dict(operation_date=None), dict(operation_date="2026-10-07"),
+                     dict(operation_date="2026-12-02"), dict(kind="unknown"), dict(kind="replacement_wheel"),
+                     dict(context="replacement")]:
+            self.assertFalse(review(**args)["routes"])
+        self.assertTrue(review(operation_date="2026-10-08")["routes"])
+        self.assertIsNone(review("8708705001", "replacement_wheel", "replacement"))
+        self.assertIsNone(review("8703221010"))
+        self.assertFalse(review("8708705009", "m1_passenger", "single")["routes"])
+
     def test_wardrobe_routes_match_both_the_product_and_the_named_row(self):
         base = dict(furniture_use="household_wardrobe", furniture_state="new_complete",
                     direction="import", operation_date="2026-12-01")

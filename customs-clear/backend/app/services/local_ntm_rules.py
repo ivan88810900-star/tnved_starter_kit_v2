@@ -445,11 +445,66 @@ def _wardrobe_review(code, matches, direction, operation, use, state):
     return review
 
 
+_VEHICLE_KINDS = {"8703221099": "m1_passenger", "8708705009": "replacement_wheel"}
+_VEHICLE_REGULATION = "https://eec.eaeunion.org/comission/department/deptexreg/tr/bezopKolesnTrS.php"
+_VEHICLE_AMENDMENT = "https://docs.eaeunion.org/documents/461/10604/"
+
+
+def _vehicle_review(code, matches, direction, operation, kind, context):
+    if code not in _VEHICLE_KINDS:
+        return None
+    questions, routes = [], []
+    limits = ["Сверены две позиции перечня № 77 с изменениями № 30 и № 192 и указанные пункты ТР ТС 018/2011. Уточните государство, процедуру, специальные национальные режимы и редакцию на дату. Документы, реестр и соответствие конкретной поставки не проверены."]
+    review = {"status": "NEEDS_FACTS", "questions": questions, "routes": routes, "limitations": limits}
+    if direction != "import":
+        questions.append("Уточните направление. Перечень № 77 охватывает ввоз на таможенную территорию ЕАЭС.")
+    if not operation or not "2026-10-08" <= operation <= "2026-12-01":
+        questions.append("Для этой проверки укажите дату с 08.10.2026 по 01.12.2026. Для другой даты нужна отдельная сверка редакции и переходных положений.")
+    if kind != _VEHICLE_KINDS[code]:
+        questions.append("Сверьте наименование с документами изготовителя. Это пассажирский автомобиль M1 или отдельно поставляемое алюминиевое колесо?")
+    car = kind == "m1_passenger"
+    if context == "temporary":
+        questions.append("Проверьте срок до шести месяцев включительно и таможенную процедуру без возможности отчуждения. Исключение примечания 2 перечня касается транспортного средства и шасси. Для отдельной детали нужна своя проверка.")
+    elif context == "assembly":
+        questions.append("Уточните поставку на сборочное производство и условия п. 81 ТР. Отдельно проверьте компоненты, для которых Правила ООН предусматривают подтверждение в качестве самостоятельных элементов.")
+    elif context == "used_component":
+        questions.append("Уточните фактическое состояние. Пункт 81 выделяет бывшие в употреблении и восстановленные компоненты; для шин с восстановленным протектором предусмотрена оговорка.")
+    elif context not in ({"series", "single"} if car else {"replacement"}):
+        questions.append("Уточните типовой коммерческий выпуск, единичный автомобиль физлица для собственных нужд или поставку нового сменного колеса для эксплуатируемого автомобиля. Исключения п. 3 ТР и прим. 2 перечня проверяются по фактам.")
+    if questions:
+        return review
+    row = next((r for r in matches if r.get("vehicle_kind") == kind), None)
+    if not row:
+        questions.append("В выбранном направлении и на указанную дату исходная строка не подтверждена.")
+        return review
+    if car and context == "series":
+        label = "Одобрение типа транспортного средства (ОТТС)"
+        condition = ("Для обычного серийного M1 проверьте тип и модификацию, минимум четыре колеса и до восьми пассажирских мест помимо водителя. "
+                     "По п. 42 общий предел ОТТС — три года. Пункты 35, 36 и особые случаи п. 42 требуют отдельной проверки.")
+        locator = "ТР ТС 018/2011, пп. 8, 23–25, 42; приложение 1, таблица 1"
+    elif car:
+        label = "Свидетельство о безопасности конструкции транспортного средства (СБКТС)"
+        condition = ("Для выпуска единичного автомобиля физлица для собственных нужд проверьте идентификацию и оценку конструкции "
+                     "аккредитованной лабораторией. СБКТС оформляется на конкретное ТС. Действующее ОТТС соответствующего типа может служить основанием.")
+        limits.append("При ввозе личного имущества физлица примечание 2 исключает предъявление по перечню № 77. СБКТС в этой ветви относится к выпуску в обращение. Число автомобилей в партии само по себе не определяет единичное ТС.")
+        locator = "ТР ТС 018/2011, раздел II, п. 8 и пп. 67–71; приложение 17"
+    else:
+        label = "Сертификат соответствия сменного колеса"
+        condition = ("Сопоставьте тип нового алюминиевого колеса с моделью и областью сертификата. По п. 94 общий срок сертификата — до четырёх лет. "
+                     "Для конкретной идентифицированной партии срок не устанавливают. При неопределённых в договоре количестве и видах изделий возможен срок по договору до одного года.")
+        locator = "ТР ТС 018/2011, пп. 8, 81–83, 94; приложение 1, таблица 4, поз. 19"
+    routes.append({"rule_id": row["id"], "label": label, "condition": condition, "locator": row["locator"],
+                   "source_url": row["source_url"], "regulation_url": _VEHICLE_REGULATION, "regulation_locator": locator,
+                   "amendment_url": _VEHICLE_AMENDMENT})
+    review["status"] = "CONDITIONAL_ROUTE"
+    return review
+
+
 def evaluate_local_rules(code: str, description: str = "", *, direction: str | None = None, operation_date=None,
                          document_count: int = 0, apparel_audience=None, apparel_kind=None, apparel_layer=None,
                          apparel_age_months=None, tableware_use=None, tableware_age=None,
                          electrical_kind=None, electrical_scope=None, electrical_supply=None, electrical_radio=None, electrical_crypto=None,
-                         furniture_use=None, furniture_state=None):
+                         furniture_use=None, furniture_state=None, vehicle_kind=None, vehicle_context=None):
     data = _corpus()
     operation = _iso_date(operation_date)
     matches = []
@@ -457,6 +512,8 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
     if len(code) == 10 and code.isascii() and code.isdigit():
         for rule in data["rules"]:
             if not _in_scope(code, rule["included"]) or _in_scope(code, rule["excluded"]):
+                continue
+            if rule.get("vehicle_kind") and vehicle_kind not in {None, "unknown", rule["vehicle_kind"]}:
                 continue
             if not _wardrobe_source_agrees(code, rule, furniture_use, furniture_state):
                 continue
@@ -480,7 +537,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                 **{key: rule[key] for key in ("id", "family", "description", "code_expression", "conditions",
                                                "exceptions", "document_types", "document_expression", "locator", "directions")},
                 **({"apparel": rule["apparel"]} if "apparel" in rule else {}),
-                **{k: rule[k] for k in ("tableware_position", "tableware_age", "source_page", "electrical_kind", "crypto_position") if k in rule},
+                **{k: rule[k] for k in ("tableware_position", "tableware_age", "source_page", "electrical_kind", "crypto_position", "vehicle_kind") if k in rule},
                 **({"tableware_reviewed_on": "2026-12-01"} if rule.get("tableware_position") else {}),
                 "direction": rule["direction"], "act_title": act["title"], "edition": edition["label"],
                 "act_id": edition["act_id"], "edition_id": rule["edition_id"], "source_url": edition["source_url"],
@@ -498,6 +555,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                               "shipment_verified": False},
         "apparel_review": _apparel_review(code, matches, direction, operation, apparel_audience, apparel_kind,
                                           apparel_layer, apparel_age_months, data["observed_on"]),
+        "vehicle_review": _vehicle_review(code, matches, direction, operation, vehicle_kind, vehicle_context),
         "furniture_review": _wardrobe_review(code, matches, direction, operation, furniture_use, furniture_state),
         "electrical_review": _electrical_review(code, matches, direction, operation, electrical_kind, electrical_scope,
                                                 electrical_supply, electrical_radio, electrical_crypto),

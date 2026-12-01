@@ -11,6 +11,16 @@ from app.services.local_pilot_ntm import archive_normative_block
 
 class LocalNormativeBlockTests(unittest.TestCase):
     @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
+    def test_road_wheel_does_not_approve_an_import(self, lookup):
+        block = archive_normative_block("8708705009", "Алюминиевое сменное колесо", vehicle_kind="replacement_wheel",
+                                        vehicle_context="replacement", operation_direction="import",
+                                        operation_date="2026-12-01")["normative_block"]
+        self.assertIn("Сертификат", block["rule_corpus"]["vehicle_review"]["routes"][0]["label"])
+        self.assertEqual(block["assessment"], "INSUFFICIENT_EVIDENCE")
+        self.assertEqual(block["required_documents"], [])
+        self.assertFalse(block["rule_corpus"]["shipment_evidence"]["registry_verified"])
+
+    @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
     def test_wardrobe_declaration_is_conditional_in_the_archive(self, lookup):
         block = archive_normative_block("9403500009", "Шкаф для спальни", furniture_use="household_wardrobe",
                                         furniture_state="new_complete", operation_direction="import",
