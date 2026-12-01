@@ -517,6 +517,7 @@ def archive_normative_block(
     electrical_radio: str | None = None, electrical_crypto: str | None = None,
     furniture_use: str | None = None, furniture_state: str | None = None,
     vehicle_kind: str | None = None, vehicle_context: str | None = None,
+    fruit_form: str | None = None, fruit_consignment: str | None = None, fruit_origin: str | None = None,
 ) -> dict:
     # The catalog prefixes are lookup hints. Only cards present in the pinned
     # registry may be displayed, and none of them establish applicability.
@@ -544,6 +545,7 @@ def archive_normative_block(
         electrical_kind=electrical_kind, electrical_scope=electrical_scope, electrical_supply=electrical_supply,
         electrical_radio=electrical_radio, electrical_crypto=electrical_crypto,
         furniture_use=furniture_use, furniture_state=furniture_state, vehicle_kind=vehicle_kind, vehicle_context=vehicle_context,
+        fruit_form=fruit_form, fruit_consignment=fruit_consignment, fruit_origin=fruit_origin,
         apparel_age_months=apparel_age_months, document_count=_unverified_submitted_documents(permits)["submitted_count"],
     )
     positions = _tableware_candidates(code)

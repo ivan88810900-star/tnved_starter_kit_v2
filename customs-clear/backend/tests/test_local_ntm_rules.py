@@ -5,6 +5,37 @@ from app.services.local_ntm_rules import _corpus, _in_scope, evaluate_local_rule
 
 
 class LocalRuleCorpusTests(unittest.TestCase):
+    def test_fruit_import_matches_product_origin_and_type_of_consignment(self):
+        args = dict(direction="import", operation_date="2026-12-01", fruit_form="fresh_whole",
+                    fruit_consignment="commercial_food", fruit_origin="EG")
+
+        def check(code="0805102000", **extra):
+            return evaluate_local_rules(code, **(args | extra))["fruit_review"]
+
+        fresh = check()
+        self.assertEqual(fresh["status"], "CONDITIONAL_ROUTE")
+        self.assertEqual(len(fresh["routes"]), 1)
+        self.assertIn("из 0805", fresh["routes"][0]["regulation_locator"])
+        self.assertIn("каждой упаковки", fresh["routes"][0]["condition"])
+        for code, form in [("2007911000", "cooked_jam"), ("2008309009", "preserved_citrus")]:
+            processed = check(code, fruit_form=form)
+            self.assertEqual(processed["status"], "SOURCE_BOUNDARY")
+            self.assertFalse(processed["routes"])
+            self.assertIn(code[:4], processed["limitations"][0])
+            self.assertEqual(len(processed["sources"]), 2)
+            self.assertEqual(check(code)["status"], "NEEDS_FACTS")
+        for change in [dict(direction="export"), dict(fruit_origin="eaeu"), dict(fruit_origin="other_third_country"),
+                       dict(fruit_origin="unknown"), dict(fruit_consignment="unknown"),
+                       dict(fruit_consignment="postal"), dict(fruit_consignment="passenger_baggage"),
+                       dict(fruit_form="dried"), dict(fruit_form="preserved_citrus"),
+                       dict(operation_date="2026-10-27"), dict(operation_date="2026-12-02")]:
+            with self.subTest(change=change):
+                self.assertEqual(check(**change)["status"], "NEEDS_FACTS")
+                self.assertFalse(check(**change)["routes"])
+        self.assertTrue(check(operation_date="2026-10-28")["routes"])
+        self.assertIsNone(check("0805108000"))
+        self.assertIsNone(check("2008309001", fruit_form="preserved_citrus"))
+
     def test_vehicle_source_routes_distinguish_type_single_unit_and_component(self):
         def review(code="8703221099", kind="m1_passenger", context="series", **extra):
             args = dict(direction="import", operation_date="2026-12-01", vehicle_kind=kind, vehicle_context=context)

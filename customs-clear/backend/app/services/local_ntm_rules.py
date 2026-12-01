@@ -501,11 +501,70 @@ def _vehicle_review(code, matches, direction, operation, kind, context):
     return review
 
 
+_FRUIT_FORMS = {
+    "0805102000": "fresh_whole",
+    "2007911000": "cooked_jam",
+    "2008309009": "preserved_citrus",
+}
+_FRUIT_LIST = "https://eec.eaeunion.org/upload/medialibrary/361/y1yru07czknqvl34sy5ghlzgvopy61ew/Perechen-produktsii_v-red.-Resh.-_102.pdf"
+_FRUIT_REQUIREMENTS = "https://eec.eaeunion.org/upload/medialibrary/be2/ton9hifq5plsupsttkk8vct5sz8ll47f/EKFT-v-red.-Resh.-_101.pdf"
+
+
+def _fruit_review(code, direction, operation, form, consignment, origin):
+    expected = _FRUIT_FORMS.get(code)
+    if expected is None:
+        return None
+    questions, routes = [], []
+    limits = ["Временные страновые ограничения, происхождение и документы конкретной партии требуют отдельной проверки. "
+              "Пищевую безопасность и транспортную упаковку проверяют отдельно."]
+    sources = [{"label": "Перечень № 318 в редакции № 102, разделы I и II, примечание и сноска *", "url": _FRUIT_LIST},
+               {"label": "Единые требования № 157 в редакции № 101, пп. 6–10 и 36–38, таблица 4", "url": _FRUIT_REQUIREMENTS}]
+    review = {"status": "NEEDS_FACTS", "questions": questions, "routes": routes, "limitations": limits, "sources": sources}
+    if direction != "import" or origin == "eaeu":
+        questions.append("Уточните направление. Карточка охватывает прямой ввоз в Россию из третьей страны. "
+                         "Для вывоза и перемещения между государствами ЕАЭС проверяют отдельный маршрут.")
+    if not operation or not "2026-10-28" <= operation <= "2026-12-01":
+        questions.append("Укажите дату. Редакции решений № 318 и № 157 сверены с 28.10.2026 по 01.12.2026.")
+    if origin not in {"EG", "eaeu"}:
+        questions.append("Уточните страну и место происхождения, страну отправления и реэкспорт. "
+                         "Предметный пример проверен для прямой поставки из Египта в РФ.")
+    if form != expected:
+        details = {"fresh_whole": "Подтвердите, что это целые свежие сладкие апельсины. В строке 0805 перечня упомянуты также сушёные плоды, для них нужен свой конечный код и условия.",
+                   "cooked_jam": "Подтвердите, что цитрусовый джем получен увариванием и содержание сахара превышает 30 мас.%.",
+                   "preserved_citrus": "Уточните способ приготовления, состав и массу первичной упаковки. Для этого примера берут консервированные дольки апельсина без спиртовых добавок и добавок сахара, в первичной упаковке нетто менее 4,5 кг."}
+        questions.append(details[expected])
+    if consignment in {"passenger_baggage", "postal"}:
+        questions.append("Уточните общий вес, состав груза и способ перемещения. Пункт 9 решения № 157 предусматривает условие до 5 кг включительно для указанных видов багажа, международной почты и экспресс-грузов с оговорками п. 10.")
+    elif consignment != "commercial_food":
+        questions.append("Уточните пищевое назначение и способ ввоза. Для коммерческого пути нужна обычная грузовая партия.")
+    if questions:
+        return review
+    if expected != "fresh_whole":
+        review["status"] = "SOURCE_BOUNDARY"
+        limits.insert(0, "В разделах I и II проверенного перечня № 318 отсутствует позиция " + code[:4]
+                      + ". Строка 0805 относится к свежим или сушёным цитрусовым. Основание требовать фитосанитарный сертификат для этого готового продукта по проверенному перечню не установлено.")
+        return review
+    review["status"] = "CONDITIONAL_ROUTE"
+    routes.append({
+        "rule_id": "phyto318-0805-fresh-citrus",
+        "label": "Фитосанитарный сертификат для коммерческой партии свежих апельсинов",
+        "condition": "По п. 6 сертификат выдаёт уполномоченный орган страны экспортёра и (или) реэкспортёра. "
+                     "Сопоставьте партию с этим документом, маркировкой каждой упаковки, страной и местом происхождения и страной отправления. "
+                     "Проверьте специальные условия для свежих плодов и необходимость записи в графе дополнительной декларации по п. 8.",
+        "locator": "Перечень № 318, раздел I, 0805, физ. с. 2; примечание и сноска *, с. 9",
+        "source_url": _FRUIT_LIST,
+        "regulation_locator": "Решение № 157, пп. 6, 8–10, с. 3–4; пп. 36–38, с. 38; таблица 4, поз. 10 «из 0805», с. 41",
+        "regulation_url": _FRUIT_REQUIREMENTS,
+    })
+    return review
+
+
 def evaluate_local_rules(code: str, description: str = "", *, direction: str | None = None, operation_date=None,
                          document_count: int = 0, apparel_audience=None, apparel_kind=None, apparel_layer=None,
                          apparel_age_months=None, tableware_use=None, tableware_age=None,
                          electrical_kind=None, electrical_scope=None, electrical_supply=None, electrical_radio=None, electrical_crypto=None,
-                         furniture_use=None, furniture_state=None, vehicle_kind=None, vehicle_context=None):
+                         furniture_use=None, furniture_state=None, vehicle_kind=None, vehicle_context=None,
+                         fruit_form=None, fruit_consignment=None, fruit_origin=None):
     data = _corpus()
     operation = _iso_date(operation_date)
     matches = []
@@ -556,6 +615,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                               "shipment_verified": False},
         "apparel_review": _apparel_review(code, matches, direction, operation, apparel_audience, apparel_kind,
                                           apparel_layer, apparel_age_months, data["observed_on"]),
+        "fruit_review": _fruit_review(code, direction, operation, fruit_form, fruit_consignment, fruit_origin),
         "vehicle_review": _vehicle_review(code, matches, direction, operation, vehicle_kind, vehicle_context),
         "furniture_review": _wardrobe_review(code, matches, direction, operation, furniture_use, furniture_state),
         "electrical_review": _electrical_review(code, matches, direction, operation, electrical_kind, electrical_scope,
