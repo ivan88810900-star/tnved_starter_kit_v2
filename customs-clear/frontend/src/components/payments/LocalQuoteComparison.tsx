@@ -83,7 +83,7 @@ function valued(i?: PaymentQuoteLineItem) {
   return i && (i.status==='applied' || i.status==='manual_override') && i.amount_rub!=null ? i.amount_rub : null;
 }
 
-function normalizedResult(result: PaymentQuoteResponse) {
+function normalizedResult(result: unknown) {
   // JSON property order is not part of a receipt. Include the full result,
   // including assumptions and notices an amount-only check would miss.
   return JSON.stringify(result, (_key, value: unknown) => {
@@ -140,6 +140,13 @@ export function LocalQuoteComparison({context,current}: {context?: InvoiceQuoteC
       for(const r of receipts) {
         setArchive(r);
         verified.push(await validate(r,true));
+      }
+      if (paired && object(raw)) {
+        const expected = comparison(verified[0], verified[1]);
+        if (raw.status !== 'Предварительное сравнение'
+            || normalizedResult(raw.comparison) !== normalizedResult(expected)) {
+          throw new Error('Статус или разница в файле расходятся с проверенными квитанциями. Откройте исходные квитанции отдельно.');
+        }
       }
       setArchive(undefined);
       if(paired){setFirst(verified[0]);setSecond(verified[1]);}
