@@ -248,6 +248,9 @@ def _find_candidates(store: TnvedRecoveryStore, description: str, clarification:
     if _needs_book_form(category or description_terms, description_terms):
         return [], False, BOOK_FORM_QUESTION
     if index is not None and not (is_notebook or cover or mentions_notebook_as_use):
+        named_item = index.item_with_purpose(description, clarification)
+        if named_item is not None:
+            return named_item, False, None if named_item else PRODUCT_KIND_QUESTION
         branches = index.trade_candidates(description, clarification)
         if branches is not None:
             return branches, False, None if branches else PRODUCT_KIND_QUESTION

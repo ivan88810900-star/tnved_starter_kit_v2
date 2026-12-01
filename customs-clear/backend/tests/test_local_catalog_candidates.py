@@ -89,6 +89,33 @@ class CatalogCandidatesTests(unittest.TestCase):
                 self.assertIsNone(question)
         self.assertTrue(index.needs_product_name("Изделие для детских учреждений"))
 
+    def test_extra_use_keeps_original_item_and_does_not_turn_an_accessory_into_it(self):
+        name = "Столы складные"
+        use = "для детских учреждений"
+        pair = [("1100000001", use), ("1100000009", "прочие")]
+        rows = [(code, label, ["Изделия", name, label]) for code, label in pair]
+        rows.append(("2200000009", "прочие", ["Мебель", "Стулья складные для аудиторий", "прочие"]))
+        index = CatalogCandidateIndex(rows, _positive_label)
+        index.index_intended_use([pair])
+        for clarification in ("", name):
+            found, _, _ = find_candidates(None, name + " для дома", clarification, index)
+            self.assertEqual({r["code"] for r in found}, {c for c, _ in pair})
+            self.assertEqual(narrow_candidates(found, [])[1]["kind"], "intended_use")
+        self.assertEqual(find_candidates(None, "Чехлы для столов", name, index)[0], [])
+        self.assertEqual(find_candidates(None, name + " для дома", use, index)[0], [])
+
+    def test_compound_use_leaf_requires_confirmation_of_its_other_condition(self):
+        name = "с креплениями, предназначенные для детских учреждений"
+        index = CatalogCandidateIndex([("1100000001", name, ["Мебель", "Стойки", name])], _positive_label)
+        found = index.require_intended_use(index.rows, "Стойка", "для детских учреждений")
+        self.assertTrue(found[0]["needs_branch"])
+        _, question = narrow_candidates(found, [])
+        self.assertIn("с креплениями", question["options"][0]["label"])
+        self.assertNotEqual(question.get("kind"), "intended_use")
+        resolved, question = narrow_candidates(found, [question["options"][0]["value"]])
+        self.assertFalse(resolved[0]["needs_branch"])
+        self.assertIsNone(question)
+
     def test_source_pair_requires_two_complementary_terminal_siblings(self):
         index = CatalogCandidateIndex([], _positive_label)
         index.index_intended_use([[("1100000001", "для детских учреждений"), ("1100000002", "прочие"),

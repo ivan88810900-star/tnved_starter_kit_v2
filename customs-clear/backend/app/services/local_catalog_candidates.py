@@ -218,15 +218,16 @@ class CatalogCandidateIndex:
                 self.purpose_phrases.add(re.sub(r" \d+\)$", "", _normalize_title(label)))
 
     def require_intended_use(self, matches, description, clarification):
-        if not any(row["code"] in self.intended_use for row in matches):
-            return matches
         user_text = _normalize_title(description + " " + clarification)
         prepared = []
         present = {row["code"] for row in matches}
         for row in matches:
             pair = self.intended_use.get(row["code"])
             if not pair:
-                prepared.append(row)
+                # A stated purpose in a compound leaf does not establish the
+                # preceding construction, material or configuration.
+                compound = re.search(r",\s*(?:предназначенн|пригодн|используем)[а-яё]*\s+для\b", row["label"], re.I)
+                prepared.append({**row, "needs_branch": True} if compound else row)
                 continue
             explicit = re.sub(r" \d+\)$", "", _normalize_title(pair[2]))
             # When the invoice explicitly states the listed use, keep the
@@ -240,6 +241,28 @@ class CatalogCandidateIndex:
                                  "evidence": ["Соседняя позиция того же изделия с иным назначением"]})
                 present.add(other)
         return prepared
+
+    def item_with_purpose(self, description: str, clarification: str):
+        """Preserve an independently identified article before its intended use."""
+        subject, separator, purpose = _normalize_title(description).partition(" для ")
+        if not separator or not subject or not purpose:
+            return None
+        detail = _normalize_title(clarification)
+        names_item = not detail or detail == subject or detail.startswith("для ")
+        # An accessory for an article must not become the article through a
+        # clarification, even when that article names a dedicated pair.
+        core = subject if names_item else detail
+        hits, limited = self.search(core)
+        if not hits or limited:
+            return None
+        pair = self.intended_use.get(hits[0]["code"])
+        if not pair or any(self.intended_use.get(row["code"]) != pair for row in hits):
+            return None
+        if not names_item or (detail.startswith("для ") and detail != "для " + purpose):
+            return []
+        # A different stated use is evidence for the question, not proof of
+        # the residual code. The user must still choose a documented use.
+        return hits
 
     def needs_product_name(self, text: str) -> bool:
         name = _normalize_title(text)
