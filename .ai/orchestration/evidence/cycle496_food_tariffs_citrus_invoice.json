@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "cycle": 496,
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "automation_id": "tariff",
+  "native_turn_id": "01a23122-8dbc-7bc1-9bd6-be708fc09894",
+  "check_in": "2026-12-01T10:24:37.813Z",
+  "trigger_subtype": "UNKNOWN",
+  "main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+  "base": "b972b3bd4000ea06f61a0f4b02fece52c2468d08",
+  "product": "d04667252521295567db1366ad6de06e822658bc",
+  "tree": "8c4eebf09a729ae871a3e97fffc4ed6a84ee6f1c",
+  "acquire": "87cbc8065895f4f42f42a9958409c199b0189e32",
+  "previous_checkpoint": "2d8a4919325cd50a40c6707ccdf0252a052ddc3f",
+  "previous_release": "9fa2ad882b260f3b32d20aeb0964a72d702c9511",
+  "primary_receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7308254842",
+  "local_manifest": {
+    "path": "evidence/2026-12-01-parallel/r496/MANIFEST.json",
+    "sha256": "236191a42a7fd227861e50e729f85b0b7afa952e38051676b02454397a70636a",
+    "files": 575
+  },
+  "compact_sha256": "08a89ff6a3bb2f92e1ee91ce4a6a3e7052114f466615d1e6586c71293dc01acf",
+  "inputs_outputs": {
+    "ett/assembled/inputs.json": "0dd3e7100c856160b2ba457424100a8f194351f43f38d4860bf702bb494e9f65",
+    "ett/candidate-v2/reviewed-packages.json": "5ff7fdfea2bd7f74c90b82c15166234a0f821ad9693d6fc34d01b8b3018e7479",
+    "ett/candidate-v2/display-manifest.json": "2430775e9e90750499431b606bf334e209c8652f195bac729d8d06119d603dba",
+    "ett/source-scopes-v2.json": "abd5d5deea388d37460e91d90fcb666017158457b39db49932d34e685db2f998",
+    "ett/verification-v2.json": "c44d6c6bc4affeff77bbc112160f7e55caab884fe6c52a1511d9584ea7b8db81",
+    "ett/reused-candidate-v2.json": "696f26237600a1e9ea99b3f0b35bff30e892ce174b4b732620bef541ca0e9eb0",
+    "ett/source-conditions-v2.json": "9ecdfd93b9cbf8047bd53d579206c7fb2a054d99fd8f6a71f7e37cd2b2c9ca34",
+    "ett/conditions-v2.py": "1cb924595a5bcf4afc409a81dbd6958251d92e0756b5b1ed858b6881e3983ae2",
+    "ett/chapter08-presentation-v2.json": "9a2c8c34ad312d998f4b664fbe19928716264cae4f30c882e9d867e65c213c10",
+    "ett/review-invoice.cjs": "cc32805393308f4aae3f6bedce09ba42add5c386a676abb030fbae6e82957fc9",
+    "ett/invoice-runtime.json": "67cd70b0b3515d4021efc4ca140b56053279cd8b9ee5cf4d7efd1b0054952571",
+    "ett/review-cards.cjs": "86ab781c7293daa470743b8caca4bb24f177d7cbc52aaccef067ebb366e2f25b",
+    "ett/cards-runtime.json": "83f8ac6a143a2e00a9f5e3fca7c2621edfa8003284fbdc037bd4d8d97fd73fc3",
+    "ett/review-motorhome.cjs": "46dabd6ae0b4eafb76758ec0ed931636c7bb7080bacd7ac0c997d0e385a4f952",
+    "ett/motorhome-runtime.json": "e9b8a521dd816a5288dbfec57ee262b0eb197f185f8abf78eec90029ef86ba84",
+    "ett/first-motorhome-final.json": "b7111b37eb315c4b1266c5dbf5b492fb665c2c69b25356de9babfddec6f5c133",
+    "ett/review-second-motorhome.cjs": "02e3cc580db59d7dcfae2afd8437c2e832e9de60cba2001fe6f59ead0acdb7e9",
+    "ett/second-motorhome-runtime.json": "c825191b3a40b073aaefb704ca29980e2a5ba5dd99b2da8b0bb28df9e9d2b34b",
+    "ntm/review-food.json": "4fc078fa6fed83a8dcd7b1fbb7d40480383ef0ba6f6d2ee27443a376112dd43b",
+    "ntm/review-conditions.json": "d673c97d382d51f2e5a7c9c31789cac113f113dcfa2f60fb26e0cc0582bc2860",
+    "ntm/fruit-sources.json": "0c65bccf96c49908d70ee07c124d46a51990ad2c0cf641af591487665cb64c87",
+    "ntm/CHECK_RU.md": "2110be5b00edf4824d8d6057e3df4f9bc575122b8f9a0aa1b6ea951a4e0d4546",
+    "invoice/CHECK_RU.md": "03fb36f982e1cc5aa60773d62c606e69da006dd48d559e935386bbda93c63548",
+    "invoice/MANIFEST.sha256": "9735ef18e9905bdc74b2307f1c76aa705b6eabbb4d8b5c6f4b12c59ba23191d3",
+    "invoice/regression-126.json": "26acca937b0b530a205cbffa5797b0e52b435b198807a9d0bd1409735f331a6a",
+    "invoice/export-check.json": "59fd671ea757c5aa8be1e6329fb9c2dc96bb2a0e3a70c1891fdb79fe837c6b52",
+    "invoice/fruit-chrome-58c0cabe.json": "436b3bc2acb0241ff2aa8b31bd6f3a1747f6cfbe61904e30438658c228024383",
+    "invoice/durable-reopen.json": "2e5599c6eecf2c2e3f6ac7fe04d6f6b0ac06fd3bc55d6bfbfed0258e7f90b223",
+    "FORECAST_RU.md": "32494a4fda06dff06001609e3d689f0ef6e783566fedfe0c5a3998f73c960f1b",
+    "coverage.json": "6e3e828536b3ac044c2f7c711644350049b5ac3bdc67c51ad738ee15d14bbb90",
+    "stage-lineage.json": "72bdf8c971bfb85294ab0de7a0bd5045e6388eeff2109cb8e68188d2a7f3bd52",
+    "ready-next.json": "41faa6a2cdbdb4433734d02238f9263618810cf4a19ed818782a89ca9265462b",
+    "ett/ett-result.json": "5c95eb8552f4020b259f406de7c6d8519c21be24392a256fd3a790fab274cee1"
+  },
+  "workers": [
+    {
+      "id": "/root/ett",
+      "branch": "agent/mac-ett-foodstuffs-496",
+      "task": "Подключение готовых ставок глав 07–13 и 15–21 от PDF и независимая проверка платежей и инвойса.",
+      "commits": [
+        "5b7ace04b8733ffeff3b3499b992bd87d6c8ef0c"
+      ]
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-ntm-fruit-496",
+      "task": "Фитосанитарные условия свежих и переработанных цитрусовых. Независимый контроль партии ЕТТ.",
+      "commits": [
+        "600922dab97ae025e19578c3b0997055e5d11355",
+        "87b94cfc24fc2618a365fbe6fa9a14511d464b1f",
+        "a32dcca6432562cc678f30f98a425219383e41cc"
+      ]
+    },
+    {
+      "id": "/root/invoice",
+      "branch": "agent/mac-invoice-food-processing-496",
+      "task": "Различение свежих, сушёных и переработанных продуктов, явный выбор и экспорт. Независимый контроль предметных правил НТМ.",
+      "commits": [
+        "237552b5cac94a10f08dd930aa77807384631f8e",
+        "69faa2524c7c24062c547fdb91810e6feb695184",
+        "326f20ee42dd2422fafdaeb986c55e1a9100dffa",
+        "5b269fdb074f6c7ad80c49a9c3de615bb69135b6"
+      ]
+    }
+  ],
+  "independent": {
+    "rates": "A2 прошёл от четырнадцати официальных PDF к 1514 строкам и 23 SQLite, отдельно проверил условия примечаний 08.2/08.3 на 137 листьях и индекс 456 кодов. A0 проверил фактически отдаваемую версию через оба HTTP и Chrome.",
+    "invoice": "A1 отдельно воспроизвёл ложное решение без подтверждения массы нетто, проверил исправление, 14 контролей, четыре решения и экспорт в Chrome на 58c0cabe. A3 прошёл свой шестистрочный инвойс и резервное восстановление. На итоговой сборке A0 сверил 36 ячеек и открытие карточки.",
+    "ntm": "A3 самостоятельно сопоставил условия с двумя официальными консолидированными PDF и главой 20. На 58c0cabe пройдены 22 состояния, в том числе соседние коды и противоречие страны. A0 прошёл четыре состояния на конечной сборке.",
+    "fee": "A1 проверил разные ставки и страницы 27 и 28 первичного PDF. Для каждого из двух автодомов проверены девять сравнений, 13 отказов и реальный Chrome с экспортом. Для гибридов проверены шесть граничных соотношений мощности."
+  },
+  "coverage": {
+    "catalog_codes": 13294,
+    "active_codes": 9830,
+    "active_chapters": 70,
+    "added": 1514,
+    "added_by_chapter": {
+      "10": 66,
+      "11": 75,
+      "12": 81,
+      "13": 14,
+      "15": 156,
+      "16": 114,
+      "17": 130,
+      "18": 29,
+      "19": 51,
+      "20": 399,
+      "21": 59,
+      "07": 139,
+      "08": 137,
+      "09": 64
+    },
+    "remaining": 3464,
+    "remaining_chapters": 26,
+    "remaining_by_chapter": {
+      "22": 266,
+      "23": 66,
+      "24": 33,
+      "25": 81,
+      "26": 50,
+      "27": 151,
+      "28": 266,
+      "29": 539,
+      "55": 147,
+      "56": 59,
+      "57": 45,
+      "58": 50,
+      "59": 44,
+      "60": 58,
+      "65": 20,
+      "68": 81,
+      "71": 83,
+      "86": 42,
+      "89": 43,
+      "93": 24,
+      "01": 86,
+      "02": 433,
+      "03": 532,
+      "04": 186,
+      "05": 33,
+      "06": 46
+    },
+    "next_chapters": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05",
+      "06"
+    ],
+    "next_rows": 1316,
+    "admitted": 0,
+    "active_codes_sha256": "cbb32cb1188b3f4515c842febdc0fe8d2948dfa7dbc3d626de7ad338ffa758ed"
+  },
+  "build": {
+    "js": "49f8390a953cf341981c4b8ec59cd09a94b85df52426422287765523e2dab816",
+    "html": "9861fd9d50ffba6f1da40bc4e821375d8470ef1bac3c0941613db3ef27f268f2"
+  },
+  "ci": {
+    "id": 46629185005,
+    "head": "d04667252521295567db1366ad6de06e822658bc",
+    "url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/46629185005",
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "id": 142579239052,
+        "name": "offline-safety",
+        "conclusion": "success"
+      },
+      {
+        "id": 142579239653,
+        "name": "payment-regression",
+        "conclusion": "success"
+      }
+    ],
+    "steps": [
+      [
+        "Run payment regression slice",
+        "success"
+      ],
+      [
+        "Run local pilot regression slice",
+        "success"
+      ]
+    ],
+    "tests": [
+      "612 passed, 2 warnings, 229 subtests passed in 20.22s",
+      "65 passed, 1 warning, 188 subtests passed in 2.42s"
+    ]
+  },
+  "qa": {
+    "syntax": {
+      "PARSED": 869,
+      "AMBIGUOUS": 645
+    },
+    "forms": {
+      "percent": 1011,
+      "percent_minimum": 374,
+      "specific_EUR": 36,
+      "specific_USD": 93
+    },
+    "http": {
+      "18016": 1514,
+      "18017": 1514
+    },
+    "chrome_cards_per_final_profile": 18,
+    "prior_independent_cards": 26,
+    "ntm_independent_states": 22,
+    "invoice_export_cells": 36,
+    "motorhome_comparison": [
+      "8703221091",
+      "8703231100"
+    ],
+    "valid_cases_per_code": 9,
+    "negative_cases_per_code": 13,
+    "source_bound_previous_two_stage_sqlite_rollback": true,
+    "identical_files_on_replay": 166,
+    "source_conditions": {
+      "codes": 456,
+      "physical_lines": 1274,
+      "simultaneous_price_and_capacity": 38
+    },
+    "source_note_08": {
+      "fresh_only": 44,
+      "dried_only": 24,
+      "both_with_condition": 39,
+      "neither": 30
+    },
+    "unique_new_codes": 1514,
+    "next_technical_input": {
+      "rows": 1316,
+      "parts": 19
+    }
+  },
+  "staging96": {
+    "archive": "evidence/2026-12-01-parallel/r492/ett/staging96/Tariff-ETT-staging-96-chapters.zip",
+    "sha256": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+    "parts": 207,
+    "codes": 13294,
+    "PARSED": 10365,
+    "AMBIGUOUS": 2929,
+    "admitted": 0,
+    "proposed_read_only_sql": "evidence/2026-12-01-parallel/r492/minimal-target-read-96.sql",
+    "sql_sha256": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def",
+    "executed_on_postgresql": false
+  },
+  "limits": [
+    "UNVERIFIED, 0 legally admitted rates; no verified amount payable or registry decision for a shipment.",
+    "Private profile 18018 is offline after reboot. Prior local source of saved drafts is missing.",
+    "DB HOLD, no PostgreSQL/Neon access, no merge, deploy, enforcement or provider calls.",
+    "Coverage applies to the local reference UI and its quote route; approval of legal updates and special procedures is outstanding."
+  ],
+  "next": {
+    "primary": "Подключить 1 316 готовых технических строк глав 01–06, 86/433/532/186/33/46 соответственно. Начать с глав 02 и 04 и границ по виду мяса, сохранности и составу молочных продуктов. Идентичность главы 01 брать из ранее сохранённой сверки с исторической партией. Перепроверять только вновь подключаемое отображение и области примечаний.",
+    "ntm": "Проверить по сохранённому официальному ветеринарному перечню коммерческую поставку обычного пастеризованного молока и пограничного готового продукта со сходным описанием. Уточнить состав, страну, дату, назначение и документы партии. Фиксировать только документальные условия.",
+    "invoice_payments": "На многострочном учебном инвойсе отделить цельное, сухое и составное молочное изделие. Проверить уточнение приготовления, состава и жирности. Для платежей исследовать четыре гибридных кода с двумя альтернативами: начать с 8703403091, отдельно проверить по PDF и дереву мощность ДВС относительно суммы тяговых электродвигателей, диапазон объёма и условия жилого оборудования. Допуск ставки и окончательную сумму удерживать. Два не-гибридных автодома 8703221091/8703231100 уже проверены.",
+    "private_invoice": "Для восстановления прежних рабочих черновиков 18018 требуется путь к исходной локальной SQLite или её резервной копии.",
+    "forecast": "Обновить измеренный охват 8 направлений по результату следующего фактического запуска."
+  }
+}
