@@ -22,7 +22,7 @@ DIGIT_MARKER = re.compile(r"\d{1,2}[А-ЯA-Z]?\)")
 NOTE_TYPES = {
     "примечание:":"ordinary", "примечания:":"ordinary",
     "примечание к субпозиции:":"subheading", "примечание к субпозициям:":"subheading", "примечания к субпозициям:":"subheading",
-    "дополнительные примечания:":"additional",
+    "дополнительное примечание:":"additional", "дополнительные примечания:":"additional",
     "дополнительные примечания евразийского экономического союза:":"union",
     "дополнительное примечание евразийского экономического союза:":"union",
 }
@@ -142,6 +142,10 @@ def inline_description_kind(word, left, baseline_delta):
         return "subscript"
     if left.isdigit() and re.fullmatch(r"[−–-]\d+", word) and -9 < baseline_delta < -2:
         return "superscript"
+    if left in {"м", "m"} and word in {"2", "3"} and -9 < baseline_delta < -2:
+        return "superscript"
+    if left == "H" and word == "2" and abs(baseline_delta) < .2:
+        return "reduced_inline"
     return None
 
 
@@ -319,6 +323,23 @@ def build(project, out, policy_path, poppler):
                 inventory.extend(recorded)
                 if refs:
                     note_sources[p["sources"][origin]["sha256"]] = p["sources"][origin]["url"]
+            related_pdfs = {}
+            for ref in p.get("external_notes", {}).get(ch, []):
+                origin = ref["source"]
+                origin_source = p["sources"][origin]
+                scope = p["chapters"][origin]
+                printed, _ = format_notes("chapter", origin, scope["section"], docs[origin]["chapter"], p,
+                                          scope["notes"], origin_source, origin)
+                matches = [n for n in printed if (n["printed_group"], n["number"]) == (ref["group"], ref["number"])]
+                require(len(matches) == 1 and ref["prefixes"] and
+                        all(prefix.startswith(ch) for prefix in ref["prefixes"]), "Invalid cross-chapter note")
+                note = {**matches[0], "prefixes":ref["prefixes"], "scope":"code_prefixes"}
+                if "limitation" in ref:
+                    note["limitation"] = ref["limitation"]
+                notes.append(note)
+                inventory.append({"visible":True, **note})
+                note_sources[origin_source["sha256"]] = origin_source["url"]
+                related_pdfs["source/referenced-chapter-"+origin+".pdf"] = docs[origin]["pdf"]
             description_marks, inline = checked_print_columns(docs[ch]["pdf"], rows, reviewed_rates)
             anchors = sorted((row["page"], row["anchor"]["line"]) for row in rows.values())
             for mark in description_marks:
@@ -343,6 +364,11 @@ def build(project, out, policy_path, poppler):
             forms, parts = {}, []
             files = {"source/chapter-"+ch+".pdf":docs[ch]["pdf"], "note-inventory.json":encoded(inventory),
                      "description-references.json":encoded(description_marks)}
+            files.update(related_pdfs)
+            if "qualified_rows_sha256" in part_info:
+                ledger_file = prepared_folder / ch / "qualified-source-rows.jsonl"
+                require(file_sha(ledger_file) == part_info["qualified_rows_sha256"], "Changed reviewed source operands")
+                files["qualified-source-rows.jsonl"] = ledger_file
             if inline:
                 files["description-inline-glyphs.json"] = encoded(inline)
             if sec != ch and (docs[sec]["section"] or settings.get("include_section_title")):

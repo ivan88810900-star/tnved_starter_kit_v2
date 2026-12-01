@@ -45,6 +45,11 @@ class ManifestTests(unittest.TestCase):
         self.assertIsNone(packager.inline_description_kind("5)", "O", -5.5))
         self.assertIsNone(packager.inline_description_kind("2", "O", -5.5))
         self.assertIsNone(packager.inline_description_kind("6", "0", -5.5))
+        self.assertEqual(packager.inline_description_kind("3", "м", -5.5), "superscript")
+        self.assertEqual(packager.inline_description_kind("2", "H", 0), "reduced_inline")
+        self.assertIsNone(packager.inline_description_kind("2", "X", 0))
+        rows = [{"text":"Дополнительное примечание:"}, {"text":"1. Отдельный пункт."}]
+        self.assertEqual(packager.note_groups(rows)[0]["group"], "additional")
 
     def test_split_count_unit_keeps_the_multiplier(self):
         rate = {"raw":"15", "display":"15 %", "display_unit":"1000 шт", "unit":"1000\nшт",
@@ -57,6 +62,8 @@ class ManifestTests(unittest.TestCase):
             doc["display"] = {"file":"display.json","sha256":queue.file_sha(display)}
             return load_display_manifest(self.doc, self.write(doc))
         self.assertEqual(read_display()[self.source_sha]["rates"]["6000000001"]["display_unit"], "1000 шт")
+        rate.update(unit="шт\n(колод)", display_unit="шт (колод)")
+        self.assertEqual(read_display()[self.source_sha]["rates"]["6000000001"]["display_unit"], "шт (колод)")
         rate["display_unit"] = "шт"
         with self.assertRaisesRegex(ValueError, "unit differs"):
             read_display()
