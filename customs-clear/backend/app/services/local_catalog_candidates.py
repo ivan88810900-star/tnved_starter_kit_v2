@@ -196,6 +196,69 @@ def _food_composition(rows, text, name):
     return found
 
 
+_DAIRY_FORM = "Уточните сам товар и приготовление: несгущённое питьевое молоко, сухое молоко в порошке или готовое мороженое. Для смеси укажите компоненты и их назначение."
+_DAIRY_COMPOSITION = "Проверьте состав по документации изготовителя: молоко, замена молочных компонентов, добавление сахара и других подсластителей. Для детского питания уточните назначение отдельно."
+_DAIRY_FAT = "Укажите одну подтверждённую массовую долю жира в готовом продукте, например «жирность 3,2%». Для мороженого укажите именно долю молочного жира."
+_DAIRY_SIZE = "Укажите нетто-объём первичной упаковки жидкого молока или нетто-массу первичной упаковки порошка. Количество товара в строке инвойса — отдельное поле."
+
+_FAT_VALUE = re.compile(r"\b(массовая\s+доля\s+(?:молочного\s+)?жира|(?:содержание|доля)\s+(?:молочного\s+)?жира|молочный\s+жир|жирность)\s*[:=]?\s*(\d+(?:[,.]\d+)?)\s*(?:мас\.?\s*)?%")
+_DAIRY_PACKAGE = re.compile(r"\bпервичн[а-я]+\s+упаковк[а-я]*[,\s]*(?:нетто(?:[- ](?:масс|объем)[а-я]*)?|(?:масс|объем)[а-я]*\s+нетто)\s*[:=]?\s*(\d+(?:[,.]\d+)?)\s*(мл|л|кг|г)\b")
+_DAIRY_ADDITIVES = re.compile(r"\b(без|с|со)\s+(?:добавлени[а-я]+\s+|добавк[а-я]+\s+)?сахар[а-я]*\s+(?:и|или)\s+(?:иных\s+|других\s+)?(?:подсластител[а-я]*|подслащивающих\s+веществ)\b")
+_DAIRY_DESSERT = re.compile(r"\b(?:морожено[его]+|(?:фруктов|пищев)[а-я]+\s+лед)\b")
+_DAIRY_MILK = re.compile(r"\bмолок[оауе]\b")
+_DAIRY_POWDER = re.compile(r"\b(?:сух[а-я]*|порош(?:ок|ке|ка)|порошкообразн[а-я]*)\b")
+_DAIRY_LIQUID = re.compile(r"\b(?:питьев[а-я]*|жидк[а-я]*|несгущенн[а-я]*)\b")
+_DAIRY_LANGUAGE = re.compile(r"\b(?:молок[оауе]|молочн[а-я]*|коровь[а-я]*|питьев[а-я]*|жидк[а-я]*|несгущенн[а-я]*|пастеризованн[а-я]*|стерилизованн[а-я]*|ультрапастеризованн[а-я]*|сух[а-я]*|порош(?:ок|ке|ка)|порошкообразн[а-я]*|морожено[его]+|(?:фруктов|пищев)[а-я]+\s+лед|без\s+молочных\s+ингредиентов|обычн[а-я]*\s+назначения|(?:для\s+)?детского\s+питания|обычн[а-я]*|только)\b")
+_DAIRY_BOUNDARY = re.compile(r"(не более|не менее|более|менее)\s+(\d+(?:,\d+)?)\s*(мас\.?\s*%|кг|г|л)(?![а-я])|\b(\d+(?:,\d+)?)\s*(мас\.?\s*%|кг|г|л)\s+или\s+(более|менее)")
+
+
+def _dairy_value(value, unit):
+    return Decimal(value.replace(",", ".")) / (1000 if unit in {"мл","г"} else 1)
+
+
+def _dairy_fits(label, fat, size, sugar, child):
+    """Evaluate every explicit condition on one actual navigation edge."""
+    child_only = bool(re.search(r"детского питания|грудных детей", label))
+    if "без добавления сахара" in label and sugar:
+        return False
+    limits = list(_DAIRY_BOUNDARY.finditer(label))
+    if not limits and not (child_only or "без добавления сахара" in label or "содержащие молочные жиры" in label):
+        return None
+    for edge in limits:
+        if edge[1]:
+            op, amount, unit = edge[1], edge[2], edge[3]
+        else:
+            op, amount, unit = ("не менее" if edge[6]=="более" else "не более"), edge[4], edge[5]
+        value = fat if "%" in unit else size
+        limit = _dairy_value(amount, unit)
+        if value is None or not {"более":value>limit, "менее":value<limit,
+                                 "не более":value<=limit, "не менее":value>=limit}[op]:
+            return False
+    return child if child_only else True
+
+
+def _dairy_branch(rows, level, fat, size, sugar, child):
+    if not rows or all(len(r["path"])<=level for r in rows):
+        return rows
+    groups = defaultdict(list)
+    for r in rows:
+        if level < len(r["path"]):
+            groups[_normalize_title(r["path"][level])].append(r)
+    branches, residual = [], []
+    for label, group in groups.items():
+        if label in {"прочие","прочий","прочая","прочее"}:
+            residual = group
+            continue
+        valid = _dairy_fits(label, fat, size, sugar, child)
+        if valid is None:
+            return []
+        if valid:
+            branches.append(group)
+    if not branches and residual:
+        branches.append(residual)
+    return [row for group in branches for row in _dairy_branch(group, level+1, fat, size, sugar, child)]
+
+
 class CatalogCandidateIndex:
     """A process-local posting list derived solely from terminal nodes of the pinned SQLite."""
 
@@ -257,6 +320,12 @@ class CatalogCandidateIndex:
                 for token in label_words(name):
                     self.postings[token][document] = max(grade,self.postings[token].get(document,0))
         self.positive_label = positive_label
+        self.dairy_paths = {
+            "liquid": [r for r in self.rows if r["code"].startswith("0401")],
+            "dry": [r for r in self.rows if r["code"].startswith("0402") and len(r["path"]) > 2
+                    and "в порошке" in r["path"][2].lower()],
+            "frozen": [r for r in self.rows if r["code"].startswith("2105")],
+        }
         self._index_fruit()
         self.vocabulary = sorted(self.postings)
         self.aliases = {}
@@ -406,6 +475,60 @@ class CatalogCandidateIndex:
                     self.fruit_families[name].add("цитрусов")
             if names and states:
                 self.fruit_paths.append((row, names, states))
+
+    def dairy_candidates(self, description, clarification):
+        original = _normalize_title(description)
+        milk = bool(_DAIRY_MILK.search(original))
+        dessert = bool(_DAIRY_DESSERT.search(original))
+        if not (milk or dessert):
+            # The ingredient alone does not make a drink, mixture or other
+            # compound article milk, even after a later clarification.
+            return ([], _DAIRY_FORM) if re.search(r"\bмолочн[а-я]*\s+(?:продукт|напиток|смесь)|\b(?:смесь|заменител)[а-я ]*молочн", original) else None
+        text = _normalize_title(description + " " + clarification)
+        frozen = bool(_DAIRY_DESSERT.search(text))
+        if frozen != dessert or (milk and frozen) or re.search(r"\b(?:сыр|смесь|сгущенн|растительн|заменител|напиток|ароматиз|составно|кефир|йогурт|сыворот)",text):
+            return [], _DAIRY_FORM
+        fat_values = list(_FAT_VALUE.finditer(text))
+        if len(fat_values)!=1 or (dessert and "молочн" not in fat_values[0][1]):
+            return [], _DAIRY_FAT
+        fat = _dairy_value(fat_values[0][2], "%")
+        if not 0<=fat<=100:
+            return [], _DAIRY_FAT
+        remaining = _FAT_VALUE.sub(" ",text)
+        if dessert:
+            if "без молочных ингредиентов" in text and fat:
+                return [], _DAIRY_COMPOSITION
+            form, size, sugar, child = "frozen", None, False, False
+        else:
+            dry, liquid = bool(_DAIRY_POWDER.search(text)), bool(_DAIRY_LIQUID.search(text))
+            if dry == liquid or (liquid and "несгущенн" not in text):
+                return [], _DAIRY_FORM
+            if "грудных детей" in text:
+                return [], _DAIRY_COMPOSITION
+            child = True if "детского питания" in text else (False if "обычного назначения" in text else None)
+            if child and (dry or "обычного назначения" in text):
+                return [], _DAIRY_COMPOSITION
+            additions = list(_DAIRY_ADDITIVES.finditer(text))
+            if len(additions)!=1:
+                return [], _DAIRY_COMPOSITION
+            sugar = additions[0][1] != "без"
+            if liquid and sugar:
+                return [], _DAIRY_FORM
+            containers = list(_DAIRY_PACKAGE.finditer(text))
+            if len(containers)!=1 or (containers[0][2] in {"г","кг"}) != dry:
+                return [], _DAIRY_SIZE
+            size = _dairy_value(*containers[0].groups())
+            if size <= 0:
+                return [], _DAIRY_SIZE
+            form = "dry" if dry else "liquid"
+            remaining = _DAIRY_PACKAGE.sub(" ",_DAIRY_ADDITIVES.sub(" ",remaining))
+        remaining = _DAIRY_LANGUAGE.sub(" ",remaining)
+        if _words(remaining) or re.search(r"\d|[%<>≠±]",remaining):
+            return [], _DAIRY_COMPOSITION
+        rows = _dairy_branch(self.dairy_paths[form],2,fat,size,sugar,child)
+        if len(rows)!=1:
+            return [], _DAIRY_COMPOSITION if child is None else _DAIRY_FORM
+        return [{**rows[0], "needs_branch":True, "evidence":[description, *([clarification] if clarification else [])]}], None
 
     def fruit_candidates(self, description: str, clarification: str):
         """Match a named edible fruit to its documented form before ranking."""

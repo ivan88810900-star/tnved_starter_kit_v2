@@ -187,6 +187,59 @@ class CatalogCandidatesTests(unittest.TestCase):
             self.assertEqual(rows,[])
             self.assertTrue(q)
 
+    def test_liquid_milk_reads_both_fat_bounds_and_residual_capacity_from_source(self):
+        heading = "Молоко и сливки, несгущенные и без добавления сахара или других подслащивающих веществ:"
+        def milk(code, *path):
+            return code,path[-1],["Молочная продукция",heading,*path]
+        lower = "с содержанием жира более 1 мас.%, но не более 5 мас.%:"
+        size = "в первичных упаковках нетто-объемом не более 1,8 л"
+        ix = CatalogCandidateIndex([milk("0401200001",lower,"не более 2,8 мас.%:",size),
+              milk("0401200002",lower,"не более 2,8 мас.%:","прочие"),
+              milk("0401200003",lower,"более 2,8 мас.%:",size),
+              milk("0401200004",lower,"более 2,8 мас.%:","прочие")],_positive_label)
+        facts = "Питьевое несгущенное молоко обычного назначения, без добавления сахара и подсластителей, жирность "
+        for fat,pack,code in [("2,8%","нетто 1,8 л","0401200001"),("2,801%","нетто 1801 мл","0401200004"),
+                              ("1%","нетто 1 л",None),("5,01%","нетто 1 л",None),
+                              ("2,7%","массой 1 л",None),("2,7%","нетто 1 кг",None)]:
+            rows,_,notice=find_candidates(None,"Молоко",facts+fat+", первичная упаковка "+pack,ix)
+            self.assertEqual([r["code"] for r in rows],[code] if code else [])
+            if code:
+                self.assertTrue(rows[0]["needs_branch"])
+            else:
+                self.assertTrue(notice)
+
+    def test_powder_requires_amount_and_additives_and_rejects_ingredient_replacement(self):
+        label = "в порошке, гранулах или в других твердых видах, с содержанием жира не более 2 мас.%:"
+        category = "Молоко и сливки, сгущенные или с добавлением сахара или других подслащивающих веществ:"
+        group = "без добавления сахара или других подслащивающих веществ:"
+        pack = "в первичных упаковках нетто-массой не более 3 кг"
+        rows = [(code,container,["Молоко",category,label,sugar,container]) for code,sugar,container in [
+            ("0402100001",group,pack),("0402100002",group,"прочие"),
+            ("0402100003","прочие:",pack),("0402100004","прочие:","прочие")]]
+        ix = CatalogCandidateIndex(rows,_positive_label)
+        detail = "Сухое молоко обычного назначения, жирность 1,8%, без добавления сахара и подсластителей, первичная упаковка нетто 3000 г"
+        for name,facts,expected in [
+            ("Молоко сухое",detail.replace("обычного назначения", ""),"0402100001"),
+            ("Молоко сухое",detail,"0402100001"),("Молоко сухое",detail.replace("3000","3001"),"0402100002"),
+            ("Молоко сухое",detail.replace("без добавления","с добавлением"),"0402100003"),
+            ("Молоко сухое",detail.replace("нетто","брутто"),None),("Напиток из молока",detail,None),
+            ("Молоко с заменителем молочного жира",detail,None),("Молоко сухое","в порошке",None)]:
+            found,_,_=find_candidates(None,name,facts,ix)
+            self.assertEqual([x["code"] for x in found],[expected] if expected else [])
+
+    def test_frozen_product_uses_milk_fat_and_keeps_overlapping_parent_branches(self):
+        parent="Мороженое и прочие виды пищевого льда:"
+        leaves=[("2105001100","не содержащие молочных жиров или содержащие менее 4 мас.% молочных жиров"),
+                ("2105001200","4 мас.% или более, но менее 8 мас.%"),("2105001300","8 мас.% или более")]
+        ix=CatalogCandidateIndex([(c,label,["Группа",parent,*([ "содержащие молочные жиры:"] if i else []),label])
+                                  for i,(c,label) in enumerate(leaves)], _positive_label)
+        for value,code in [("3,9%","2105001100"),("4%","2105001200"),("8%","2105001300")]:
+            rows,_,_=find_candidates(None,"Мороженое молочное","массовая доля молочного жира "+value,ix)
+            self.assertEqual([r["code"] for r in rows],[code])
+        for name,facts in [("Мороженое молочное","общая жирность 2,5%"),("Фруктовый лед","без молочных ингредиентов, молочный жир 2%"),
+                           ("Молоко","Мороженое молочное, молочный жир 2%")]:
+            self.assertEqual(find_candidates(None,name,facts,ix)[0],[])
+
     def test_synonyms_need_positive_catalog_wording(self):
         rows = [
             ("8471300000", "вычислительные машины портативные", ["Группа", "машины вычислительные", "вычислительные машины портативные"]),
