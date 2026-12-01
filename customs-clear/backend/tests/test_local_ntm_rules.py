@@ -5,6 +5,41 @@ from app.services.local_ntm_rules import _corpus, _in_scope, evaluate_local_rule
 
 
 class LocalRuleCorpusTests(unittest.TestCase):
+    def test_wardrobe_routes_match_both_the_product_and_the_named_row(self):
+        base = dict(furniture_use="household_wardrobe", furniture_state="new_complete",
+                    direction="import", operation_date="2026-12-01")
+
+        def review(code="9403500009", **extra):
+            result = evaluate_local_rules(code, **(base | extra))
+            return result["furniture_review"], [r for r in result["matches"] if r["edition_id"] == "furniture44.zip"]
+
+        for use, number, form in [("household_wardrobe", 20, "декларация"), ("child_wardrobe", 21, "сертификат"),
+                                  ("preschool_wardrobe", 7, "сертификат")]:
+            for state in ["new_complete", "new_disassembled"]:
+                with self.subTest(use=use, state=state):
+                    actual, matches = review(furniture_use=use, furniture_state=state)
+                    self.assertEqual(len(matches), 1)
+                    self.assertTrue(matches[0]["locator"].endswith(f"строка {number}"))
+                    self.assertEqual(actual["routes"][0]["rule_id"], matches[0]["id"])
+                    self.assertIn(form, actual["routes"][0]["label"])
+                    if state == "new_disassembled":
+                        self.assertIn("монтажа", " ".join(actual["limitations"]))
+        custom, _ = review(furniture_state="individual_order")
+        self.assertIn("аналогичную", custom["routes"][0]["condition"])
+        for extra in [dict(furniture_use="unknown"), dict(furniture_use="other"), dict(furniture_state="part"),
+                      dict(furniture_state="used"), dict(furniture_state="exhibition"), dict(furniture_state="unknown"),
+                      dict(furniture_use="school_wardrobe"), dict(furniture_use="child_wardrobe", furniture_state="individual_order"),
+                      dict(direction="export"), dict(operation_date=None), dict(operation_date="2021-12-31"),
+                      dict(operation_date="2026-12-02")]:
+            with self.subTest(extra=extra):
+                actual, _ = review(**extra)
+                self.assertEqual(actual["routes"], [])
+                self.assertTrue(actual["questions"])
+        self.assertFalse(review(furniture_use="school_wardrobe")[1])
+        self.assertFalse(review(furniture_state="part")[1])
+        self.assertTrue(review(operation_date="2022-01-01")[0]["routes"])
+        self.assertIsNone(review("9403500001")[0])
+
     def matches(self, code, family, **kwargs):
         return [row for row in evaluate_local_rules(code, **kwargs)["matches"] if row["family"] == family]
 

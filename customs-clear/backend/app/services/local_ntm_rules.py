@@ -367,10 +367,89 @@ def _electrical_review(code, matches, direction, operation, kind, scope, supply,
     return review
 
 
+# Identifiers of the original rows in Decision No 44. These name and code
+# combinations were checked through the four published amendments for 9403500009.
+_WARDROBE_ROWS = {
+    "household_wardrobe": "5750f818f0712fd1ac39",  # cabinets, functional purpose
+    "child_wardrobe": "aa987756ab13e46276cb",
+    "preschool_wardrobe": "8713a539f194451aa8a2",
+    "school_wardrobe": "57ff075e1be31c64235b",  # does not list 9403 50 000
+}
+_FURNITURE_REGULATION = "https://docs.eaeunion.org/documents/272/1201/"
+_FURNITURE_AMENDMENT = "https://docs.eaeunion.org/documents/379/6341/"
+
+
+def _wardrobe_source_agrees(code, rule, use, state):
+    if code != "9403500009" or rule["edition_id"] != "furniture44.zip":
+        return True
+    if state in {"part", "used", "exhibition", "other"}:
+        return False
+    if use in {None, "unknown"}:
+        return rule["id"] in _WARDROBE_ROWS.values()
+    return rule["id"] == _WARDROBE_ROWS.get(use)
+
+
+def _wardrobe_review(code, matches, direction, operation, use, state):
+    if code != "9403500009":
+        return None
+    questions, routes = [], []
+    limits = ["Перечень № 44, примечания 1–2. Сопоставьте код и наименование, условия таможенной процедуры и документы изготовителя. Документы и реестры конкретной поставки остаются непроверенными."]
+    review = {"status": "NEEDS_FACTS", "questions": questions, "routes": routes, "limitations": limits}
+    if direction != "import":
+        questions.append("Уточните направление. Перечень № 44 относится к представлению документа или сведений при ввозе в ЕАЭС.")
+    if not operation or not "2022-01-01" <= operation <= "2026-12-01":
+        questions.append("Уточните дату. Для этого кода проверена редакция перечня по отношениям с 01.01.2022 по дату сверки 01.12.2026. За пределами периода требуется проверка редакции и переходных правил.")
+    if use not in _WARDROBE_ROWS:
+        questions.append("Как изготовитель обозначил назначение деревянного шкафа для спальни в маркировке и техническом описании? Для детской мебели важны назначение и соответствие размеров, формы и конструкции возрасту и росту ребёнка.")
+    if state == "used":
+        questions.append("Уточните прежнюю эксплуатацию и ремонт. В ст. 2 п. 4 указана мебель, бывшая в употреблении и отремонтированная.")
+    elif state == "exhibition":
+        questions.append("Это образец для экспонирования на выставке или для рекламы? Подтвердите назначение. Эти образцы перечислены в ст. 2 п. 4.")
+    elif state == "part":
+        questions.append("Что фактически представлено — отдельная деталь или комплект шкафа для сборки? Для детали нужны самостоятельная идентификация и проверка кода.")
+    elif state not in {"new_complete", "new_disassembled", "individual_order"}:
+        questions.append("Уточните состояние и комплектность. Ст. 2 п. 4 также исключает антикварную, медицинскую мебель и мебель для воздушного, наземного и подземного транспорта.")
+    if questions:
+        return review
+    limits.append("Префикс 9403 50 000 сверен в перечне № 44 с поправками № 50, 109, 54 и 191. № 191 вступило в силу 29.01.2022 и распространяется на правоотношения с 01.01.2022.")
+    if state == "new_disassembled":
+        limits.append("Для комплекта в разобранном виде проверьте приложенную инструкцию изготовителя по сборке, комплектовочную ведомость и схему монтажа (ст. 5 п. 6.2).")
+    if use == "school_wardrobe":
+        questions.append("Мебель для учебных заведений включена в ст. 6 п. 2 и в приложение 1 п. 1.2. В одноимённой строке перечня № 44 код 9403 50 000 отсутствует. Уточните эксплуатационное и функциональное назначение и код.")
+        return review
+    if state == "individual_order" and use != "household_wardrobe":
+        questions.append("Сопоставьте ст. 6 п. 2 о сертификации детской или дошкольной мебели со ст. 6 п. 8.1 об индивидуальном заказе. Нужна проверка документов производителя и области оформления.")
+        return review
+    row = next((r for r in matches if r["id"] == _WARDROBE_ROWS[use]), None)
+    if row is None:
+        questions.append("Не установлено совместного совпадения кода и наименования в проверенных строках перечня.")
+        return review
+    if use == "household_wardrobe":
+        locator = "ст. 6 пп. 2, 8.1, 8.3, 8.8; прил. 1 п. 2.5 и прил. 5"
+        condition = ("Для бытового шкафа уточните серию или партию. Для серии предусмотрены схемы 3д или 6д, для партии — 4д. "
+                     "Испытания проводят в аккредитованной лаборатории. Для 6д дополнительно требуется сертификация системы менеджмента качества.")
+        if state == "individual_order":
+            condition = ("Для единичного изделия по индивидуальному заказу проверьте эскизы и размеры и декларацию изготовителя "
+                         "на аналогичную по конструкции и применённым материалам мебель по схеме 3д, 4д или 6д.")
+    else:
+        locator = "ст. 3, ст. 6 пп. 2, 7.2, 7.10; прил. 1 п. " + ("2.6" if use == "child_wardrobe" else "1.3") + " и прил. 4"
+        condition = ("Сопоставьте материалы изготовителя с назначением детской мебели." if use == "child_wardrobe"
+                     else "Проверьте назначение изготовителем для дошкольного учреждения.")
+        condition += " Для серии предусмотрены 1с или 2с, для партии — 3с."
+    routes.append({"rule_id": row["id"], "label": "ТР ТС 025/2012 — " + row["document_expression"],
+                   "condition": condition + " Срок документа определяют по применимой процедуре в пределах пяти лет.",
+                   "locator": row["locator"] + ", прим. 1–2, с изменениями по № 191 п. 1",
+                   "source_url": row["source_url"], "amendment_url": _FURNITURE_AMENDMENT, "regulation_url": _FURNITURE_REGULATION,
+                   "regulation_locator": "ТР ТС 025/2012, " + locator})
+    review["status"] = "CONDITIONAL_ROUTE"
+    return review
+
+
 def evaluate_local_rules(code: str, description: str = "", *, direction: str | None = None, operation_date=None,
                          document_count: int = 0, apparel_audience=None, apparel_kind=None, apparel_layer=None,
                          apparel_age_months=None, tableware_use=None, tableware_age=None,
-                         electrical_kind=None, electrical_scope=None, electrical_supply=None, electrical_radio=None, electrical_crypto=None):
+                         electrical_kind=None, electrical_scope=None, electrical_supply=None, electrical_radio=None, electrical_crypto=None,
+                         furniture_use=None, furniture_state=None):
     data = _corpus()
     operation = _iso_date(operation_date)
     matches = []
@@ -378,6 +457,8 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
     if len(code) == 10 and code.isascii() and code.isdigit():
         for rule in data["rules"]:
             if not _in_scope(code, rule["included"]) or _in_scope(code, rule["excluded"]):
+                continue
+            if not _wardrobe_source_agrees(code, rule, furniture_use, furniture_state):
                 continue
             if not _electrical_row_agrees(code, rule, electrical_kind, electrical_scope, electrical_supply, electrical_radio, electrical_crypto):
                 continue
@@ -417,6 +498,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                               "shipment_verified": False},
         "apparel_review": _apparel_review(code, matches, direction, operation, apparel_audience, apparel_kind,
                                           apparel_layer, apparel_age_months, data["observed_on"]),
+        "furniture_review": _wardrobe_review(code, matches, direction, operation, furniture_use, furniture_state),
         "electrical_review": _electrical_review(code, matches, direction, operation, electrical_kind, electrical_scope,
                                                 electrical_supply, electrical_radio, electrical_crypto),
         "operation_direction": direction or "unknown", "operation_date": operation,
