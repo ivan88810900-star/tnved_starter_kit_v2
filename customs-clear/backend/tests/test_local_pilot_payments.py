@@ -165,3 +165,39 @@ class LocalQuoteInputTests(unittest.TestCase):
                 self.assertIsNone(result.total_payable_rub)
                 self.assertEqual(result.total_partial_rub, expected or 0)
                 self.assertFalse(result.sources[-1]["verified_rate"])
+
+    def test_m1_power_basis_uses_documented_traction_and_stays_unpriced(self):
+        from app.local_pilot_payments import LocalQuoteRequest, describe_vehicle_fee
+        from app.schemas.payment_quote import PaymentQuoteResponse
+        for code,kind,motors,ice,greater,residual,category,day,expected in [
+            ("8703800003", "electric", [40,30], None, None, False, True, "2025-12-01", "70 кВт"),
+            ("8703800005", "series_hybrid", [40.1,30.2], 99, None, False, True, "2026-12-01", "70,3 кВт"),
+            ("8703401098", "other_hybrid", [30,20], 90, True, False, True, "2026-12-01", "140 кВт"),
+            ("8703401098", "other_hybrid", [30,20], 40, True, False, True, "2026-12-01", None),
+            ("8703800004", "electric", [40,30], None, None, True, True, "2026-12-01", None),
+            ("8703800008", "electric", [40,30], None, None, True, True, "2026-12-01", None),
+            ("8703800003", "series_hybrid", [40,30], None, None, False, True, "2026-12-01", None),
+            ("8703800003", "electric", None, None, None, False, True, "2026-12-01", None),
+            ("8703800003", "electric", [40,30], None, None, False, None, None, None),
+            ("8703800003", "electric", [40,30], None, None, False, False, "2026-12-01", None),
+            ("8703800003", "electric", [40,30], None, None, False, True, "2026-12-02", None),
+        ]:
+            with self.subTest(code=code, kind=kind, day=day, expected=expected):
+                req = LocalQuoteRequest(hs_code=code, customs_value=5000, operation_date=day,
+                    vehicle_category_m1=category, vehicle_powertrain=kind, engine_power_kw=ice,
+                    electric_motor_30min_kw=motors)
+                result = PaymentQuoteResponse(hs_code=code, status="OK", customs_value_rub=5000, invoice_currency="RUB")
+                describe_vehicle_fee(req, result, greater, excludes_m1=residual)
+                facts = {row.key: row.value for row in result.assumptions}
+                self.assertEqual(facts.get("recycling_power_basis_kw"), expected)
+                if kind == "series_hybrid":
+                    self.assertNotIn("declared_engine_power_kw", facts)
+                self.assertIsNone(result.line_items[-1].amount_rub)
+                self.assertIsNone(result.total_payable_rub)
+
+    def test_invalid_traction_power_never_becomes_an_operand(self):
+        from pydantic import ValidationError
+        for kind, values in [("electric", []), ("electric", [True]), ("electric", [0]),
+                             ("electric", [float("inf")]), ("combustion", [20]), ("unknown", [20])]:
+            with self.subTest(kind=kind, values=values), self.assertRaises(ValidationError):
+                self.quote(vehicle_powertrain=kind, electric_motor_30min_kw=values)

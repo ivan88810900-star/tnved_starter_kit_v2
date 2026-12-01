@@ -220,6 +220,9 @@ def create_app():
                                   "coarse_felt_footwear", "bed_linen", "special", "other"] = "unknown"
             apparel_layer: Literal["unknown", "first", "second", "third"] = "unknown"
             apparel_age_months: Annotated[int, Field(strict=True, ge=0, le=215)] | None = None
+            vehicle_kind: Literal["unknown", "m1_passenger", "replacement_wheel", "other"] = "unknown"
+            vehicle_context: Literal["unknown", "series", "single", "replacement", "assembly", "used_component",
+                                     "temporary", "special", "other"] = "unknown"
             furniture_use: Literal["unknown", "household_wardrobe", "child_wardrobe", "preschool_wardrobe",
                                    "school_wardrobe", "other"] = "unknown"
             furniture_state: Literal["unknown", "new_complete", "new_disassembled", "part", "used",
@@ -263,6 +266,7 @@ def create_app():
                     publication_kind=item.publication_kind, reader_age_years=item.reader_age_years,
                     textile_use=item.textile_use, textile_stage=item.textile_stage,
                     textile_release_date=item.textile_release_date,
+                    vehicle_kind=item.vehicle_kind, vehicle_context=item.vehicle_context,
                     furniture_use=item.furniture_use, furniture_state=item.furniture_state,
                     electrical_kind=item.electrical_kind, electrical_supply=item.electrical_supply,
                     electrical_radio=item.electrical_radio, electrical_crypto=item.electrical_crypto,

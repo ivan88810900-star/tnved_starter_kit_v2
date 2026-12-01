@@ -2,7 +2,7 @@ import { parseManualDutyPercent } from '../../utils/dutyRate';
 import React from 'react';
 import { initialLocalInputs, LocalQuoteInputs, localQuoteFields, type InvoiceMeasure } from './LocalQuoteInputs';
 import { Calculator } from 'lucide-react';
-import { LocalQuoteComparison, feeBasisLabels, type FeeBasis, invoiceQuoteProof, saveQuoteFile, type InvoiceQuoteContext, type MeasureSource, type Receipt } from './LocalQuoteComparison';
+import { LocalQuoteComparison, feeBasisLabels, powertrainLabels, type FeeBasis, type VehiclePowertrain, invoiceQuoteProof, saveQuoteFile, type InvoiceQuoteContext, type MeasureSource, type Receipt } from './LocalQuoteComparison';
 import {
   fetchPaymentQuote,
   type PaymentLineStatus,
@@ -78,6 +78,11 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
   const [vehicleAge, setVehicleAge] = React.useState('');
   const [engineVolume, setEngineVolume] = React.useState('');
   const [categoryM1, setCategoryM1] = React.useState('');
+  const [powertrain, setPowertrain] = React.useState<VehiclePowertrain>('unknown');
+  const [motorPowers, setMotorPowers] = React.useState('');
+  const powerDetails = localPreview && hsCode.startsWith('8703') && categoryM1 === 'm1';
+  const electricInput = powerDetails && ['electric', 'series_hybrid', 'other_hybrid'].includes(powertrain);
+  const iceInput = !electricInput || powertrain === 'other_hybrid';
   const [powerKw, setPowerKw] = React.useState('');
   const [feeBasis,setFeeBasis] = React.useState<FeeBasis>('unconfirmed');
   const [operationDate, setOperationDate] = React.useState('');
@@ -112,7 +117,12 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
           || Number(engineVolume) < 1 || !Number.isSafeInteger(Number(engineVolume)))) {
         throw new Error('Укажите рабочий объём двигателя в целых кубических сантиметрах.');
       }
-      const power = powerKw.trim().replace(',', '.');
+      const power = iceInput ? powerKw.trim().replace(',', '.') : '';
+      const motorValues = electricInput && motorPowers.trim()
+        ? motorPowers.trim().split(/\r?\n/).map(v => v.trim().replace(',', '.')) : [];
+      if (motorValues.some(v => !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(v) || !Number.isFinite(Number(v)) || Number(v) <= 0)) {
+        throw new Error('Укажите положительную 30-минутную мощность каждого тягового электродвигателя на отдельной строке.');
+      }
       if (vehicle && power && (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(power)
           || !Number.isFinite(Number(power)) || Number(power) <= 0)) {
         throw new Error('Укажите положительную мощность двигателя в кВт.');
@@ -122,6 +132,8 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
         ...(localPreview && {operation_date: operationDate || null, customs_fee_basis: feeBasis}),
         ...(vehicle && {vehicle_is_new: vehicleAge ? vehicleAge === 'new' : null,
           engine_volume: engineVolume ? Number(engineVolume) : null,
+          ...(powerDetails && powertrain !== 'unknown' && {vehicle_powertrain:powertrain}),
+          ...(motorValues.length > 0 && {electric_motor_30min_kw:motorValues.map(Number)}),
           vehicle_category_m1: categoryM1 ? categoryM1 === 'm1' : null,
           engine_power_kw: power ? Number(power) : null}),
         ...(localPreview ? localQuoteFields(formula, currency, formula.mode === 'specific' ? undefined : parseManualDutyPercent(manualDuty)) : {}),
@@ -149,7 +161,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
     } finally {
       setLoading(false);
     }
-  }, [hsCode, localPreview, formula, manualDuty, customsValue, currency, country, quantity, description, vehicle, operationDate, feeBasis, invoiceContext, vehicleAge, engineVolume, categoryM1, powerKw, isLiveAnimalCode, liveAnimalBreedingStatus]);
+  }, [hsCode, localPreview, formula, manualDuty, customsValue, currency, country, quantity, description, vehicle, operationDate, feeBasis, invoiceContext, vehicleAge, engineVolume, categoryM1, powerKw, powerDetails, powertrain, motorPowers, electricInput, iceInput, isLiveAnimalCode, liveAnimalBreedingStatus]);
 
   React.useEffect(() => {
     setQuote(null);
@@ -239,10 +251,21 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
               <label>Состояние ТС по документам<select className="cc-input block" value={vehicleAge} onChange={e => setVehicleAge(e.target.value)}>
                 <option value="">Не указано</option><option value="new">Новое</option><option value="used">Бывшее в употреблении</option>
               </select></label>
-              <label>Категория ТС по документам<select className="cc-input block" value={categoryM1} onChange={e => setCategoryM1(e.target.value)}>
+              <label>Категория ТС по документам<select className="cc-input block" value={categoryM1} onChange={e => {setCategoryM1(e.target.value); setPowertrain('unknown'); setPowerKw(''); setMotorPowers('');}}>
                 <option value="">Не указана</option><option value="m1">М1</option><option value="other">Другая категория</option>
               </select></label>
-              <label>Мощность двигателя, кВт<input inputMode="decimal" className="cc-input block" value={powerKw} onChange={e => setPowerKw(e.target.value)} /></label>
+              {powerDetails && <label>Тип силовой установки<select className="cc-input block" value={powertrain} onChange={e => {
+                setPowertrain(e.target.value as VehiclePowertrain); setPowerKw(''); setMotorPowers('');
+              }}>
+                {(Object.keys(powertrainLabels) as VehiclePowertrain[]).map(v => <option key={v} value={v}>{powertrainLabels[v]}</option>)}
+              </select></label>}
+              {iceInput && <label>{powerDetails && powertrain !== 'unknown' ? 'Суммарная документированная мощность ДВС, кВт' : 'Мощность двигателя, кВт'}
+                <input inputMode="decimal" className="cc-input block" value={powerKw} onChange={e => setPowerKw(e.target.value)} />
+              </label>}
+              {electricInput && <label>Максимальная 30-минутная мощность каждого тягового электродвигателя, кВт
+                <textarea className="cc-input block" rows={2} value={motorPowers} onChange={e => setMotorPowers(e.target.value)} />
+                <span className="text-xs">По одной величине на строку из ОТТС, СБКТС, заключения об оценке или ЭПТС.</span>
+              </label>}
               <label>Рабочий объём двигателя, см³<input inputMode="numeric" className="cc-input block" value={engineVolume} onChange={e => setEngineVolume(e.target.value)}/></label>
             </div>
           </details>}
@@ -313,7 +336,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
                           <div className="text-xs" key={String(s.url)}>
                             <a className="underline" href={String(s.url)} target="_blank" rel="noreferrer">{String(s.name)}</a>
                             {typeof s.amendment_url === 'string' && s.amendment_url.startsWith('https://publication.pravo.gov.ru/') && <>
-                              {' · '}<a className="underline" href={s.amendment_url} target="_blank" rel="noreferrer">Постановление №1713, п. 2</a>
+                              {' · '}<a className="underline" href={s.amendment_url} target="_blank" rel="noreferrer">{typeof s.power_locator === 'string' ? 'ПП № 1713 · ' + s.power_locator : 'Постановление №1713, п. 2'}</a>
                             </>}
                           </div>)}
                         {localPreview && item.code === 'customs_fee' && (quote.sources ?? []).filter(s => s.component === item.code)

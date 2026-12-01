@@ -11,7 +11,7 @@ type SourceEntry = { id: string; title: string; jurisdiction: string; published?
   operation_date_status: string; observed_on?: string; public_record?: {registry_id: string; designation: string; nice_class: string; protection_until: string} };
 type ApparelReview = {status: string; questions: string[]; limitations: string[]; routes: {rule_id: string; label: string; condition: string; source_url: string; locator: string; regulation_url: string; regulation_locator: string}[]};
 type ProductRoutes = { status: string; questions: string[]; limitations: string[];
-  routes: {rule_id: string; label: string; condition: string; locator: string; source_url: string; amendment_url?: string; regulation_url?: string; regulation_locator?: string}[] };
+  routes: {rule_id: string; label: string; condition: string; locator: string; source_url: string; amendment_url?: string; amendment_locator?: string; regulation_url?: string; regulation_locator?: string}[] };
 const electricalFields = {
   electrical_kind: ['Вид электротехники', ['personal_computer', 'Персональный компьютер'], ['household_vacuum', 'Бытовой пылесос'], ['network_router', 'Сетевой маршрутизатор'], ['other', 'Другой товар']],
   electrical_supply: ['Номинальное напряжение изделия', ['ac_in_range', '50–1000 В AC; максимум на всех входах и выходах до 1000 В AC и 1500 В DC'], ['dc_in_range', '75–1500 В DC; максимум на всех входах и выходах до 1000 В AC и 1500 В DC'], ['outside_range', 'Вне указанных диапазонов']],
@@ -20,7 +20,7 @@ const electricalFields = {
   electrical_scope: ['Состояние и назначение', ['new_finished', 'Новое готовое изделие'], ['used', 'Бывшее в употреблении'], ['component', 'Компонент'], ['special', 'Специальное назначение']],
 } as const;
 type ElectricalField = keyof typeof electricalFields;
-type RuleCorpus = { furniture_review?: ProductRoutes | null; electrical_review?: ProductRoutes | null; apparel_review?: ApparelReview | null; match_count: number; matches: RuleMatch[]; families?: { id: string; source_journal?: {scope: string; limitation: string; entries: SourceEntry[]} }[] };
+type RuleCorpus = { vehicle_review?: ProductRoutes | null; furniture_review?: ProductRoutes | null; electrical_review?: ProductRoutes | null; apparel_review?: ApparelReview | null; match_count: number; matches: RuleMatch[]; families?: { id: string; source_journal?: {scope: string; limitation: string; entries: SourceEntry[]} }[] };
 const sourceDateLabels: Record<string, string> = {
   DATE_UNKNOWN: 'дата не установлена', BEFORE_PUBLICATION: 'до публикации', PENDING_EFFECT: 'до вступления в силу',
   BOUNDARY_REQUIRES_CONFIRMATION: 'границу действия нужно подтвердить', WITHIN_SOURCE_WINDOW: 'в пределах дат источника',
@@ -35,7 +35,7 @@ function ReviewRoutes({label, review}: {label: string; review: ProductRoutes}) {
     {review.routes.map(r => <div key={r.rule_id + r.locator}>
       <strong>{r.label}</strong> · {r.condition}
       {r.source_url.startsWith('https://') && <> · <a className="underline" href={r.source_url} target="_blank" rel="noreferrer">{r.locator}</a></>}
-      {r.amendment_url?.startsWith('https://') && <p><a className="underline" href={r.amendment_url} target="_blank" rel="noreferrer">Поправка к перечню мебели · решение № 191</a></p>}
+      {r.amendment_url?.startsWith('https://') && <p><a className="underline" href={r.amendment_url} target="_blank" rel="noreferrer">{r.amendment_locator ?? 'Поправка к перечню мебели · решение № 191'}</a></p>}
       {r.regulation_url?.startsWith('https://') && <p><a className="underline" href={r.regulation_url} target="_blank" rel="noreferrer">{r.regulation_locator}</a></p>}
     </div>)}
     {review.limitations.map(t => <p className="text-sm" key={t}>{t}</p>)}
@@ -67,6 +67,9 @@ export function LocalNormativeCheck({ code }: { code: string }) {
   const [publication, setPublication] = useState('unknown');
   const [readerAge, setReaderAge] = useState('');
   const ageValid = readerAge === '' || (/^\d{1,2}$/.test(readerAge) && Number(readerAge) <= 18);
+  const vehicleCode = code === '8703221099' || code === '8708705009';
+  const [vehicleKind, setVehicleKind] = useState('unknown');
+  const [vehicleContext, setVehicleContext] = useState('unknown');
   const furnitureCode = code === '9403500009';
   const [furnitureUse, setFurnitureUse] = useState('unknown');
   const [furnitureState, setFurnitureState] = useState('unknown');
@@ -90,6 +93,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     setMessage('');
     try {
       const { data } = await api.post<Reply>('/non_tariff/normative-block', { items: [{ hs_code: code, description: description.trim(), operation_direction: direction, operation_date: operationDate || null,
+        ...(vehicleCode && {vehicle_kind: vehicleKind, vehicle_context: vehicleContext}),
         ...(furnitureCode && {furniture_use: furnitureUse, furniture_state: furnitureState}),
         ...(electricalCode && electrical),
         ...(tablewareCode && { tableware_use: tablewareUse, tableware_age: age }),
@@ -112,7 +116,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     } finally {
       setBusy(false);
     }
-  }, [code, furnitureCode, furnitureUse, furnitureState, electricalCode, electrical, description, direction, operationDate, country, documentType, documentNumber, tablewareCode, tablewareUse, age, apparelCode, audience, kind, showLayer, layer, months, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
+  }, [code, vehicleCode, vehicleKind, vehicleContext, furnitureCode, furnitureUse, furnitureState, electricalCode, electrical, description, direction, operationDate, country, documentType, documentNumber, tablewareCode, tablewareUse, age, apparelCode, audience, kind, showLayer, layer, months, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
 
   useEffect(() => {
     if (!needsLogin) return;
@@ -132,6 +136,25 @@ export function LocalNormativeCheck({ code }: { code: string }) {
       <input className="cc-input mt-1 w-full" value={description} maxLength={1000} disabled={busy}
         onChange={e => { setDescription(e.target.value); clearAssessment(); }} />
     </label>
+    {vehicleCode && <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy}>
+      <legend>Транспортное средство или запасная часть</legend>
+      <label>Товар по документации изготовителя
+        <select className="cc-input mt-1 block" value={vehicleKind} onChange={e => {setVehicleKind(e.target.value); clearAssessment();}}>
+          <option value="unknown">Не установлено</option><option value="m1_passenger">Легковой автомобиль категории M1</option>
+          <option value="replacement_wheel">Сменное колесо без шины</option><option value="other">Другой товар</option>
+        </select>
+      </label>
+      <label>Условия поставки
+        <select className="cc-input mt-1 block" value={vehicleContext} onChange={e => {setVehicleContext(e.target.value); clearAssessment();}}>
+          <option value="unknown">Не установлены</option><option value="series">Серийный тип, обычный коммерческий ввоз</option>
+          <option value="single">Единичное ТС для собственных нужд физлица</option>
+          <option value="replacement">Новая отдельная запасная часть для эксплуатируемого автомобиля</option>
+          <option value="assembly">Компонент для сборки</option><option value="used_component">Бывший в употреблении компонент</option>
+          <option value="temporary">Временный ввоз</option><option value="special">Специальное назначение</option>
+          <option value="other">Другой случай</option>
+        </select>
+      </label>
+    </fieldset>}
     {furnitureCode && <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy}>
       <legend>Шкаф по документации изготовителя</legend>
       <label>Назначение шкафа
@@ -295,6 +318,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
       {message && <p>{message}{needsLogin && <> <button type="button" className="underline" onClick={openLoginDialog}>Войти и проверить</button></>}</p>}
       {block && <>
         <p className="font-medium">{block.empty_message}</p>
+        {block.rule_corpus?.vehicle_review && <ReviewRoutes label="Условия для автомобиля и колеса" review={block.rule_corpus.vehicle_review} />}
         {block.rule_corpus?.furniture_review && <ReviewRoutes label="Условия для мебели" review={block.rule_corpus.furniture_review} />}
         {block.rule_corpus?.electrical_review && <ReviewRoutes label="Условия для электротехники" review={block.rule_corpus.electrical_review} />}
         {block.rule_corpus?.apparel_review && <section className="space-y-1" aria-label="Требования к изделию">

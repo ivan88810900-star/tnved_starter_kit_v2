@@ -5,6 +5,15 @@ import { fetchPaymentQuote, type PaymentQuoteLineItem, type PaymentQuoteRequest,
 export type InvoiceQuoteContext = { line: number; reference: string; endpoint: string };
 export type MeasureSource = 'invoice' | 'manual' | 'unused';
 type Formula = { kind: string; amount: number; unit: string; currency: string; percent?: number | null };
+export const powertrainLabels = {
+  unknown: 'Тип установки не установлен',
+  combustion: 'Только ДВС',
+  electric: 'Только электрическая тяга (электромобиль)',
+  series_hybrid: 'Последовательный гибрид',
+  other_hybrid: 'Иной тип гибрида',
+} as const;
+export type VehiclePowertrain = keyof typeof powertrainLabels;
+
 export const feeBasisLabels = {
   unconfirmed: 'Условия декларации не подтверждены',
   ordinary_single_line_import: 'Обычный ввоз в РФ по п. 1 ПП № 1637. Одна товарная позиция, введена общая стоимость декларации',
@@ -13,7 +22,7 @@ export const feeBasisLabels = {
 } as const;
 export type FeeBasis = keyof typeof feeBasisLabels;
 
-export type QuoteInputs = PaymentQuoteRequest & { formula?: Formula; extra_quantity?: number; fx_date?: string; manual_fx?: Record<string, number>; customs_fee_basis?: string; operation_date?: string | null };
+export type QuoteInputs = PaymentQuoteRequest & { formula?: Formula; extra_quantity?: number; fx_date?: string; manual_fx?: Record<string, number>; customs_fee_basis?: string; vehicle_powertrain?: VehiclePowertrain; electric_motor_30min_kw?: number[]; operation_date?: string | null };
 export type Receipt = {
   format: 'tariff.local-quote.v1'; status: 'Предварительный расчёт'; invoice_line: number | null;
   invoice_ref?: string; invoice_proof?: string; measure_source?: MeasureSource; inputs: QuoteInputs; result: PaymentQuoteResponse;
@@ -78,6 +87,12 @@ function facts(receipt: Receipt): Record<string,string> {
   if (x.quantity!=null) fields['Иное количество товара']=number(x.quantity);
   if (x.manual_fx) fields['Ручные курсы']=Object.entries(x.manual_fx).map(([c,v])=>c+' · '+number(v)+' RUB').join(', ');
   if (x.fx_date) fields['Дата курса']=String(x.fx_date);
+  if (x.vehicle_powertrain) {
+    fields['Силовая установка ТС'] = powertrainLabels[x.vehicle_powertrain] ?? 'Не установлена';
+  }
+  if (Array.isArray(x.electric_motor_30min_kw)) {
+    fields['30-минутная мощность каждого тягового электродвигателя, кВт'] = x.electric_motor_30min_kw.map(number).join(' + ');
+  }
   if (x.customs_fee_basis) {
     fields['Основание таможенного сбора'] = Object.hasOwn(feeBasisLabels, x.customs_fee_basis)
       ? feeBasisLabels[x.customs_fee_basis as FeeBasis] : 'Неизвестное основание';

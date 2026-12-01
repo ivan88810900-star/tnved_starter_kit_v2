@@ -1,6 +1,7 @@
 """Payment preview for the local pilot. Only the disposable public SQLite copy is writable."""
 from datetime import date
-from typing import Literal
+from decimal import Decimal
+from typing import Annotated, Literal
 from math import isfinite
 import re
 import sqlite3
@@ -56,6 +57,8 @@ class LocalQuoteRequest(PaymentQuoteRequest):
     engine_volume: int | None = Field(default=None, gt=0, strict=True)
     vehicle_category_m1: bool | None = Field(default=None, strict=True)
     engine_power_kw: float | None = Field(default=None, gt=0, strict=True, allow_inf_nan=False)
+    vehicle_powertrain: Literal["unknown", "combustion", "electric", "series_hybrid", "other_hybrid"] = "unknown"
+    electric_motor_30min_kw: list[Annotated[float, Field(gt=0, strict=True, allow_inf_nan=False)]] | None = Field(default=None, min_length=1)
     formula: LocalDutyFormula | None = None
     fx_date: date | None = None
     manual_fx: dict[str, float] = Field(default_factory=dict)
@@ -70,6 +73,8 @@ class LocalQuoteRequest(PaymentQuoteRequest):
 
     @model_validator(mode="after")
     def check_inputs(self):
+        if self.electric_motor_30min_kw is not None and self.vehicle_powertrain not in {"electric", "series_hybrid", "other_hybrid"}:
+            raise ValueError("Для 30-минутной мощности укажите электрическую или гибридную установку")
         if self.formula and self.duty_rate is not None:
             raise ValueError("Укажите одну форму ставки")
         required = {self.invoice_currency.strip().upper()}
@@ -146,7 +151,73 @@ def describe_declaration_fee(req: LocalQuoteRequest, result: PaymentQuoteRespons
     result.total_payable_rub = None
 
 
-def describe_vehicle_fee(req: LocalQuoteRequest, result: PaymentQuoteResponse) -> None:
+def hybrid_power_condition(store: TnvedRecoveryStore, code: str) -> bool | None:
+    item = store.lookup(code)
+    if not item or not item.get("parent_id"):
+        return None
+    qualifier = "у которых мощность двигателя внутреннего сгорания больше максимальной 30-минутной мощности электрического двигателя"
+    if item["label"] == qualifier:
+        return True
+    if item["label"] == "прочие":
+        siblings = store.children(item["parent_id"])
+        if {row["label"] for row in siblings} == {qualifier, "прочие"}:
+            return False
+    return None
+
+
+def excludes_m1_category(store: TnvedRecoveryStore, code: str) -> bool:
+    if not code.startswith("870380"):
+        return False
+    node = store.lookup(code)
+    if not node or node["label"] != "прочие" or not node["parent_id"]:
+        return False
+    siblings = {s["label"] for s in store.children(node["parent_id"])}
+    return siblings == {"легковые автомобили категории M1 или M1G", "прочие"}
+
+
+def describe_m1_power(req: LocalQuoteRequest, result: PaymentQuoteResponse, greater_ice: bool | None) -> str:
+    """Choose the documented power measure, without selecting a fee coefficient."""
+    kind = req.vehicle_powertrain
+    if kind == "unknown":
+        return " Для категории М1 укажите мощность двигателя в кВт по документам." if req.engine_power_kw is None else ""
+    prefixes = {
+        "combustion": ("87032", "87033"),
+        "electric": ("870380",),
+        "series_hybrid": ("870380",),
+        "other_hybrid": ("870340", "870350", "870360", "870370"),
+    }
+    if (not result.hs_code.startswith(prefixes[kind])
+            or (kind == "series_hybrid" and result.hs_code in {"8703800003", "8703800004"})):
+        return " Сверьте тип привода и выбранный код по документам автомобиля."
+    values = []
+    if kind in {"combustion", "other_hybrid"}:
+        if req.engine_power_kw is None:
+            return " Укажите документированную мощность ДВС в кВт."
+        values.append(req.engine_power_kw)
+    if kind != "combustion":
+        if req.electric_motor_30min_kw is None:
+            return " Нужна максимальная 30-минутная мощность каждого тягового электродвигателя по документам."
+        values.extend(req.electric_motor_30min_kw)
+    electric = [Decimal(str(value)) for value in req.electric_motor_30min_kw or []]
+    if kind == "other_hybrid" and greater_ice is not None:
+        ice = Decimal(str(req.engine_power_kw))
+        # If individual and combined comparisons do not agree, ask for the documented branch.
+        if (greater_ice and ice <= sum(electric)) or (not greater_ice and ice > min(electric)):
+            return " Сверьте соотношение мощности ДВС и электрической тяги с условием выбранной ветви ТН ВЭД."
+    power = sum(Decimal(str(value)) for value in values)
+    shown = format(power, "f")
+    if "." in shown:
+        shown = shown.rstrip("0").rstrip(".")
+    result.assumptions.append(PaymentQuoteAssumption(key="recycling_power_basis_kw",
+        label="Мощность для сверки строки утильсбора", value=shown.replace(".", ",") + " кВт"))
+    if kind in {"electric", "series_hybrid"}:
+        return " Для сверки взята сумма максимальных 30-минутных мощностей тяговых электродвигателей."
+    if kind == "other_hybrid":
+        return " Для сверки сложены мощность ДВС и максимальные 30-минутные мощности тяговых электродвигателей."
+    return " Для сверки взята документированная мощность ДВС."
+
+
+def describe_vehicle_fee(req: LocalQuoteRequest, result: PaymentQuoteResponse, greater_ice: bool | None = None, *, excludes_m1: bool = False) -> None:
     # The pilot builds an empty, read-only economic store. The common engine uses
     # vehicle age and displacement, but no dated fee table is pinned for admission.
     if result.status == "EMBARGO" or result.hs_code[:4] not in {"8701", "8702", "8703", "8704", "8705", "8711"}:
@@ -159,19 +230,24 @@ def describe_vehicle_fee(req: LocalQuoteRequest, result: PaymentQuoteResponse) -
     elif req.operation_date < effective:
         timing = "На указанную дату требуется проверить более раннюю редакцию."
         source_status = "BEFORE_AMENDMENT"
+    elif req.operation_date > date(2026, 12, 1):
+        timing = "Для даты после 01.12.2026 требуется сверить редакцию."
+        source_status = "AFTER_REVIEW_DATE"
     else:
         timing = "Сверьте редакцию и коэффициент на дату операции."
         if req.vehicle_category_m1 is None:
             timing += " Уточните по документам, относится ли ТС к категории М1."
-        elif req.vehicle_category_m1 and req.engine_power_kw is None:
-            timing += " Для категории М1 укажите мощность двигателя в кВт по документам."
+        elif req.vehicle_category_m1 and excludes_m1:
+            timing += " Сверьте указанную категорию М1 с выбранной ветвью «прочие» вне категории M1 или M1G."
+        elif req.vehicle_category_m1:
+            timing += describe_m1_power(req, result, greater_ice)
         source_status = "ON_OR_AFTER_AMENDMENT"
     missing = " Уточните, новое ли транспортное средство." if req.vehicle_is_new is None else ""
     reason = f"{timing}{missing} В локальном профиле отсутствует подтверждённый коэффициент."
     if req.vehicle_category_m1 is not None:
         result.assumptions.append(PaymentQuoteAssumption(key="declared_vehicle_m1",
             label="Категория по данным пользователя", value="М1" if req.vehicle_category_m1 else "Другая категория"))
-    if req.engine_power_kw is not None:
+    if req.engine_power_kw is not None and req.vehicle_powertrain not in {"electric", "series_hybrid"}:
         power = str(req.engine_power_kw).removesuffix(".0").replace(".", ",")
         result.assumptions.append(PaymentQuoteAssumption(key="declared_engine_power_kw",
             label="Мощность по данным пользователя", value=f"{power} кВт"))
@@ -185,6 +261,8 @@ def describe_vehicle_fee(req: LocalQuoteRequest, result: PaymentQuoteResponse) -
         "amendment_effective":effective.isoformat(), "source_date_status":source_status,
         "scope":"Условия поправки и заполнение формы. Коэффициент для указанного ТС не установлен.",
         "component":"recycling_fee", "verified_rate":False})
+    if req.vehicle_powertrain != "unknown":
+        result.sources[-1]["power_locator"] = "Изменения к ПП РФ № 1291, п. 2 подп. б, сноска 2, PDF с. 15"
     result.total_partial_rub = round(sum(x.amount_rub for x in result.line_items if x.amount_rub is not None), 2)
     result.status = "REVIEW_REQUIRED"
     result.total_payable_rub = None
@@ -250,7 +328,7 @@ def pilot_payment_router(catalog: Path, check_snapshot: Callable[[], None], scra
             issue = catalog_code_issue(store, code)
             if issue:
                 raise HTTPException(422, issue["message"])
-            payload = req.model_dump(exclude={"customs_fee_basis", "manual_fx", "fx_date", "formula", "operation_date", "vehicle_category_m1", "engine_power_kw"}, exclude_none=True)
+            payload = req.model_dump(exclude={"vehicle_powertrain", "electric_motor_30min_kw", "customs_fee_basis", "manual_fx", "fx_date", "formula", "operation_date", "vehicle_category_m1", "engine_power_kw"}, exclude_none=True)
             payload["hs_code"] = code
             f = req.formula
             rule = _FallbackDutyRule(code, f.kind, f.percent, f.amount, f.currency, f.unit) if f else None
@@ -259,7 +337,8 @@ def pilot_payment_router(catalog: Path, check_snapshot: Callable[[], None], scra
             except ValueError as error:
                 raise HTTPException(422, str(error)) from error
             describe_declaration_fee(req, result)
-            describe_vehicle_fee(req, result)
+            greater_ice = hybrid_power_condition(store, code) if req.vehicle_powertrain == "other_hybrid" else None
+            describe_vehicle_fee(req, result, greater_ice, excludes_m1=bool(req.vehicle_category_m1 and excludes_m1_category(store, code)))
             if f:
                 for item in result.line_items:
                     if item.code == "duty" and item.status == "manual_override":
