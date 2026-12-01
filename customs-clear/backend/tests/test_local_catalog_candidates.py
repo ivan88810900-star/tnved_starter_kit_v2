@@ -155,13 +155,20 @@ class CatalogCandidatesTests(unittest.TestCase):
             title = "в первичных упаковках нетто-массой " + unit
             source.append((code,title,["Группа",cooked,family,"не содержащие спиртовых добавок:",sugar,title]))
         ix = CatalogCandidateIndex(source,_positive_label)
+        self.assertIsNone(ix.food_notes_source)
+        self.assertEqual(ix.fruit_candidates("Дольки апельсина консервированные", "в воде")[0], [])
+        ix.food_notes_source = "https://example.test/ch20.pdf#page=2"
         item = "Консервированные дольки апельсина"
-        detail = "В воде без спиртовых добавок и без добавок сахара, первичная упаковка нетто "
+        detail = "В воде без спиртовых добавок и без добавок сахара, сахар по доп. прим. 2: 9%, первичная упаковка нетто "
         for mass, expected in (("2499 г","2008301001"),("2,5 кг","2008301002")):
             rows,_,_ = find_candidates(None,item,detail+mass,ix)
             self.assertEqual([r["code"] for r in rows],[expected])
             self.assertTrue(rows[0]["needs_branch"])
-        for facts in ("", "в сиропе", detail+"от 2 до 3 кг", detail+"1 кг с добавками сахара"):
+        over,_,_ = find_candidates(None,item,detail.replace("9%", "9,01%")+"2000 г",ix)
+        self.assertEqual([r["code"] for r in over],["2008301003"])
+        for facts in ("", "в сиропе", detail+"от 2 до 3 кг", detail+"1 кг с добавками сахара",
+                      detail.replace("сахар по доп. прим. 2: 9%, ", "")+"2 кг",
+                      detail.replace("9%", "105%")+"2 кг"):
             rows,_,q = find_candidates(None,item,facts,ix)
             self.assertEqual(rows,[])
             self.assertTrue(q)

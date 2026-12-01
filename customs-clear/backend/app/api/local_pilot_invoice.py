@@ -19,7 +19,7 @@ from ..local_pilot_payments import LocalQuoteRequest, pilot_catalog_reader
 from ..security import require_authenticated_user
 from ..services.declaration_draft_service import normalize_declaration_line
 from ..services.extractor import extract_invoice_and_packing_from_files
-from ..services.local_catalog_candidates import CatalogCandidateIndex, read_label_text
+from ..services.local_catalog_candidates import CatalogCandidateIndex, _FOOD_PREPARATION, read_label_text
 from ..services.tnved_recovery_store import TnvedRecoveryStore
 from ..services.local_pilot_invoice import MAX_CLARIFICATION, PRODUCT_QUESTIONS, _positive_label, PilotDrafts, find_candidates, invoice_source_fields, narrow_candidates
 
@@ -200,7 +200,9 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
             page.append({**row, "source": source, "selectable": not (row.get("needs_branch") and question)})
         if question and not question.get("kind") and len(candidates) > 1 and any(row.get("needs_branch") for row in candidates):
             question["explanation"] = "Торговое название подходит к нескольким позициям. Сверьте назначение и материалы с описанием изготовителя."
-        return {"candidates": page, "question": question, "limited": limited or len(candidates) > page_size,
+        notes = index.food_notes_source if index and (notice == _FOOD_PREPARATION or any(
+            row["code"].startswith("2008") for row in candidates)) else None
+        return {"candidates": page, "chapter_notes_url": notes, "question": question, "limited": limited or len(candidates) > page_size,
                 "selected_code": item["selected_code"], "product_question": notice if notice in PRODUCT_QUESTIONS else None,
                 "notice": None if notice in PRODUCT_QUESTIONS else notice}
 

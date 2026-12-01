@@ -103,12 +103,14 @@ def _subject_words(phrase: str) -> list[str]:
     return [w for w in _words(main) if not _ADJECTIVE.search(w)]
 
 
+_FOOD_NOTE_SHA = "0d766331e83704cdaf0b260c4968e8e10cb2ee122261a1be1bacec4b8d332a37"
 _FOOD_PROCESS = "Как обработаны плоды по сведениям изготовителя: свежие, сушёные или консервированные? Укажите также вид плода или сорт, если он известен."
-_FOOD_PREPARATION = "Уточните способ консервирования, заливку, добавки сахара и спирта, а также нетто-массу первичной упаковки. Подтвердите признаки по документации изготовителя."
+_FOOD_PREPARATION = "Укажите заливку, добавки сахара и спирта, нетто-массу первичной упаковки и подтверждённое содержание сахара по дополнительному примечанию 2 к группе 20. Например: «сахар по доп. прим. 2: 8%»."
 _FOOD_SUBJECT = "Уточните состав и вид самого продукта по документации изготовителя. Для смеси, сока, кожуры или другой переработки требуется собственная товарная позиция."
 _FOOD_STATES = {k: re.compile(r"\b" + v) for k, v in {
     "fresh": "свеж", "dried": "сушен", "preserved": "консервирован"}.items()}
 _FOOD_TRAITS = ("сладк", "столов", "султан", "коринк")
+_FOOD_SUGAR = re.compile(r"\b(?:содержание\s+)?сахар(?:а)?\s+по\s+доп(?:олнительному)?\.?\s+прим(?:ечанию)?\.?\s*2(?:\s*\(а\))?\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*(?:мас\.?\s*)?%")
 _FOOD_COMPOSITION = re.compile(r"\b(?:сахар|спирт)")
 _FOOD_PACK = re.compile(r"\b(?:первичн[а-я]+\s+упаковк[а-я]*[\s,]*(?:нетто[- ]масс[а-я]*|нетто|масс[а-я]*)?\s*[:=]?\s*)(\d+(?:[,.]\d+)?)\s*(кг|г)\b")
 _FOOD_FACTS = re.compile(
@@ -129,7 +131,21 @@ def _food_names(label: str) -> set[str]:
     return terms
 
 
-def _food_composition(rows, text):
+def _food_composition(rows, text, name):
+    # Chapter 20, additional notes 2(a) and 3. Use a documented value
+    # already expressed as sucrose by the prescribed method, never a label
+    # claim or an unconverted reading. An actual addition is a separate fact.
+    measures = list(_FOOD_SUGAR.finditer(text))
+    if len(measures) != 1:
+        return None
+    sugar = Decimal(measures[0][1].replace(",", "."))
+    if not 0 <= sugar <= 100:
+        return None
+    text = _FOOD_SUGAR.sub(" ", text)
+    # The scope is in subheading ranges of the note, not the whole chapter.
+    rows = [r for r in rows if "200820" <= r["code"][:6] <= "200880"
+            or r["code"][:6] in {"200893", "200897", "200899"}]
+    exceeds = sugar > (13 if name in {"ананас", "виноград"} else 9)
     # Keep sugar and alcohol independent. Unknown facts stay as questions
     # in the physical tree; conflicting declarations cannot select a leaf.
     for allowed, present, absent in (
@@ -140,6 +156,11 @@ def _food_composition(rows, text):
         no = absent in text
         if yes and no:
             return None
+        if allowed == "сахар":
+            if exceeds:
+                yes, no = True, False
+            elif not (yes or no):
+                return None
         if yes or no:
             found = []
             for row in rows:
@@ -182,6 +203,7 @@ class CatalogCandidateIndex:
         self.rows = []
         self.titles = defaultdict(list)
         self.sources = {}
+        self.food_notes_source = None
         self.intended_use = {}
         self.purpose_phrases = set()
         self.by_code = {}
@@ -267,6 +289,8 @@ class CatalogCandidateIndex:
         index = cls(((code, label, json.loads(path)) for code, label, path, *_ in records), positive_label)
         index.sources = {code: {"url": url, "page": page, "sha256": digest}
                          for code, _, _, page, url, digest, *_ in records if page and url and digest}
+        index.food_notes_source = next((v["url"] + "#page=2" for code, v in index.sources.items()
+                                        if code.startswith("2008") and v["sha256"] == _FOOD_NOTE_SHA), None)
         siblings = defaultdict(list)
         for code, label, _, _, _, _, parent_id, child_count in records:
             if child_count == 2:
@@ -394,7 +418,7 @@ class CatalogCandidateIndex:
         name = next(iter(names))
         # A fruit used in a juice, mixture, peel or accessory is not the
         # whole product. Do not let a later processing answer replace it.
-        rest = _FOOD_FACTS.sub(" ", text)
+        rest = _FOOD_FACTS.sub(" ", _FOOD_SUGAR.sub(" ", text))
         inspect = [w for w in _words(rest) if _stem(w) != name]
         if inspect or re.search(r"\b(?:не|кроме|исключая|смесь|смеси)\b", rest):
             return [], _FOOD_SUBJECT
@@ -409,7 +433,9 @@ class CatalogCandidateIndex:
         names = {name, *self.fruit_families.get(name, ())} if state == "preserved" else {name}
         rows = [r for r, products, methods in self.fruit_paths if products & names and state in methods]
         if state == "preserved":
-            rows = _food_composition(rows, text)
+            if not self.food_notes_source:
+                return [], "Сверьте дополнительные примечания главы 20 для этой редакции каталога."
+            rows = _food_composition(rows, text, name)
             if rows is None:
                 return [], _FOOD_PREPARATION
         else:
@@ -419,7 +445,11 @@ class CatalogCandidateIndex:
                 rows = [r for r in rows if all(re.search(r"\b"+p, " ".join(r["path"][1:]).casefold()) for p in traits)]
         if not rows:
             return [], _FOOD_SUBJECT
-        return [{**r, "needs_branch": True, "evidence": [description, *([clarification] if detail else [])]} for r in rows], None
+        evidence = [description, *([clarification] if detail else [])]
+        if state == "preserved":
+            threshold = 13 if name in {"ананас", "виноград"} else 9
+            evidence.append(f"Содержание сахара по дополнительным примечаниям 2 и 3. Для этого плода превышение {threshold}% относится к ветви с добавками сахара.")
+        return [{**r, "needs_branch": True, "evidence": evidence} for r in rows], None
 
     def needs_product_name(self, text: str) -> bool:
         name = _normalize_title(text)
