@@ -200,7 +200,9 @@ class CatalogCandidatesTests(unittest.TestCase):
         facts = "Питьевое несгущенное молоко обычного назначения, без добавления сахара и подсластителей, жирность "
         for fat,pack,code in [("2,8%","нетто 1,8 л","0401200001"),("2,801%","нетто 1801 мл","0401200004"),
                               ("1%","нетто 1 л",None),("5,01%","нетто 1 л",None),
-                              ("2,7%","массой 1 л",None),("2,7%","нетто 1 кг",None)]:
+                              ("2,7%","массой 1 л",None),("2,7%","нетто 1 кг",None),
+                              ("2,7%","нетто-массой 1 л",None),("2,7%","массой нетто 1 л",None),
+                              ("2,7%","нетто-объёмом 1 л","0401200001")]:
             rows,_,notice=find_candidates(None,"Молоко",facts+fat+", первичная упаковка "+pack,ix)
             self.assertEqual([r["code"] for r in rows],[code] if code else [])
             if code:
@@ -222,7 +224,10 @@ class CatalogCandidatesTests(unittest.TestCase):
             ("Молоко сухое",detail.replace("обычного назначения", ""),"0402100001"),
             ("Молоко сухое",detail,"0402100001"),("Молоко сухое",detail.replace("3000","3001"),"0402100002"),
             ("Молоко сухое",detail.replace("без добавления","с добавлением"),"0402100003"),
-            ("Молоко сухое",detail.replace("нетто","брутто"),None),("Напиток из молока",detail,None),
+            ("Молоко сухое",detail.replace("нетто","брутто"),None),
+            ("Молоко сухое",detail.replace("нетто","нетто-объемом"),None),
+            ("Молоко сухое",detail.replace("нетто","объёмом нетто"),None),
+            ("Молоко сухое",detail.replace("нетто","массой нетто"),"0402100001"),("Напиток из молока",detail,None),
             ("Молоко с заменителем молочного жира",detail,None),("Молоко сухое","в порошке",None)]:
             found,_,_=find_candidates(None,name,facts,ix)
             self.assertEqual([x["code"] for x in found],[expected] if expected else [])

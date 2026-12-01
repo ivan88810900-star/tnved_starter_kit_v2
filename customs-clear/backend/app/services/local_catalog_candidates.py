@@ -202,7 +202,7 @@ _DAIRY_FAT = "Укажите одну подтверждённую массов�
 _DAIRY_SIZE = "Укажите нетто-объём первичной упаковки жидкого молока или нетто-массу первичной упаковки порошка. Количество товара в строке инвойса — отдельное поле."
 
 _FAT_VALUE = re.compile(r"\b(массовая\s+доля\s+(?:молочного\s+)?жира|(?:содержание|доля)\s+(?:молочного\s+)?жира|молочный\s+жир|жирность)\s*[:=]?\s*(\d+(?:[,.]\d+)?)\s*(?:мас\.?\s*)?%")
-_DAIRY_PACKAGE = re.compile(r"\bпервичн[а-я]+\s+упаковк[а-я]*[,\s]*(?:нетто(?:[- ](?:масс|объем)[а-я]*)?|(?:масс|объем)[а-я]*\s+нетто)\s*[:=]?\s*(\d+(?:[,.]\d+)?)\s*(мл|л|кг|г)\b")
+_DAIRY_PACKAGE = re.compile(r"\bпервичн[а-я]+\s+упаковк[а-я]*[,\s]*(?:нетто(?:[- ](?P<after>масс[а-я]*|объем[а-я]*))?|(?P<before>масс[а-я]*|объем[а-я]*)\s+нетто)\s*[:=]?\s*(?P<value>\d+(?:[,.]\d+)?)\s*(?P<unit>мл|л|кг|г)\b")
 _DAIRY_ADDITIVES = re.compile(r"\b(без|с|со)\s+(?:добавлени[а-я]+\s+|добавк[а-я]+\s+)?сахар[а-я]*\s+(?:и|или)\s+(?:иных\s+|других\s+)?(?:подсластител[а-я]*|подслащивающих\s+веществ)\b")
 _DAIRY_DESSERT = re.compile(r"\b(?:морожено[его]+|(?:фруктов|пищев)[а-я]+\s+лед)\b")
 _DAIRY_MILK = re.compile(r"\bмолок[оауе]\b")
@@ -515,9 +515,14 @@ class CatalogCandidateIndex:
             if liquid and sugar:
                 return [], _DAIRY_FORM
             containers = list(_DAIRY_PACKAGE.finditer(text))
-            if len(containers)!=1 or (containers[0][2] in {"г","кг"}) != dry:
+            if len(containers) != 1:
                 return [], _DAIRY_SIZE
-            size = _dairy_value(*containers[0].groups())
+            container = containers[0]
+            dimension = container["before"] or container["after"]
+            is_mass = container["unit"] in {"г","кг"}
+            if is_mass != dry or (dimension and dimension.startswith("масс") != is_mass):
+                return [], _DAIRY_SIZE
+            size = _dairy_value(container["value"], container["unit"])
             if size <= 0:
                 return [], _DAIRY_SIZE
             form = "dry" if dry else "liquid"
