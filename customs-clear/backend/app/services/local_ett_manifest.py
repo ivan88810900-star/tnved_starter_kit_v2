@@ -134,6 +134,13 @@ def load_display_manifest(manifest_path, expected_sha256):
                 text = (json.dumps(lines, ensure_ascii=False, indent=2) + "\n").encode()
                 if hashlib.sha256(text).hexdigest() != _digest(note.get("source_text_sha256")):
                     raise ValueError("ETT printed note text changed")
+            if "display_table" in note:
+                tab = note["display_table"]
+                data = (json.dumps(tab, ensure_ascii=False, indent=2) + "\n").encode()
+                if (not isinstance(tab, dict) or type(tab.get("page")) is not int
+                        or not note["page"] <= tab["page"] <= note["last_page"]
+                        or not tab.get("rows") or hashlib.sha256(data).hexdigest() != _digest(note.get("display_table_sha256"))):
+                    raise ValueError("ETT printed note table changed")
             if note["scope"]=="code_prefixes" and (not note["prefixes"] or
                     any(not p.isascii() or not p.isdigit() or not 2<=len(p)<=10 for p in note["prefixes"])):
                 raise ValueError("Invalid ETT source note scope")

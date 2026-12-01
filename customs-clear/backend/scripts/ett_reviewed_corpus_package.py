@@ -281,6 +281,66 @@ def external_notes(ch, policy, docs):
     return notes, pdfs
 
 
+def printed_note_table(pdf, page_number, expected_markers):
+    """Keep two-column composition tables separate from the running note text."""
+    import pdfplumber
+    from statistics import median
+
+    with pdfplumber.open(pdf) as document:
+        page = document.pages[page_number-1]
+        tables = [t for t in page.find_tables() if len(t.columns) == 2]
+        require(len(tables) == 1, "No unique note composition table")
+        table = tables[0]
+        # Extract uncropped words. A raised footnote may straddle a ruled cell edge.
+        words = [w for w in page.extract_words(x_tolerance=2, y_tolerance=3, extra_attrs=["size"])
+                 if table.bbox[0]-.5 <= w["x0"] and w["x1"] <= table.bbox[2]+.5
+                 and table.bbox[1] <= (w["top"]+w["bottom"])/2 <= table.bbox[3]]
+        ordinary_size = median(w["size"] for w in words)
+        normal = [w for w in words if w["size"] >= ordinary_size*.8]
+        small = [w for w in words if w["size"] < ordinary_size*.8]
+        superscripts = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
+        markers = []
+        for mark in small:
+            require(mark["text"].isascii() and mark["text"].isdigit(), "Unknown reduced table glyph")
+            nearby = [w for w in normal if 2 < w["bottom"]-mark["bottom"] < 10]
+            left = [w for w in nearby if -.5 <= mark["x0"]-w["x1"] <= 1.5]
+            right = [w for w in nearby if -.5 <= w["x0"]-mark["x1"] <= 12]
+            if len(left) == 1:
+                anchor, role = left[0], "reference"
+            else:
+                require(not left and len(right) == 1 and abs(mark["x0"]-table.bbox[0]) < 2,
+                        "Ambiguous raised table reference or definition")
+                anchor, role = right[0], "definition"
+            glyph = mark["text"].translate(superscripts)
+            anchor["presentation"] = anchor["text"]+glyph if role=="reference" else glyph+" "+anchor["text"]
+            markers.append({"marker":mark["text"],"role":role,"anchor":anchor["text"],
+                            "x":round(mark["x0"],3),"top":round(mark["top"],3),"size":round(mark["size"],3)})
+        require([(m["role"],m["marker"],m["anchor"]) for m in markers] == [tuple(e) for e in expected_markers],
+                "Raised table glyphs differ from reviewed source")
+        rows = []
+        for row in table.rows:
+            cells = []
+            for bounds in row.cells:
+                if bounds is None:
+                    continue
+                lines = []
+                cell_words = [w for w in normal if bounds[0] <= (w["x0"]+w["x1"])/2 < bounds[2]
+                              and bounds[1] <= (w["top"]+w["bottom"])/2 < bounds[3]]
+                for word in sorted(cell_words,key=lambda w:(round(w["bottom"],1),w["x0"])):
+                    if not lines or abs(word["bottom"]-lines[-1][0]["bottom"])>1:
+                        lines.append([])
+                    lines[-1].append(word)
+                cells.append({"bounds":[round(n,3) for n in bounds],
+                              "lines":[" ".join(w.get("presentation",w["text"]) for w in sorted(line,key=lambda x:x["x0"]))
+                                       for line in lines]})
+            rows.append(cells)
+        require(sum(len(cell["lines"]) for row in rows for cell in row)>0, "Empty printed note table")
+        return {"page":page_number,"rows":rows,"raised_markers":markers}
+
+
+
+
+
 def supplement_notes(ch, package, display, archives, policy, docs):
     """Create a successor ZIP from a pinned former package; all its rate parts stay identical."""
     notes, documents = external_notes(ch, policy, docs)
@@ -392,6 +452,17 @@ def build(project, out, policy_path, poppler):
                 inventory.extend(recorded)
                 if refs:
                     note_sources[p["sources"][origin]["sha256"]] = p["sources"][origin]["url"]
+            for ref in p.get("note_tables", {}).get(ch, []):
+                selected = [n for n in notes if n["scope_key"] == ref["note"]]
+                require(len(selected) == 1, "Missing printed note for composition table")
+                note = selected[0]
+                require(note["page"] <= ref["page"] <= note["last_page"], "Table is outside its note")
+                presentation = printed_note_table(docs[ch]["pdf"], ref["page"], ref["raised_markers"])
+                note["display_table"] = presentation
+                note["display_table_sha256"] = digest(encoded(presentation))
+                for item in inventory:
+                    if item["scope_key"] == ref["note"]:
+                        item.update(display_table=presentation, display_table_sha256=note["display_table_sha256"])
             related, related_pdfs = external_notes(ch, p, docs)
             notes.extend(related)
             inventory.extend({"visible":True, **n} for n in related)

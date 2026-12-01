@@ -140,6 +140,27 @@ class ManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"source set mismatch"):
             load_display_manifest(self.doc,self.write(doc))
 
+    def test_note_table_refuses_joining_superscript_to_decimal(self):
+        table = {"page":1, "rows":[[{"lines":["0,1²"]}]], "raised_markers":[]}
+        encoded = lambda value: (json.dumps(value,ensure_ascii=False,indent=2)+"\n").encode()
+        lines = [{"page":1,"page_line":2,"text":"0,12"}]
+        note = {"scope":"nomenclature","page":1,"last_page":1,"source_url":self.url+"#page=1",
+                "source_pdf_sha256":self.source_sha,"source_lines":lines,
+                "source_text_sha256":hashlib.sha256(encoded(lines)).hexdigest(),"display_table":table,
+                "display_table_sha256":hashlib.sha256(encoded(table)).hexdigest()}
+        form = {"raw":"0","display":"0 %","unit":"–","page":1,"source_line_sha256":"d"*64,"limitation":None}
+        source = {"chapter":"60","source_url":self.url,"rates":{"6000000001":form},"notes":[note]}
+        def read():
+            rendered = self.root/"display.json"
+            queue.write_json(rendered,{"schema_version":1,"sources":{self.source_sha:source}})
+            doc = self.package()
+            doc["display"] = {"file":rendered.name,"sha256":queue.file_sha(rendered)}
+            return load_display_manifest(self.doc,self.write(doc))
+        self.assertEqual(read()[self.source_sha]["notes"][0]["display_table"],table)
+        table["rows"][0][0]["lines"][0] = "0,12"
+        with self.assertRaisesRegex(ValueError,"note table changed"):
+            read()
+
     def test_raw_recovery_cap_and_checksum(self):
         self.assertEqual((len(queue.CHAPTERS),queue.CAP),(96,86))
         identity = {"pdf":"sha"}
