@@ -1,0 +1,277 @@
+{
+  "cycle": 494,
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "automation_id": "tariff",
+  "check_in": "2026-12-01T08:27:01.805Z",
+  "trigger_subtype": "UNKNOWN",
+  "native_turn_id": "01a230b6-e334-7721-ac80-161364dc094e",
+  "lease_acquire": "f138ce810f1868acad66c0d752d9eaa7acd91de6",
+  "previous_checkpoint": "cc9bff698b08d4b89b2a7453e784c605b525f2bf",
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7305476638",
+  "main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+  "product": "e59f199703a42ec49cef7a45411fac7b4775cf0f",
+  "tree": "53f5b3d49243882ec835dcd41eb95c7b1428ceff",
+  "workers": [
+    {
+      "id": "/root/ett",
+      "branch": "agent/mac-ett-metals-494",
+      "task": "Подключить по источникам и манифесту 805 ставок в 9 главах раздела XV. Независимо проверить поиск/инвойс и условный сбор A0.",
+      "output": "evidence/2026-12-01-parallel/r494/ett",
+      "commits": [
+        "7d8d98e0cb15fb3b19bac7bbcc18c492b5704d6f",
+        "fe1dd5e7c6352fdbe761edb4d746e08bd1a2a99d"
+      ]
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-ntm-furniture-494",
+      "task": "Установить условия для бытового и детского шкафа по первичным источникам. Независимо проверить девять глав ЕТТ.",
+      "output": "evidence/2026-12-01-parallel/r494/ntm",
+      "commits": [
+        "f3aa713d637524c548651827493fd900395bedf6"
+      ]
+    },
+    {
+      "id": "/root/invoice",
+      "branch": "agent/mac-invoice-classification-494",
+      "task": "Разнородный инвойс и выбор по уточнениям из принятого дерева. Независимо проверить мебель.",
+      "output": "evidence/2026-12-01-parallel/r494/invoice",
+      "commits": [
+        "4383b3ea48ddc451cd0312a425ddd86a06fc8392",
+        "ee14f24cbd132b3f6b09e874ddcc7985bb53710e"
+      ]
+    }
+  ],
+  "coverage": {
+    "catalog_codes": 13294,
+    "active_codes": 7143,
+    "active_chapters": 52,
+    "added": 805,
+    "added_by_chapter": {
+      "72": 371,
+      "74": 58,
+      "75": 24,
+      "76": 88,
+      "78": 11,
+      "80": 6,
+      "81": 90,
+      "82": 105,
+      "83": 52
+    },
+    "remaining": 6151,
+    "remaining_chapters": 44,
+    "remaining_by_chapter": {
+      "10": 66,
+      "11": 75,
+      "12": 81,
+      "13": 14,
+      "15": 156,
+      "16": 114,
+      "17": 130,
+      "18": 29,
+      "19": 51,
+      "20": 399,
+      "21": 59,
+      "22": 266,
+      "23": 66,
+      "24": 33,
+      "25": 81,
+      "26": 50,
+      "27": 151,
+      "28": 266,
+      "29": 539,
+      "55": 147,
+      "56": 59,
+      "57": 45,
+      "58": 50,
+      "59": 44,
+      "60": 58,
+      "65": 20,
+      "68": 81,
+      "71": 83,
+      "86": 42,
+      "87": 760,
+      "89": 43,
+      "90": 270,
+      "91": 55,
+      "93": 24,
+      "96": 88,
+      "01": 86,
+      "02": 433,
+      "03": 532,
+      "04": 186,
+      "05": 33,
+      "06": 46,
+      "07": 139,
+      "08": 137,
+      "09": 64
+    },
+    "next_chapters": [
+      "87",
+      "90",
+      "91",
+      "96"
+    ],
+    "next_rows": 1173,
+    "admitted": 0,
+    "active_codes_sha256": "c6fc62177e86b2e7cd7f75b05f5041d378414b3511c28c6cec49b2a7ae004532"
+  },
+  "independent": {
+    "rates": "A2 сверил PDF → 805 SQLite строк, пять табличных примечаний и семь межглавных ссылок. A0 проверил соответствие HTTP и 11 карточек рабочего профиля.",
+    "invoice": "A1 независимо проверил отклонение противоречивых признаков, явный выбор и восстановление в учебном Chrome.",
+    "ntm": "A3 независимо от автора проверил 22 сочетания по первичным таблицам, HTTP и Chrome.",
+    "fee": "A1 независимо проверил два официальных постановления, 13 HTTP-сценариев, Chrome и сохранение предварительного расчёта."
+  },
+  "qa": {
+    "ci": {
+      "id": 46610738023,
+      "head": "e59f199703a42ec49cef7a45411fac7b4775cf0f",
+      "url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/46610738023",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 142515011880,
+          "name": "payment-regression",
+          "conclusion": "success"
+        },
+        {
+          "id": 142515012190,
+          "name": "offline-safety",
+          "conclusion": "success"
+        }
+      ],
+      "steps": [
+        [
+          "Run payment regression slice",
+          "success"
+        ],
+        [
+          "Run local pilot regression slice",
+          "success"
+        ]
+      ],
+      "tests": [
+        "612 passed, 2 warnings, 229 subtests passed in 22.00s",
+        "59 passed, 1 warning, 152 subtests passed in 2.63s"
+      ]
+    },
+    "unit": {
+      "ran": 122,
+      "skipped": 6
+    },
+    "http": {
+      "18016": 805,
+      "18017": 805,
+      "previous_codes_with_new_refs": 397
+    },
+    "chrome_reference_cards": 11,
+    "ntm_chrome_cases": 22,
+    "customs_fee_http_cases": 13,
+    "fee_scenario_rub": 73860,
+    "invoice": {
+      "lines": 6,
+      "selected": 5,
+      "export_cells_checked": true,
+      "retrieval": {
+        "baseline": {
+          "positive": 8,
+          "top1": 5,
+          "retrieved": 6,
+          "negative": 4,
+          "without_unjustified_choice": 2
+        },
+        "candidate": {
+          "positive": 8,
+          "top1": 6,
+          "retrieved": 8,
+          "negative": 4,
+          "without_unjustified_choice": 4
+        },
+        "holdout-base": {
+          "positive": 2,
+          "top1": 2,
+          "retrieved": 2,
+          "negative": 6,
+          "without_unjustified_choice": 2
+        },
+        "holdout-final": {
+          "positive": 2,
+          "top1": 1,
+          "retrieved": 2,
+          "negative": 6,
+          "without_unjustified_choice": 6
+        }
+      },
+      "independent_negative_controls": 10
+    },
+    "frontend": {
+      "index.html": "a7bccad7cef98bfcbe134f5b9d908fab2130816cec6bd238b1899fd24370138b",
+      "assets/index-B33VLStQ.css": "dc9096d8c3b070ab7a725b3d0afcde64e0908194aaecfd9370f8d84572a054a2",
+      "assets/index-CtTnuww7.js": "8df6740e29de5492f4f8affbde1244fe61e38e3d80938f8dd4c1dba8c3447c62"
+    },
+    "repeat_build_identical": true,
+    "rebuilt_package_identical_files": 113,
+    "corruption_rejected": true,
+    "historical_profile_18018": "offline"
+  },
+  "outputs": {
+    "ett/assembled/inputs.json": "77043fb5d4a36b2dacb91202a61d62b4f962f1afa952a9c4bf583b0804f5658e",
+    "ett/source-scopes-v2.json": "4209c88cf3576dba61aeaef60875648e23bd557d17f0f16ecddd8c69cabec224",
+    "ett/candidate-v2/reviewed-packages.json": "47872d85db7f646ef934dd387db8a457a4bd7698015115fb308750f09ec2f3be",
+    "ett/candidate-v2/display-manifest.json": "68981713a03f2e2b12fb35e70fabea1bc65fd900afed95b7c313ea025eefb0a9",
+    "ett/candidate-v2/result.json": "52b459b53d1f81bfdcfe67df8659924735b94b1220d49794e2ebab12e173d9ff",
+    "ett/verification-v2.json": "ffb7d019b03c917fc9e40f66d18eea1f0009b8b296c9a9c12d2a46b8df5e8758",
+    "ett/reused-candidate-v2.json": "c8afcc00e64ae74c0ee0581d43b209325a51f1971e2fba6be865adb0435a58f1",
+    "ntm/review-nine.json": "66b6b6e481a585321c7beddb47d2e4304f923e930533654885689a224931a3f3",
+    "ntm/review-tables.json": "43e759787a3b61de17293d26d34141a4eb1a674cbc5ae37796617806722ea7f9",
+    "ntm/review-cross.json": "5478e4a68a75b2cd365f4813d83193ecbf7a4c6c780cecd933af11b4c0563a0f",
+    "ett/annex-fee-source.json": "5a93d96c16196314adc8f78111a1e3ca35e7c2723c5ed15f8857fd0f47376bd5",
+    "ett/invoice-runtime.json": "f4ab4f4f2d4179a209558a2874c02d52def39dc5f2b6ce9be153fe60ff82ee51",
+    "ett/annex-fee-runtime.json": "66d5196dbe95c59a70e34af4c753d56b003a635d5f6f25b2d5f64d52faf920ea",
+    "ett/cards-pins-runtime.json": "b3ddc0a8f073623844d503f1331fc39a0da49264f56dc1955aa133bb85a0f652",
+    "ntm/furniture-sources.json": "ee4ace365a784895692b7691ba380b722c3136fcd71a93fc14a00fa52ae27ff0",
+    "ntm/CHECK_RU.md": "1ba7d6f745c8db24fa1aa62c2f7e0b7c6687250a4af30b2911ef359fa2f24e45",
+    "invoice/MANIFEST.sha256": "f5e6795089a99871fa94d958d400652935011ec5e15932b0cfe9b4837a4a00a8",
+    "invoice/metrics.json": "5090e16e2dc145a233904cff9098c700e200288b1290d575600964e6f7e28796",
+    "FORECAST_RU.md": "b6f19874844c95a47bba49d92e5cedc7a8a9e61ddb1d75acd3af31e569f2a56e",
+    "coverage.json": "988690c61f39a100210a0d37f68b73a1ae00b99e0feaa086f1bf7d2275dbf959",
+    "ett/ett-result.json": "e53b2faa4788e49a88dd4fb91ee9ceea67bde3c736a863b1eef0c93ea38b0cf4"
+  },
+  "staging96": {
+    "archive": "evidence/2026-12-01-parallel/r492/ett/staging96/Tariff-ETT-staging-96-chapters.zip",
+    "sha256": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+    "parts": 207,
+    "codes": 13294,
+    "PARSED": 10365,
+    "AMBIGUOUS": 2929,
+    "admitted": 0,
+    "proposed_read_only_sql": "evidence/2026-12-01-parallel/r492/minimal-target-read-96.sql",
+    "sql_sha256": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def",
+    "executed_on_postgresql": false
+  },
+  "local_bundle": {
+    "sha": "d227bc83194a12f3e914800551de55d3fed8d26c53ab24ce2344db232dc68386",
+    "count": 389,
+    "compact": "a1ec2f97095f87465de5bfa342061d8e359dfd937944cd22477ab6a8dd1b7c8b",
+    "path": "evidence/2026-12-01-parallel/r494/MANIFEST.json"
+  },
+  "scheduled_record": "evidence/2026-11-19-hourly-continuation/runs/cycle494-01a230b6-e334-7721-ac80-161364dc094e.json",
+  "next": {
+    "primary": "Подключить из готового технического пакета 1 173 строки глав 87, 90, 91 и 96. Начать с оригинала главы 87 и примечаний раздела XVII, закрепить единицы и исключения. Независимо проверить области примечаний и все строки через HTTP перед подключением к рабочему справочнику.",
+    "ntm": "Проверить на одном гражданском легковом автомобиле и соседней запасной части предметную применимость ТР ТС 018/2011. Начать с описи сохранённых официальных материалов, установить область, категории, исключения и даты. При отсутствии нужного приложения сохранить конкретный пробел и продолжить доступные семейства.",
+    "invoice_payments": "В классификации отделить идентичные товарные названия с отличающимся назначением для гражданской авиации или обычного применения. Измерить на новых независимых примерах, сохранить явный выбор и его основания. Для расчёта транспортного средства сверить существующий официальный источник, категории и дату, удерживать непроверенные коэффициенты.",
+    "private_invoice": "Для восстановления прежних черновиков профиля 18018 нужен путь на Mac к исходной SQLite или её резервной копии. Остальная работа продолжается в изоляции.",
+    "forecast": "Обновить измеренный темп и восемь направлений после очередной принятой партии."
+  },
+  "limits": [
+    "UNVERIFIED, 0 legally admitted rates; no verified amount payable or registry decision for a shipment.",
+    "Private profile 18018 is offline after reboot. Prior local source of saved drafts is missing.",
+    "DB HOLD, no PostgreSQL/Neon access, no merge, deploy, enforcement or provider calls.",
+    "Coverage applies to the local reference UI and its quote route; approval of legal updates and special procedures is outstanding."
+  ],
+  "settled_discrepancies": [
+    "Гл. 76, табличный предел 0,1 и индекс сноски 2 различимы в PDF, конечном манифесте и рабочей карточке.",
+    "Пункт 83.1 убран из 371 позиции главы 72. Исходная ссылка внутри примечания XV.2 сохранена."
+  ]
+}
