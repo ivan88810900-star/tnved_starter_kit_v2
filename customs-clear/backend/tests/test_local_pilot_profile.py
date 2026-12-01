@@ -95,3 +95,134 @@ class LocalProfileTests(unittest.TestCase):
             os.symlink(original, path)
             with self.assertRaises(OSError):
                 read_auth_file(path)
+class DurableInvoiceTests(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import patch
+        self.private = self.enterContext(TemporaryDirectory())
+        self.home = Path(self.private).resolve()
+        self.enterContext(patch("app.local_pilot_profile.Path.home", return_value=self.home))
+        parent = self.home / "Library" / "Application Support"
+        parent.mkdir(parents=True)
+        self.archive = parent / "training"
+        self.key = os.urandom(32).hex()
+
+    def working(self):
+        from app.services.local_pilot_invoice import PilotDrafts
+        return PilotDrafts(Path(self.enterContext(TemporaryDirectory())))
+
+    def opened(self, working, create=False):
+        from app.local_pilot_profile import LocalDraftBackup
+        backup = LocalDraftBackup(self.archive, self.key, working.path, create=create)
+        self.addCleanup(backup.close)
+        working.backup = backup
+        return backup
+
+    def test_lost_temp_is_restored_with_all_fields_and_scoped_list(self):
+        before = self.working()
+        backup = self.opened(before, True)
+        row = {"line": 1, "description": "Учебная строка", "quantity": 4.5, "unit": "кг",
+               "unit_price": "7.00", "line_total": "31.50", "currency": "EUR", "quantity_confirmed_source": 1}
+        first = before.create("declarant", [row])["draft_id"]
+        chosen = before.choose("declarant", first, 1, "0409000000", "проверенный образец")
+        other = before.create("other", [{**row, "description": "Другая учебная строка"}])
+        backup.close()
+        before.path.unlink()
+        after = self.working()
+        self.opened(after)
+        self.assertEqual(after.read("declarant", first), chosen)
+        self.assertEqual(after.saved("declarant", 0, 20)["items"],
+                         [{"draft_id": first, "first_description": row["description"], "line_count": 1}])
+        self.assertEqual(after.saved("other", 0, 20)["items"][0]["draft_id"], other["draft_id"])
+        self.assertEqual(after.saved("absent", 0, 20)["items"], [])
+
+    def test_invalid_or_missing_archive_does_not_start_and_another_writer_is_rejected(self):
+        from app.local_pilot_profile import LocalDraftBackup
+        current = self.working()
+        handle = self.opened(current, True)
+        with self.assertRaises(BlockingIOError):
+            LocalDraftBackup(self.archive, self.key, self.working().path, create=False)
+        handle.close()
+        empty = self.working()
+        self.opened(empty).close()
+        self.assertEqual(empty.saved("declarant", 0, 20)["items"], [])
+        with self.assertRaises(FileExistsError):
+            self.opened(self.working(), True)
+        handle.path.unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.opened(self.working())
+        self.assertFalse(handle.path.exists())
+        handle.path.touch(mode=0o600)
+        with self.assertRaisesRegex(ValueError, "initialized"):
+            self.opened(self.working())
+
+    def test_changed_profile_changed_contents_and_wrong_directory_are_refused(self):
+        from app.local_pilot_profile import LocalDraftBackup
+        from shutil import copytree
+        current = self.working()
+        handle = self.opened(current, True)
+        current.create("declarant", [{"line": 1, "description": "Пример", "quantity": 1, "unit": "шт"}])
+        handle.close()
+        for d, key in ((self.archive, self.key[::-1]), (self.archive.with_name("another"), self.key)):
+            if d != self.archive:
+                copytree(self.archive, d)
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                LocalDraftBackup(d, key, self.working().path, create=False)
+        with closing(sqlite3.connect(handle.path)) as db, db:
+            db.execute("UPDATE draft_lines SET quantity=2")
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            self.opened(self.working())
+        with closing(sqlite3.connect(handle.path)) as db, db:
+            db.execute("DELETE FROM draft_lines")
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            self.opened(self.working())
+
+    def test_failed_replication_rolls_back_both_local_copies(self):
+        from fastapi import HTTPException
+        current = self.working()
+        backup = self.opened(current, True)
+        initial = current.create("declarant", [{"line": 1, "description": "Пример", "quantity": 2, "unit": "шт"}])
+        with closing(sqlite3.connect(backup.path)) as db, db:
+            db.execute("DELETE FROM backup_seal")
+        with self.assertRaises(HTTPException) as caught:
+            current.choose("declarant", initial["draft_id"], 1, "0409000000", "")
+        self.assertEqual(caught.exception.status_code, 503)
+        with closing(sqlite3.connect(backup.path)) as db:
+            self.assertIsNone(db.execute("SELECT selected_code FROM draft_lines").fetchone()[0])
+        self.assertEqual(current.read("declarant", initial["draft_id"]), initial)
+
+    def test_default_profile_stays_ephemeral_and_backup_permission_is_checked(self):
+        from app.local_pilot_profile import LocalDraftBackup
+        current = self.working()
+        current.create("declarant", [{"line": 1, "description": "Пример", "quantity": 2, "unit": "шт"}])
+        self.assertEqual(current.saved("declarant", 0, 20), {"items": [], "next_offset": None})
+        protected = self.opened(self.working(), True)
+        protected.close()
+        protected.path.chmod(0o644)
+        with self.assertRaisesRegex(ValueError, "0600"):
+            self.opened(self.working())
+        with self.assertRaisesRegex(ValueError, "Application Support"):
+            LocalDraftBackup(self.home / "outside", self.key, self.working().path, create=True)
+def test_concurrent_owners_keep_their_complete_draft_lists(self):
+        from concurrent.futures import ThreadPoolExecutor
+        working = self.working()
+        handle = self.opened(working, True)
+
+        def save(number):
+            owner = f"synthetic-{number % 2}"
+            draft = working.create(owner, [{"line": 1, "description": f"Образец {number}", "quantity": number, "unit": "шт"}])
+            return owner, working.choose(owner, draft["draft_id"], 1, "0409000000", "")
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            expected = list(pool.map(save, range(1, 9)))
+        handle.close()
+        fresh = self.working()
+        self.opened(fresh)
+        for owner, draft in expected:
+            self.assertEqual(fresh.read(owner, draft["draft_id"]), draft)
+        for owner in {"synthetic-0", "synthetic-1"}:
+            first = fresh.saved(owner, 0, 2)
+            self.assertEqual(first["next_offset"], 2)
+            last = fresh.saved(owner, first["next_offset"], 2)
+            self.assertIsNone(last["next_offset"])
+            self.assertEqual({item["draft_id"] for item in first["items"] + last["items"]},
+                             {draft["draft_id"] for subject, draft in expected if subject == owner})

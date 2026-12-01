@@ -6,6 +6,7 @@ import { loginCompleted, logoutCompleted, openLoginDialog } from '../components/
 
 type Line = { clarification?: string; line: number; description: string; quantity?: number | null; unit?: string | null; selected_code: string | null };
 type Draft = { draft_id: string; lines: Line[] };
+type SavedPage = { items: { draft_id: string; first_description: string; line_count: number }[]; next_offset: number | null };
 type Match = { code: string; label: string; path: string[]; evidence?: string[]; selectable?: boolean;
   source?: { url: string; page: number; sha256: string } | null };
 type Preview = { lines: (Choice & { line: number })[]; next_offset: number | null };
@@ -113,6 +114,7 @@ function DraftEditor({ username }: { username: string }) {
   const [message, setMessage] = useState('');
   const [description, setDescription] = useState('');
   const [file, setFile] = useState<File>();
+  const [saved, setSaved] = useState<SavedPage>();
   const [previews, setPreviews] = useState<Record<number, Choice>>({});
   useEffect(() => {
     const controller = new AbortController();
@@ -129,6 +131,37 @@ function DraftEditor({ username }: { username: string }) {
       }).finally(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => controller.abort();
   }, [storageKey]);
+
+  useEffect(() => {
+    if (draft) return;
+    const controller = new AbortController();
+    api.get<SavedPage>('/local-invoice/drafts', { signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setSaved(data); })
+      .catch(e => { if (!controller.signal.aborted) setMessage(errorText(e)); });
+    return () => controller.abort();
+  }, [draft, username]);
+
+  async function loadMore() {
+    if (saved?.next_offset == null) return;
+    setBusy(true);
+    try {
+      const { data } = await api.get<SavedPage>('/local-invoice/drafts', { params: { offset: saved.next_offset } });
+      setSaved({ items: [...saved.items, ...data.items], next_offset: data.next_offset });
+    } catch (e) { setMessage(errorText(e)); }
+    finally { setBusy(false); }
+  }
+
+  async function openSaved(id: string) {
+    setBusy(true);
+    setMessage('');
+    try {
+      const { data } = await api.get<Draft>('/local-invoice/drafts/' + encodeURIComponent(id));
+      sessionStorage.setItem(storageKey, data.draft_id);
+      setPreviews({});
+      setDraft(data);
+    } catch (e) { setMessage(errorText(e)); }
+    finally { setBusy(false); }
+  }
 
   async function reviewAll() {
     if (!draft) return;
@@ -202,6 +235,15 @@ function DraftEditor({ username }: { username: string }) {
       </div>
       {draft.lines.map(item => <InvoiceLine key={draft.draft_id + '-' + item.line} draftId={draft.draft_id} item={item} preview={previews[item.line]} onSaved={saved => { setPreviews(old => { const next = { ...old }; delete next[item.line]; return next; }); setDraft(current => current?.draft_id === draft.draft_id ? { ...current, lines: current.lines.map(row => row.line === saved.line ? saved : row) } : current); }} />)}
     </> : <form className="max-w-2xl space-y-4" onSubmit={create}>
+      {saved && saved.items.length > 0 && <section aria-label="Сохранённые инвойсы" className="space-y-2">
+        <h2 className="font-semibold">Сохранённые инвойсы</h2>
+        <ul className="space-y-1">{saved.items.map(item => <li key={item.draft_id}>
+          <button type="button" className="underline" disabled={busy} onClick={() => void openSaved(item.draft_id)}>
+            {item.first_description} · строк {item.line_count}
+          </button>
+        </li>)}</ul>
+        {saved.next_offset !== null && <button type="button" className="underline" disabled={busy} onClick={() => void loadMore()}>Показать ещё</button>}
+      </section>}
       <label className="block">Файл инвойса (.xlsx)<input type="file" accept=".xlsx" disabled={busy} className="mt-1 block" onChange={e => setFile(e.target.files?.[0])} /></label>
       {!file && <label className="block">Прочитать текст с фото этикетки на этом Mac
         <input type="file" accept="image/jpeg,image/png" disabled={busy} className="mt-1 block" onChange={e => {
@@ -220,6 +262,7 @@ function DraftEditor({ username }: { username: string }) {
 export function LocalInvoice() {
   const [user, setUser] = useState<string | null>();
   const [role, setRole] = useState<string>();
+  const [backedUp, setBackedUp] = useState(false);
   const [available, setAvailable] = useState<boolean>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -227,13 +270,14 @@ export function LocalInvoice() {
     const controller = new AbortController();
     const refresh = () => {
       setError('');
-      Promise.all([api.get<{enabled: boolean}>('/local-invoice/profile', { signal: controller.signal }),
+      Promise.all([api.get<{enabled: boolean; draft_backup?: boolean}>('/local-invoice/profile', { signal: controller.signal }),
         api.get('/auth/me', { signal: controller.signal }).catch(e => {
           if (isAxiosError(e) && [401, 404, 405].includes(e.response?.status || 0)) return { data: {} };
           throw e;
         })]).then(([profile, session]) => {
         if (controller.signal.aborted) return;
         setAvailable(profile.data.enabled);
+        setBackedUp(profile.data.draft_backup === true);
         setRole(session.data.role);
         setUser(session.data.authenticated ? session.data.username : null);
       }).catch(() => { if (!controller.signal.aborted) setError('Не удалось открыть локальный профиль инвойсов.'); });
@@ -251,6 +295,8 @@ export function LocalInvoice() {
       : !available ? <p>Для работы с инвойсом откройте локальный профиль с входом.{window.location.hostname === '127.0.0.1' && window.location.port === '18016' && <> <a className="underline" href="http://127.0.0.1:18018/invoice">Открыть инвойс</a></>}</p>
       : !user ? <button className="cc-btn-primary" onClick={openLoginDialog}>Войти для работы с инвойсом</button>
       : role !== 'admin' && role !== 'declarant' ? <p>Для работы с черновиком войдите как декларант или администратор.</p>
-      : <><p className="text-sm text-cargo-mid">Черновик хранится временно на этом Mac. После остановки профиля восстановление зависит от сохранности его файла.</p><DraftEditor key={user} username={user} /></>}
+      : <><p className="text-sm text-cargo-mid">{backedUp
+        ? 'Черновики сохраняются вместе с частной резервной копией на этом Mac.'
+        : 'Черновик хранится временно на этом Mac. После остановки профиля восстановление зависит от сохранности его файла.'}</p><DraftEditor key={user} username={user} /></>}
   </section>;
 }

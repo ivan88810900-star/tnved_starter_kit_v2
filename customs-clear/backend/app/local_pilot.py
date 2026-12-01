@@ -189,9 +189,14 @@ def create_app():
 
     login_enabled = os.environ.get("TARIFF_PILOT_LOGIN") == "1"
 
+    backup_directory = os.environ.get("TARIFF_PILOT_DRAFT_BACKUP_DIRECTORY")
+    if (bool(backup_directory) != bool(os.environ.get("TARIFF_PILOT_DRAFT_BACKUP_MODE"))
+            or (backup_directory and not login_enabled)):
+        raise ValueError("Local invoice recovery requires an authenticated backup configuration")
+
     @app.get("/api/local-invoice/profile")
     def invoice_profile():
-        return {"enabled": login_enabled}
+        return {"enabled": login_enabled, "draft_backup": bool(backup_directory)}
 
     if login_enabled:
         from .api.local_pilot_invoice import pilot_invoice_router
@@ -218,7 +223,11 @@ def create_app():
             operation_direction: Literal["unknown", "import", "export"] = "unknown"
             operation_date: date | None = None
             textile_release_date: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")] | None = None
-            tableware_use: Literal["unknown", "child_food_glass", "child_drinking_cup"] = "unknown"
+            tableware_use: Literal[
+                "unknown", "child_food_glass", "child_drinking_cup",
+                "adult_ceramic_food", "food_decorative_ceramic", "adult_artistic_ceramic",
+                "heat_resistant_colorless_glass", "glass_ceramic_cookware", "child_food_ceramic", "non_food",
+            ] = "unknown"
             tableware_age: Literal["unknown", "under_3", "over_3", "exactly_3", "adult"] = "unknown"
 
             @field_validator("textile_release_date")
@@ -250,7 +259,18 @@ def create_app():
                 )
 
         app.include_router(auth_router, prefix="/api/auth")
-        app.include_router(pilot_invoice_router(catalog_path, check_catalog_snapshot, Path(scratch.name)))
+        from .services.local_pilot_invoice import PilotDrafts
+
+        drafts = PilotDrafts(Path(scratch.name))
+        if backup_directory:
+            from .local_pilot_profile import LocalDraftBackup
+
+            mode = os.environ.get("TARIFF_PILOT_DRAFT_BACKUP_MODE")
+            if mode not in ("create", "open") or os.environ.get("TARIFF_PILOT_RESUME_DRAFTS"):
+                raise ValueError("Select exactly one local invoice recovery operation")
+            drafts.backup = LocalDraftBackup(Path(backup_directory), os.environ["SECRET_KEY"], drafts.path, create=mode == "create")
+            app.router.add_event_handler("shutdown", drafts.backup.close)
+        app.include_router(pilot_invoice_router(catalog_path, check_catalog_snapshot, Path(scratch.name), drafts=drafts))
         if prior_drafts := os.environ.pop("TARIFF_PILOT_RESUME_DRAFTS", None):
             from .local_pilot_profile import restore_local_drafts
 

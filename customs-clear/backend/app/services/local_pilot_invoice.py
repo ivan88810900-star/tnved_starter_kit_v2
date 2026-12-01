@@ -7,7 +7,7 @@ import re
 import sqlite3
 import uuid
 import unicodedata
-from contextlib import closing
+from contextlib import closing, contextmanager
 from decimal import Decimal
 from pathlib import Path
 
@@ -449,6 +449,7 @@ class PilotDrafts:
 
     def __init__(self, scratch: Path):
         self.path = scratch / "invoice-drafts.sqlite"
+        self.backup = None
         with closing(sqlite3.connect(self.path)) as db:
             db.execute("""CREATE TABLE draft_lines (
                 owner TEXT NOT NULL, draft_id TEXT NOT NULL, line INTEGER NOT NULL,
@@ -458,13 +459,27 @@ class PilotDrafts:
                 CHECK(quantity_confirmed_source IN (0,1)), PRIMARY KEY (owner,draft_id,line))""")
             db.commit()
 
+    @contextmanager
+    def _write(self, owner, draft_id):
+        try:
+            with closing(sqlite3.connect(self.path.absolute().as_uri() + "?mode=rw", uri=True)) as db, db:
+                if self.backup:
+                    self.backup.attach(db)
+                yield db
+                if self.backup:
+                    self.backup.save(db, owner, draft_id)
+        except (sqlite3.Error, OSError, ValueError) as error:
+            if self.backup:
+                raise HTTPException(503, "Не удалось сохранить черновик с его локальной резервной копией.") from error
+            raise
+
     def create(self, owner: str, rows: list[dict]) -> dict:
         if not rows:
             raise HTTPException(422, "В инвойсе не найдены строки с описанием товара.")
         if len(rows) > 200:
             raise HTTPException(422, "Локальный инвойс поддерживает до 200 товарных строк.")
         draft_id = uuid.uuid4().hex
-        with closing(sqlite3.connect(self.path)) as db, db:
+        with self._write(owner, draft_id) as db:
             db.executemany("""INSERT INTO draft_lines
                 (owner,draft_id,line,description,quantity,unit,unit_price,line_total,currency,quantity_confirmed_source)
                 VALUES (?,?,?,?,?,?,?,?,?,?)""", (
@@ -472,6 +487,18 @@ class PilotDrafts:
                  r.get("unit_price"), r.get("line_total"), r.get("currency"), r.get("quantity_confirmed_source", 0)) for r in rows
             ))
         return self.read(owner, draft_id)
+
+    def saved(self, owner: str, offset: int, limit: int) -> dict:
+        if self.backup is None:
+            return {"items": [], "next_offset": None}
+        with closing(sqlite3.connect(self.path.absolute().as_uri() + "?mode=ro", uri=True)) as db:
+            rows = db.execute("""SELECT d.draft_id, substr(d.description,1,140), grouped.lines
+                                 FROM (SELECT MIN(rowid) AS first_row, COUNT(*) AS lines FROM draft_lines
+                                       WHERE owner=? GROUP BY draft_id) AS grouped
+                                 JOIN draft_lines d ON d.rowid=grouped.first_row
+                                 ORDER BY d.rowid DESC LIMIT ? OFFSET ?""", (owner, limit + 1, offset)).fetchall()
+        return {"items": [{"draft_id": key, "first_description": text, "line_count": n} for key, text, n in rows[:limit]],
+                "next_offset": offset + limit if len(rows) > limit else None}
 
     def read(self, owner: str, draft_id: str) -> dict:
         with closing(sqlite3.connect(self.path)) as db:
@@ -489,7 +516,7 @@ class PilotDrafts:
         raise HTTPException(404, "Строка инвойса не найдена.")
 
     def choose(self, owner: str, draft_id: str, number: int, code: str, clarification: str) -> dict:
-        with closing(sqlite3.connect(self.path)) as db, db:
+        with self._write(owner, draft_id) as db:
             changed = db.execute("""UPDATE draft_lines SET selected_code=?,clarification=?
                                     WHERE owner=? AND draft_id=? AND line=?""", (code, clarification, owner, draft_id, number))
             if not changed.rowcount:

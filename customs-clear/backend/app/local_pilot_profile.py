@@ -1,5 +1,7 @@
 """Run the pinned reference pilot on loopback with an optional local login profile."""
 import argparse
+import fcntl
+import hmac
 import json
 import os
 from pathlib import Path
@@ -73,6 +75,107 @@ def restore_local_drafts(previous: Path, current: Path) -> None:
                             src.execute(f"SELECT {fields} FROM draft_lines"))
 
 
+class LocalDraftBackup:
+    """Owner-only recovery copy participating in the same transaction as the working draft."""
+
+    filename = "draft-backup.sqlite"
+
+    def __init__(self, directory: Path, key: str, current: Path, *, create: bool):
+        support = Path.home() / "Library" / "Application Support"
+        if (not directory.is_absolute() or directory == support or not directory.is_relative_to(support)
+                or directory.resolve() != directory or not directory.parent.is_dir()
+                or any((p / ".git").exists() for p in (directory, *directory.parents))):
+            raise ValueError("Choose a private local directory under Library/Application Support")
+        if create:
+            directory.mkdir(mode=0o700)  # Exclusive: never initialize an existing profile.
+        self.path = directory / self.filename
+        self.key = hmac.digest(key.encode(), b"tariff-invoice-backup.v1\0" + os.fsencode(directory), "sha256")
+        self.lock = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            private = os.fstat(self.lock)
+            if private.st_uid != os.getuid() or stat.S_IMODE(private.st_mode) != 0o700:
+                raise ValueError("Expected a private local backup directory (0700)")
+            fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if create:
+                os.close(os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600))
+            self.identity = self._identity()
+            # mode=rw rejects a missing file. Only initialization above may create one.
+            with closing(sqlite3.connect(current)) as work, closing(sqlite3.connect(self._uri(), uri=True)) as backup:
+                backup.execute("PRAGMA trusted_schema=OFF")
+                if create:
+                    work.backup(backup)
+                    with backup:
+                        backup.execute("CREATE TABLE backup_seal (id INTEGER PRIMARY KEY CHECK(id=1), digest BLOB NOT NULL)")
+                        backup.execute("INSERT INTO backup_seal VALUES (1,?)", (self._digest(backup, "main"),))
+                    os.fsync(self.lock)
+                else:
+                    schema = "SELECT type,name,sql FROM sqlite_schema WHERE name='draft_lines'"
+                    actual = backup.execute(schema).fetchall()
+                    unexpected = backup.execute("SELECT 1 FROM sqlite_schema WHERE name NOT IN "
+                                                "('draft_lines','sqlite_autoindex_draft_lines_1','backup_seal') LIMIT 1").fetchone()
+                    if (actual != work.execute(schema).fetchall() or unexpected
+                            or backup.execute("PRAGMA quick_check").fetchall() != [("ok",)]
+                            or backup.execute("PRAGMA journal_mode").fetchone() != ("delete",)):
+                        raise ValueError("Expected an initialized and intact invoice backup")
+                    seal = backup.execute("SELECT digest FROM backup_seal WHERE id=1").fetchone()
+                    if not seal or not hmac.compare_digest(self._digest(backup, "main"), seal[0]):
+                        raise ValueError("Invoice backup does not match this profile or its contents")
+                    if work.execute("SELECT 1 FROM draft_lines LIMIT 1").fetchone():
+                        raise ValueError("Fresh local draft copy expected")
+                    width = len(work.execute("PRAGMA table_info(draft_lines)").fetchall())
+                    with work:
+                        work.executemany("INSERT INTO draft_lines VALUES (" + ",".join("?" for _ in range(width)) + ")",
+                                         backup.execute("SELECT * FROM draft_lines ORDER BY rowid"))
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        if self.lock is not None:
+            os.close(self.lock)
+            self.lock = None
+
+    def _uri(self):
+        return self.path.as_uri() + "?mode=rw"
+
+    def _identity(self):
+        info = self.path.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_nlink != 1
+                or stat.S_IMODE(info.st_mode) != 0o600):
+            raise ValueError("Expected a private local backup file (0600)")
+        return info.st_dev, info.st_ino
+
+    def _digest(self, db, schema):
+        digest = hmac.new(self.key, digestmod="sha256")
+        for row in db.execute(f"SELECT * FROM {schema}.draft_lines ORDER BY owner,draft_id,line"):
+            digest.update(json.dumps(row, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode())
+            digest.update(b"\n")
+        return digest.digest()
+
+    def attach(self, db):
+        if self.lock is None or self._identity() != self.identity:
+            raise ValueError("The local backup file has changed")
+        db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("ATTACH DATABASE ? AS saved", (self._uri(),))
+        # The two files participate in a single SQLite rollback-journal commit.
+        if any(db.execute(f"PRAGMA {schema}.journal_mode").fetchone() != ("delete",) for schema in ("main", "saved")):
+            raise ValueError("Rollback-journal mode required for both draft copies")
+        db.execute("PRAGMA main.synchronous=EXTRA")
+        db.execute("PRAGMA saved.synchronous=EXTRA")
+        db.execute("PRAGMA fullfsync=ON")
+        db.execute("BEGIN IMMEDIATE")
+
+    def save(self, db, owner, draft_id):
+        ids = (owner, draft_id)
+        db.execute("DELETE FROM saved.draft_lines WHERE owner=? AND draft_id=?", ids)
+        db.execute("INSERT INTO saved.draft_lines SELECT * FROM main.draft_lines WHERE owner=? AND draft_id=?", ids)
+        digest = self._digest(db, "main")
+        if not hmac.compare_digest(digest, self._digest(db, "saved")):
+            raise ValueError("Local draft copies disagree")
+        if db.execute("UPDATE saved.backup_seal SET digest=? WHERE id=1", (digest,)).rowcount != 1:
+            raise ValueError("Missing local backup seal")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True)
@@ -80,9 +183,14 @@ def main():
     parser.add_argument("--port", type=int, default=18017)
     parser.add_argument("--auth-file", type=Path)
     parser.add_argument("--sgr-evidence", type=Path, help="Pinned local public registry excerpt for the authenticated pilot")
-    parser.add_argument("--resume-local-drafts", type=Path, help="Private temporary handoff during an authenticated pilot update")
+    recovery = parser.add_mutually_exclusive_group()
+    recovery.add_argument("--init-local-draft-backup", type=Path, metavar="NEW_DIRECTORY",
+                          help="Create an owner-only backup of future invoice drafts under Library/Application Support")
+    recovery.add_argument("--open-local-draft-backup", type=Path, metavar="EXISTING_DIRECTORY",
+                          help="Verify and restore an existing local invoice backup before serving")
+    recovery.add_argument("--resume-local-drafts", type=Path, help="Private temporary handoff during an authenticated pilot update")
     args = parser.parse_args()
-    if args.resume_local_drafts and not args.auth_file:
+    if (args.resume_local_drafts or args.init_local_draft_backup or args.open_local_draft_backup) and not args.auth_file:
         parser.error("draft handoff requires the authenticated local profile")
     if args.sgr_evidence and not args.auth_file:
         parser.error("the optional local registry excerpt requires the authenticated profile")
@@ -126,6 +234,9 @@ def main():
         if not path.is_file():
             parser.error("expected a local registry evidence file")
         env["TARIFF_PILOT_SGR_EVIDENCE"] = str(path)
+    if directory := args.init_local_draft_backup or args.open_local_draft_backup:
+        env["TARIFF_PILOT_DRAFT_BACKUP_DIRECTORY"] = str(directory)
+        env["TARIFF_PILOT_DRAFT_BACKUP_MODE"] = "create" if args.init_local_draft_backup else "open"
     if args.resume_local_drafts:
         env["TARIFF_PILOT_RESUME_DRAFTS"] = str(args.resume_local_drafts.absolute())
     os.execve(sys.executable, [

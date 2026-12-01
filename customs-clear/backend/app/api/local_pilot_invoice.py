@@ -39,8 +39,9 @@ def _draft_owner(user: dict = Depends(require_authenticated_user)) -> str:
     return user["username"]
 
 
-def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scratch: Path) -> APIRouter:
-    drafts = PilotDrafts(scratch)
+def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scratch: Path, *, drafts: PilotDrafts | None = None) -> APIRouter:
+    if drafts is None:
+        drafts = PilotDrafts(scratch)
     router = APIRouter(prefix="/api/local-invoice/drafts")
     owner_dep = Depends(_draft_owner)
     index = None
@@ -96,6 +97,11 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
             cells = source.get(item["line"], {})
             rows.append({"line": item["line"], "description": desc, "quantity": None, "unit": "", **cells})
         return drafts.create(owner, rows)
+
+    @router.get("")
+    def saved(response: Response, owner: str = owner_dep, offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=50)):
+        response.headers["Cache-Control"] = "private, no-store"
+        return drafts.saved(owner, offset, limit)
 
     @router.get("/{draft_id}")
     def restore(draft_id: str, owner: str = owner_dep):
