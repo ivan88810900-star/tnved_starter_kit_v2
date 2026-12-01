@@ -340,7 +340,8 @@ def _electrical_review(code, matches, direction, operation, kind, scope, supply,
             routes.append({"rule_id": "eec30-216-radio-module", "label": "РЭС — проверить порядок ввоза",
                            "condition": "Установите назначение и модель передающего или приёмного модуля. Примечание 2 охватывает встроенное РЭС независимо от кода готового товара. Сопоставьте диапазон, мощность и условия исключений приложения 2. Сведения в едином реестре РЭС, лицензия или заключение зависят от процедуры и параметров.",
                            "locator": "Раздел 2.16, поз. 2 и прим. 1–2; приложение 15 к № 30, пп. 3–10, приложение 2 в редакции № 68",
-                           "source_url": _RADIO_PROCEDURE})
+                           "source_url": "https://eec.eaeunion.org/upload/files/catr/EP.pdf/2.16.pdf",
+                           "regulation_url": _RADIO_PROCEDURE, "regulation_locator": "Положение о ввозе РЭС и ВЧУ с изменением № 68"})
         elif radio != "absent":
             questions.append("Есть ли по документации радиоприёмник или передатчик, в том числе встроенный? Уточните модель, диапазон и мощность.")
     if crypto == "present":
