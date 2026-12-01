@@ -33,6 +33,11 @@ class LocalRuleCorpusTests(unittest.TestCase):
                 self.assertEqual(check(**change)["status"], "NEEDS_FACTS")
                 self.assertFalse(check(**change)["routes"])
         self.assertTrue(check(operation_date="2026-10-28")["routes"])
+        for spelling in ("EG", "Египет", " Арабская Республика ЕГИПЕТ ", "Egypt", "Египет (EG)", "А.Р.Е.", "EGY", "818"):
+            self.assertEqual(check(country=spelling)["status"], "CONDITIONAL_ROUTE")
+        for conflict in ("BR", "Бразилия", "Египет/Бразилия", "неизвестно"):
+            self.assertEqual(check(country=conflict)["status"], "NEEDS_FACTS")
+            self.assertFalse(check(country=conflict)["routes"])
         self.assertIsNone(check("0805108000"))
         self.assertIsNone(check("2008309001", fruit_form="preserved_citrus"))
 

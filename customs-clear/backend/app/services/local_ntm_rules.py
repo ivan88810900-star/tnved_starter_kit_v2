@@ -510,7 +510,7 @@ _FRUIT_LIST = "https://eec.eaeunion.org/upload/medialibrary/361/y1yru07czknqvl34
 _FRUIT_REQUIREMENTS = "https://eec.eaeunion.org/upload/medialibrary/be2/ton9hifq5plsupsttkk8vct5sz8ll47f/EKFT-v-red.-Resh.-_101.pdf"
 
 
-def _fruit_review(code, direction, operation, form, consignment, origin):
+def _fruit_review(code, direction, operation, form, consignment, origin, country):
     expected = _FRUIT_FORMS.get(code)
     if expected is None:
         return None
@@ -528,6 +528,13 @@ def _fruit_review(code, direction, operation, form, consignment, origin):
     if origin not in {"EG", "eaeu"}:
         questions.append("Уточните страну и место происхождения, страну отправления и реэкспорт. "
                          "Предметный пример проверен для прямой поставки из Египта в РФ.")
+    if origin == "EG" and country and country.strip():
+        declared_country = " ".join(re.findall(r"[^\W_]+", country.casefold()))
+        egypt = {"eg", "egy", "818", "египет", "аре", "а р е", "арабская республика египет", "egypt",
+                 "arab republic of egypt", "egypt arab rep", "египет eg", "egypt eg", "eg египет", "eg egypt"}
+        if declared_country not in egypt:
+            questions.append("Страна происхождения в отдельном поле расходится с выбранным маршрутом или не распознана. "
+                             "Сверьте оба значения с документами партии.")
     if form != expected:
         details = {"fresh_whole": "Подтвердите, что это целые свежие сладкие апельсины. В строке 0805 перечня упомянуты также сушёные плоды, для них нужен свой конечный код и условия.",
                    "cooked_jam": "Подтвердите, что цитрусовый джем получен увариванием и содержание сахара превышает 30 мас.%.",
@@ -564,7 +571,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                          apparel_age_months=None, tableware_use=None, tableware_age=None,
                          electrical_kind=None, electrical_scope=None, electrical_supply=None, electrical_radio=None, electrical_crypto=None,
                          furniture_use=None, furniture_state=None, vehicle_kind=None, vehicle_context=None,
-                         fruit_form=None, fruit_consignment=None, fruit_origin=None):
+                         fruit_form=None, fruit_consignment=None, fruit_origin=None, country=None):
     data = _corpus()
     operation = _iso_date(operation_date)
     matches = []
@@ -615,7 +622,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                               "shipment_verified": False},
         "apparel_review": _apparel_review(code, matches, direction, operation, apparel_audience, apparel_kind,
                                           apparel_layer, apparel_age_months, data["observed_on"]),
-        "fruit_review": _fruit_review(code, direction, operation, fruit_form, fruit_consignment, fruit_origin),
+        "fruit_review": _fruit_review(code, direction, operation, fruit_form, fruit_consignment, fruit_origin, country),
         "vehicle_review": _vehicle_review(code, matches, direction, operation, vehicle_kind, vehicle_context),
         "furniture_review": _wardrobe_review(code, matches, direction, operation, furniture_use, furniture_state),
         "electrical_review": _electrical_review(code, matches, direction, operation, electrical_kind, electrical_scope,
