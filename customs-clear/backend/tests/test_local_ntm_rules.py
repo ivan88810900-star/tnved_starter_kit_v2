@@ -26,6 +26,10 @@ class LocalRuleCorpusTests(unittest.TestCase):
         self.assertEqual(labels(low), ["ТР ТС 020/2011 — сертификат соответствия"])
         self.assertEqual(len(low["questions"]), 2)
         self.assertIn("адаптер", " ".join(low["limitations"]))
+        filtered = evaluate_local_rules("8471300000", electrical_kind="personal_computer", electrical_scope="used",
+                                        electrical_radio="absent", electrical_crypto="absent", operation_date="2026-12-01")["matches"]
+        self.assertFalse(any(r["family"] in {"radio", "crypto"} or "electrical_kind" in r for r in filtered))
+        self.assertIn("входы и выходы", " ".join(r["condition"] for r in full["routes"]))
         for scope in ("unknown", "used", "component", "special"):
             current = labels(review(electrical_scope=scope))
             self.assertEqual(len(current), 2)

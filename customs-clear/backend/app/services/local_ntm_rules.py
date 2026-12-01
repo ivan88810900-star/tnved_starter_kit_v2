@@ -271,6 +271,24 @@ _RADIO_PROCEDURE = "https://eec.eaeunion.org/upload/medialibrary/794/vtlhhj3e8ko
 _CRYPTO_PROCEDURE = "https://eec.eaeunion.org/upload/medialibrary/299/6km9eqf2eu90b49t2r69612x2eean220/pr9_69.pdf"
 
 
+def _electrical_row_agrees(code, rule, kind, scope, supply, radio, crypto):
+    if code not in _ELECTRICAL_KINDS:
+        return True
+    if rule["family"] == "radio" and radio == "absent":
+        return False
+    if rule["family"] == "crypto":
+        if crypto == "absent":
+            return False
+        if kind == "personal_computer" and rule.get("crypto_position") == 3:
+            return False
+    if rule.get("electrical_kind"):
+        if kind not in {None, "unknown", rule["electrical_kind"]} or scope in {"used", "component", "special"}:
+            return False
+        if rule["edition_id"] == "29.pdf" and supply == "outside_range":
+            return False
+    return True
+
+
 def _electrical_review(code, matches, direction, operation, kind, scope, supply, radio, crypto):
     if code not in _ELECTRICAL_KINDS:
         return None
@@ -293,20 +311,23 @@ def _electrical_review(code, matches, direction, operation, kind, scope, supply,
         elif kind == "network_router":
             questions.append("Для маршрутизатора в этой выборке нет подтверждённой строки по ТР ТС 004/020. Уточните его назначение и состав поставки.")
         else:
+            if supply == "outside_range":
+                limits.append("Питание самого изделия вне диапазона ТР ТС 004/2011. Характеристики отдельного сетевого адаптера и его комплектность проверяются отдельно.")
+            elif supply not in {"ac_in_range", "dc_in_range"}:
+                questions.append("Каковы номинальное напряжение изделия и максимумы на всех входах и выходах? Для ТР ТС 004/2011 рабочие диапазоны 50–1000 В AC или 75–1500 В DC включительно. Сетевой адаптер проверяется отдельно.")
             for row in matches:
                 if row.get("electrical_kind") != kind:
                     continue
                 low = row["edition_id"] == "29.pdf"
                 if low and supply not in {"ac_in_range", "dc_in_range"}:
-                    if supply == "outside_range":
-                        limits.append("Входное напряжение самого изделия вне диапазона ТР ТС 004/2011. Характеристики отдельного сетевого адаптера и его комплектность проверяются отдельно.")
-                    else:
-                        questions.append("Какое номинальное напряжение на входе самого изделия? Для ТР ТС 004/2011 диапазон 50–1000 В AC или 75–1500 В DC включительно. Сетевой адаптер проверяется отдельно.")
                     continue
                 regulation = "004/2011" if low else "020/2011"
                 routes.append({"rule_id": row["id"], "label": f"ТР ТС {regulation} — сертификат соответствия",
                                "condition": row["description"] + ". " + row["conditions"] + " " + row["exceptions"],
-                               "locator": row["locator"], "source_url": row["source_url"]})
+                               "locator": row["locator"], "source_url": row["source_url"],
+                               **({"regulation_url": "https://docs.eaeunion.org/documents/199/646/",
+                                   "regulation_locator": "ТР ТС 004/2011, ст. 1 п. 1 и ст. 2 в редакции № 90"}
+                                  if low else {})})
     else:
         limits.append("При вывозе импортные перечни по ТР и порядок ввоза РЭС не применяются к этому направлению. Раздел 2.19 предусматривает также вывоз.")
     if operation < "2025-08-09":
@@ -356,6 +377,8 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
     if len(code) == 10 and code.isascii() and code.isdigit():
         for rule in data["rules"]:
             if not _in_scope(code, rule["included"]) or _in_scope(code, rule["excluded"]):
+                continue
+            if not _electrical_row_agrees(code, rule, electrical_kind, electrical_scope, electrical_supply, electrical_radio, electrical_crypto):
                 continue
             if not _in_import_row_name(code, rule) or not _in_tableware_facts(rule, tableware_use, tableware_age):
                 continue
