@@ -181,7 +181,8 @@ class CatalogCandidatesTests(unittest.TestCase):
             self.assertNotIn(rejected,codes)
         for facts in ("", "в сиропе", detail+"от 2 до 3 кг", detail+"1 кг с добавками сахара",
                       detail.replace("сахар по доп. прим. 2: 9%, ", "")+"2 кг",
-                      detail.replace("9%", "105%")+"2 кг"):
+                      detail.replace("нетто ", "")+"2,5 кг", detail.replace("нетто ", "массой ")+"2,5 кг",
+                      detail.replace("нетто ", "брутто ")+"2,5 кг", detail.replace("9%", "105%")+"2 кг"):
             rows,_,q = find_candidates(None,item,facts,ix)
             self.assertEqual(rows,[])
             self.assertTrue(q)
