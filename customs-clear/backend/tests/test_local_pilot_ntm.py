@@ -160,6 +160,13 @@ class LocalNormativeBlockTests(unittest.TestCase):
                                     ("adult", "2026-12-02", "import"), ("adult", "2026-12-01", "export")]:
             self.assertFalse(review("6911100000", "adult_ceramic_food", age, day, direction)["source_routes"])
 
+        for code, use in [("7013420000", "heat_resistant_colorless_glass"), ("6913100000", "food_decorative_ceramic")]:
+            for age in (None, "unknown"):
+                given = review(code, use, age)
+                self.assertEqual(len(given["source_routes"]), 1)
+                self.assertIn("нет возрастной оговорки", given["questions"][0])
+            self.assertEqual(review(code, use, "under_3")["source_routes"], [])
+
         for age, pos, doc in [("under_3", "6,", "Государственная регистрация"), ("over_3", "6¹,", "Сертификат")]:
             row, = review("6912002500", "child_food_ceramic", age)["source_routes"]
             self.assertIn("поз. " + pos, row["locator"])
