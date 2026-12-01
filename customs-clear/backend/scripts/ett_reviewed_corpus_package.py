@@ -144,7 +144,7 @@ def inline_description_kind(word, left, baseline_delta):
         return "superscript"
     if left in {"м", "m"} and word in {"2", "3"} and -9 < baseline_delta < -2:
         return "superscript"
-    if left == "H" and word == "2" and abs(baseline_delta) < .2:
+    if (left == "H" and word == "2" or left in {"В", "B"} and word.isdigit()) and abs(baseline_delta) < .2:
         return "reduced_inline"
     return None
 
@@ -345,14 +345,14 @@ def external_notes(ch, policy, docs):
     return notes, pdfs
 
 
-def printed_note_table(pdf, page_number, expected_markers):
-    """Keep two-column composition tables separate from the running note text."""
+def printed_note_table(pdf, page_number, expected_markers, columns=2):
+    """Read physical cells, including merged headings, without flattening their numeric columns."""
     import pdfplumber
     from statistics import median
 
     with pdfplumber.open(pdf) as document:
         page = document.pages[page_number-1]
-        tables = [t for t in page.find_tables() if len(t.columns) == 2]
+        tables = [t for t in page.find_tables() if len(t.columns) == columns]
         require(len(tables) == 1, "No unique note composition table")
         table = tables[0]
         # Extract uncropped words. A raised footnote may straddle a ruled cell edge.
@@ -544,7 +544,7 @@ def build(project, out, policy_path, poppler):
                 require(len(selected) == 1, "Missing printed note for composition table")
                 note = selected[0]
                 require(note["page"] <= ref["page"] <= note["last_page"], "Table is outside its note")
-                presentation = printed_note_table(docs[ch]["pdf"], ref["page"], ref["raised_markers"])
+                presentation = printed_note_table(docs[ch]["pdf"], ref["page"], ref["raised_markers"], ref.get("columns", 2))
                 note["display_table"] = presentation
                 note["display_table_sha256"] = digest(encoded(presentation))
                 for item in inventory:

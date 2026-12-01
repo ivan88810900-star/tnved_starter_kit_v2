@@ -105,7 +105,7 @@ def load_display_manifest(manifest_path, expected_sha256):
                 # Join reviewed physical rows without changing their unit or multiplier.
                 unit = rate["unit"]
                 rendered_unit = {"2\nм":"м²","3\nм":"м³",
-                                 "шт\n(колод)":"шт (колод)"}.get(unit, unit)
+                                 "л\n100%\nспирта":"л 100% спирта", "шт\n(колод)":"шт (колод)"}.get(unit, unit)
                 if isinstance(unit, str) and re.fullmatch(r"[1-9][0-9]*\nшт", unit):
                     rendered_unit = unit.replace("\n", " ")
                 if rate["display_unit"] != rendered_unit:
