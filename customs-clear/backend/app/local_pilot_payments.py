@@ -313,7 +313,7 @@ def compare_motorhome_alternatives(req: LocalQuoteRequest, result: PaymentQuoteR
     second = max(second_percent_amount, volume_floor)
     # Compare unrounded values. Two decimal places are only for display and the receipt.
     result.sources.append({"component": "motorhome_duty_comparison", "name": "Сравнение по строке ЕТТ",
-        "url": rate["source_url"] + f"#page={rate[\'page_number\']}", "pdf_sha256": rate["pdf_sha256"], "page": rate["page_number"],
+        "url": rate["source_url"] + f"#page={rate['page_number']}", "pdf_sha256": rate["pdf_sha256"], "page": rate["page_number"],
         "rate_text": display["text"], "legal_status": rate["legal_status"], "verified_rate": False,
         "first_rub": format(first, ".2f"), "second_percent_rub": format(second_percent_amount, ".2f"),
         "volume_floor_rub": format(volume_floor, ".2f"), "second_rub": format(second, ".2f"),
