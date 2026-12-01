@@ -386,6 +386,10 @@ class CatalogCandidateIndex:
             group = _food_names(re.split(r",?\s+свеж[а-я]*", path[0])[0]) if prefix != "2008" else set()
             for level in path:
                 named = set(map(_stem, _words(level))) & self.fruit_names
+                if len(named) > 1:
+                    # "Mandarins and similar citrus hybrids" names these
+                    # fruits, not every member of the citrus family.
+                    named.discard("цитрусов")
                 if named:
                     names = named
                 kinds = set()
@@ -430,7 +434,11 @@ class CatalogCandidateIndex:
             return [], _FOOD_PREPARATION
         if state != "preserved" and (_FOOD_COMPOSITION.search(text) or re.search(r"\d", text)):
             return [], _FOOD_SUBJECT
-        names = {name, *self.fruit_families.get(name, ())} if state == "preserved" else {name}
+        names = {name}
+        if state == "preserved":
+            names.update(self.fruit_families.get(name, ()))
+            if name == "цитрусов":
+                names.update(self.fruit_families)
         rows = [r for r, products, methods in self.fruit_paths if products & names and state in methods]
         if state == "preserved":
             if not self.food_notes_source:
@@ -438,6 +446,11 @@ class CatalogCandidateIndex:
             rows = _food_composition(rows, text, name)
             if rows is None:
                 return [], _FOOD_PREPARATION
+            # A named species takes precedence over its residual sibling,
+            # only under the same preparation and packaging.
+            named_parents = {tuple(r["path"][:-1]) for r in rows if name in _food_names(r["label"])}
+            rows = [r for r in rows if not (tuple(r["path"][:-1]) in named_parents
+                    and _normalize_title(r["label"]) in {"прочие", "прочая", "прочий"})]
         else:
             # A stated variety or taste must actually occur in the path.
             traits = {p for p in _FOOD_TRAITS if re.search(r"\b"+p, text)}

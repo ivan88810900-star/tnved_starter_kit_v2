@@ -166,6 +166,19 @@ class CatalogCandidatesTests(unittest.TestCase):
             self.assertTrue(rows[0]["needs_branch"])
         over,_,_ = find_candidates(None,item,detail.replace("9%", "9,01%")+"2000 г",ix)
         self.assertEqual([r["code"] for r in over],["2008301003"])
+        source.extend([
+            ("0805210000", "мандарины", ["Группа",fresh,"мандарины"]),
+            ("2008301091", "мандарины и аналогичные гибриды цитрусовых", ["Группа",cooked,family,"не содержащие спиртовых добавок:",
+             "содержащие добавки сахара:", "в первичной упаковке менее 2,5 кг:", "мандарины и аналогичные гибриды цитрусовых"]),
+            ("2008301099", "прочие", ["Группа",cooked,family,"не содержащие спиртовых добавок:",
+             "содержащие добавки сахара:", "в первичной упаковке менее 2,5 кг:", "прочие"])])
+        species_index = CatalogCandidateIndex(source,_positive_label)
+        species_index.food_notes_source = ix.food_notes_source
+        for named, expected, rejected in (("апельсина","2008301099","2008301091"), ("мандарина","2008301091","2008301099")):
+            shown,_,_ = find_candidates(None,"Дольки "+named+" консервированные",detail.replace("9%", "9,01%")+"2000 г",species_index)
+            codes = [r["code"] for r in shown]
+            self.assertIn(expected,codes)
+            self.assertNotIn(rejected,codes)
         for facts in ("", "в сиропе", detail+"от 2 до 3 кг", detail+"1 кг с добавками сахара",
                       detail.replace("сахар по доп. прим. 2: 9%, ", "")+"2 кг",
                       detail.replace("9%", "105%")+"2 кг"):
