@@ -4,13 +4,16 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { loginCompleted, logoutCompleted, openLoginDialog } from '../components/AuthBar';
 
-type Line = { clarification?: string; line: number; description: string; quantity?: number | null; unit?: string | null; selected_code: string | null };
+type IntendedUse = { decision: 'listed' | 'other' | 'unknown'; source_label: string };
+const purposeText = {listed: 'Подтверждено указанное назначение', other: 'Подтверждено другое назначение', unknown: 'Назначение не установлено'};
+
+type Line = { intended_use?: IntendedUse; clarification?: string; line: number; description: string; quantity?: number | null; unit?: string | null; selected_code: string | null };
 type Draft = { draft_id: string; lines: Line[] };
 type SavedPage = { items: { draft_id: string; first_description: string; line_count: number }[]; next_offset: number | null };
 type Match = { code: string; label: string; path: string[]; evidence?: string[]; selectable?: boolean;
   source?: { url: string; page: number; sha256: string } | null };
 type Preview = { lines: (Choice & { line: number })[]; next_offset: number | null };
-type Choice = { product_question?: string | null; notice?: string; candidates: Match[]; question: { text: string; explanation?: string; options: { value: string; label: string }[] } | null; limited: boolean; selected_code: string | null };
+type Choice = { product_question?: string | null; notice?: string; candidates: Match[]; question: { kind?: string; text: string; explanation?: string; options: { value: string; label: string }[] } | null; limited: boolean; selected_code: string | null };
 
 function errorText(error: unknown) {
   const detail = isAxiosError(error) && error.response?.data?.detail;
@@ -49,7 +52,7 @@ function InvoiceLine({ draftId, item, preview, onSaved }: { draftId: string; ite
     finally { setBusy(false); }
   }
 
-  async function save(code: string) {
+  async function save(code: string | null) {
     setBusy(true);
     setError('');
     try {
@@ -74,6 +77,7 @@ function InvoiceLine({ draftId, item, preview, onSaved }: { draftId: string; ite
       <Link className="underline" to={'/calculator?code=' + item.selected_code}
         state={{ invoiceSelection: { draftId, line: item.line } }}>Открыть калькулятор</Link>
     </div> : <p>Код ещё не выбран</p>}
+    {item.intended_use && <p className="text-sm">Назначение по источнику · {item.intended_use.source_label}. {purposeText[item.intended_use.decision]}.</p>}
     {item.clarification && <p className="text-sm text-cargo-mid">Уточнение · {item.clarification}</p>}
     {!choices && <button type="button" disabled={busy} className="cc-btn-secondary" onClick={() => void search([])}>{item.selected_code ? 'Изменить выбор' : 'Подобрать код'}</button>}
     {choices && <div className="space-y-3">
@@ -85,6 +89,7 @@ function InvoiceLine({ draftId, item, preview, onSaved }: { draftId: string; ite
       </form>}
       {clarification.trim() === submitted && choices.question && <fieldset disabled={busy}>
         <legend className="font-medium">{choices.question.text}</legend>
+        {choices.question.kind === 'unresolved_use' && <button type="button" className="cc-btn-secondary" onClick={() => void save(null)}>Сохранить без выбранного кода</button>}
         {choices.question.explanation && <p>{choices.question.explanation}</p>}
         <div className="mt-2 flex flex-wrap gap-2">{choices.question.options.map(o => <button type="button" className="cc-btn-secondary" key={o.value} onClick={() => void search([...answers, o.value])}>{o.label}</button>)}</div>
       </fieldset>}

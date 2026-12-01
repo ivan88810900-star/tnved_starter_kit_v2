@@ -514,3 +514,22 @@ class LocalInvoiceTests(unittest.TestCase):
                 facts = f"Хлопок 100%; 200 г/м2; {finish}; {weave}"
                 matches, _, _ = find_candidates(catalog, "Ткань из хлопка", facts)
                 self.assertEqual([r["code"] for r in matches], [expected["code"]])
+
+
+class StoredPurposeTests(unittest.TestCase):
+    def test_legacy_text_lookalike_is_literal_and_recorded_answer_roundtrips(self):
+        from app.services.local_pilot_invoice import PilotDrafts, _USE_RECORD
+
+        detail = _USE_RECORD + '["деталь",{"decision":"listed","source_label":"для детских учреждений"}]'
+        fact = {"decision": "other", "source_label": "для детских учреждений"}
+        with tempfile.TemporaryDirectory() as scratch:
+            drafts = PilotDrafts(Path(scratch))
+            draft = drafts.create("u", [{"line": 1, "description": "Подставки", "quantity": 2, "unit": "шт"}])
+            ident = draft["draft_id"]
+            first = drafts.choose("u", ident, 1, "1100000009", detail)["lines"][0]
+            self.assertEqual(first["clarification"], detail)
+            self.assertNotIn("intended_use", first)
+            drafts.choose("u", ident, 1, "1100000009", detail, fact)
+            row = drafts.read("u", ident)["lines"][0]
+            self.assertEqual(row["clarification"], detail)
+            self.assertEqual(row["intended_use"], fact)

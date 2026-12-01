@@ -218,7 +218,7 @@ def _needs_book_form(terms: list[str], description_terms: list[str]) -> bool:
     return bool(book & words and audience.intersection([*terms, *description_terms]) and words <= general)
 
 
-def find_candidates(store: TnvedRecoveryStore, description: str, clarification: str = "", index=None) -> tuple[list[dict], bool, str | None]:
+def _find_candidates(store: TnvedRecoveryStore, description: str, clarification: str = "", index=None) -> tuple[list[dict], bool, str | None]:
     source_text = _search_text(description)
     fabric_text = source_text + " " + _search_text(clarification)
     if _FABRIC_SUBJECT.search(_GOVERNED_FABRIC.sub(" ", source_text)) and re.search(r"\bхлоп(?:чатобумажн|ков|ок\b|ка\b)", fabric_text):
@@ -334,6 +334,34 @@ def find_candidates(store: TnvedRecoveryStore, description: str, clarification: 
     return matches[:40], limited, None if matches else PRODUCT_KIND_QUESTION
 
 
+def find_candidates(store: TnvedRecoveryStore, description: str, clarification: str = "", index=None):
+    matches, limited, notice = _find_candidates(store, description, clarification, index)
+    if index is not None:
+        matches = index.require_intended_use(matches, description, clarification)
+    return matches, limited, notice
+
+
+def _use_question(candidates, scope):
+    if not candidates or any(row.get("intended_use") for row in candidates):
+        return None
+    pair = candidates[0].get("purpose_pair")
+    if not pair or any(row.get("purpose_pair") != pair for row in candidates):
+        return None
+    listed, other, label = pair
+    available = {row["code"] for row in candidates}
+    choices = []
+    for code, decision, text in ((listed, "listed", "Подтверждено указанное назначение"),
+                                 (other, "other", "Подтверждено другое назначение"),
+                                 (None, "unknown", "Назначение не установлено")):
+        if code is None or code in available:
+            value = hashlib.sha256(("intended-use:" + scope + ":" + listed + ":" + other + ":" + label + ":" + decision).encode()).hexdigest()[:24]
+            choices.append({"code": code, "decision": decision, "value": value, "label": text})
+    question = {"kind": "intended_use", "text": "Какое назначение подтверждено для этой строки инвойса?",
+                "explanation": f"В официальной позиции указано «{label}». Сверьте назначение по документации изготовителя.",
+                "options": [{"value": c["value"], "label": c["label"]} for c in choices]}
+    return label, choices, question
+
+
 def _groups(candidates: list[dict]) -> dict[str, list[dict]]:
     if len(candidates) == 1 and candidates[0].get("needs_branch"):
         path = " › ".join(candidates[0]["path"][1:])
@@ -357,9 +385,21 @@ def _option(label: str, codes: list[dict]) -> str:
     return hashlib.sha256(signature.encode()).hexdigest()[:24]
 
 
-def narrow_candidates(candidates: list[dict], answers: list[str]) -> tuple[list[dict], dict | None]:
+def narrow_candidates(candidates: list[dict], answers: list[str], *, purpose_scope: str = "") -> tuple[list[dict], dict | None]:
     groups = _groups(candidates)
-    for answer in answers:
+    for i, answer in enumerate(answers):
+        purpose = _use_question(candidates, purpose_scope)
+        if purpose:
+            label, choices, _ = purpose
+            choice = next((c for c in choices if c["value"] == answer), None)
+            if choice is None or i + 1 != len(answers):
+                raise HTTPException(422, "Ответ не соответствует назначению этой позиции.")
+            recorded = {"decision": choice["decision"], "source_label": label}
+            if choice["code"] is None:
+                return [], {"kind": "unresolved_use", "text": "Назначение не установлено. Код остаётся открытым.",
+                            "options": [], "intended_use": recorded}
+            picked = next(row for row in candidates if row["code"] == choice["code"])
+            return [{**picked, "needs_branch": False, "intended_use": recorded}], None
         chosen = next((group for label, group in groups.items() if _option(label, group) == answer), None)
         if chosen is None:
             raise HTTPException(422, "Ответ не соответствует текущей развилке справочника.")
@@ -370,6 +410,9 @@ def narrow_candidates(candidates: list[dict], answers: list[str]) -> tuple[list[
         else:
             candidates = chosen
         groups = _groups(candidates)
+    purpose = _use_question(candidates, purpose_scope)
+    if purpose:
+        return candidates, purpose[2]
     question = None
     if groups:
         shared = []
@@ -453,6 +496,27 @@ def invoice_source_fields(file, line_numbers: set[int]) -> dict[int, dict]:
         book.close()
 
 
+MAX_CLARIFICATION = 250
+_USE_RECORD = "tariff.local-invoice-purpose.v1:"
+
+
+def _stored_detail(text, purpose):
+    if not purpose:
+        return text
+    # Plain free text accepted by every historical invoice API is at most
+    # 250 characters. Even a literal copy of the prefix and JSON cannot be
+    # mistaken for a record. The same SQLite column remains covered by the seal.
+    return (_USE_RECORD + json.dumps([text, purpose], ensure_ascii=False)).ljust(MAX_CLARIFICATION + 1)
+
+
+def _read_detail(row):
+    item = dict(row)
+    text = item["clarification"]
+    if len(text) > MAX_CLARIFICATION and text.startswith(_USE_RECORD):
+        item["clarification"], item["intended_use"] = json.loads(text[len(_USE_RECORD):])
+    return item
+
+
 class PilotDrafts:
     """One DB per pilot process, inside its TemporaryDirectory. No global product DB."""
 
@@ -516,7 +580,7 @@ class PilotDrafts:
                                   WHERE owner=? AND draft_id=? ORDER BY line""", (owner, draft_id)).fetchall()
         if not lines:
             raise HTTPException(404, "Черновик не найден в этом локальном запуске.")
-        return {"draft_id": draft_id, "lines": [dict(row) for row in lines]}
+        return {"draft_id": draft_id, "lines": [_read_detail(row) for row in lines]}
 
     def line(self, owner: str, draft_id: str, number: int) -> dict:
         for row in self.read(owner, draft_id)["lines"]:
@@ -524,10 +588,10 @@ class PilotDrafts:
                 return row
         raise HTTPException(404, "Строка инвойса не найдена.")
 
-    def choose(self, owner: str, draft_id: str, number: int, code: str, clarification: str) -> dict:
+    def choose(self, owner: str, draft_id: str, number: int, code: str | None, clarification: str, intended_use=None) -> dict:
         with self._write(owner, draft_id) as db:
             changed = db.execute("""UPDATE draft_lines SET selected_code=?,clarification=?
-                                    WHERE owner=? AND draft_id=? AND line=?""", (code, clarification, owner, draft_id, number))
+                                    WHERE owner=? AND draft_id=? AND line=?""", (code, _stored_detail(clarification, intended_use), owner, draft_id, number))
             if not changed.rowcount:
                 raise HTTPException(404, "Строка инвойса не найдена.")
         return self.read(owner, draft_id)

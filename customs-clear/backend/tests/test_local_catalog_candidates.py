@@ -65,6 +65,38 @@ class CatalogCandidatesTests(unittest.TestCase):
         self.assertEqual(len(rows), 2)
         self.assertTrue(all(r["needs_branch"] for r in rows))
 
+    def test_source_pair_requires_an_explicit_use_including_unknown(self):
+        goods = "Подставки настольные"
+        use = "для детских учреждений 3)"
+        index = CatalogCandidateIndex([("1100000001", use, ["Группа", goods, use]),
+                                       ("1100000009", "прочие", ["Группа", goods, "прочие"])], _positive_label)
+        index.index_intended_use([[("1100000001", use), ("1100000009", "прочие")]])
+        for description, allowed in [(goods, ["1100000001", "1100000009"]),
+                                     (goods + " для детских учреждений", ["1100000001"])]:
+            candidates = index.require_intended_use([index.rows[0]], description, "")
+            self.assertEqual([r["code"] for r in candidates], allowed)
+            self.assertTrue(all(r["needs_branch"] for r in candidates))
+            _, q = narrow_candidates(candidates, [])
+            self.assertEqual(q["kind"], "intended_use")
+            unknown = q["options"][-1]["value"]
+            unresolved, pending = narrow_candidates(candidates, [unknown])
+            self.assertEqual(unresolved, [])
+            self.assertEqual(pending["intended_use"], {"decision": "unknown", "source_label": use})
+            for opt, code in zip(q["options"][:-1], allowed, strict=True):
+                selected, question = narrow_candidates(candidates, [opt["value"]])
+                self.assertEqual([r["code"] for r in selected], [code])
+                self.assertFalse(selected[0]["needs_branch"])
+                self.assertIsNone(question)
+        self.assertTrue(index.needs_product_name("Изделие для детских учреждений"))
+
+    def test_source_pair_requires_two_complementary_terminal_siblings(self):
+        index = CatalogCandidateIndex([], _positive_label)
+        index.index_intended_use([[("1100000001", "для детских учреждений"), ("1100000002", "прочие"),
+                                   ("1100000003", "столы")],
+                                  [("2200000001", "с полкой, предназначенные для офисов"), ("2200000009", "прочие")],
+                                  [("3300000001", "для взрослых"), ("3300000002", "для детей")]])
+        self.assertFalse(index.intended_use)
+
     def test_synonyms_need_positive_catalog_wording(self):
         rows = [
             ("8471300000", "вычислительные машины портативные", ["Группа", "машины вычислительные", "вычислительные машины портативные"]),

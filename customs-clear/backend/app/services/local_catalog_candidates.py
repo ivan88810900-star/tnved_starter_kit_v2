@@ -109,6 +109,9 @@ class CatalogCandidateIndex:
         self.rows = []
         self.titles = defaultdict(list)
         self.sources = {}
+        self.intended_use = {}
+        self.purpose_phrases = set()
+        self.by_code = {}
         self.trade_branches = {}
         self.named_headings = defaultdict(list)
         self.categories = defaultdict(list)
@@ -120,6 +123,7 @@ class CatalogCandidateIndex:
         for code, label, path in rows:
             document = len(self.rows)
             self.rows.append({"code": code, "label": label, "path": path})
+            self.by_code[code] = self.rows[-1]
             if len(path) > 2:
                 # A simple heading "X" or "X and [adjective] X" actually names
                 # the product. An intended-use or parts heading cannot qualify.
@@ -143,6 +147,13 @@ class CatalogCandidateIndex:
                 subject = _subject_words(positive_label(name))
                 if subject:
                     self.heading_subjects[code[:4]].update(_word_forms(subject[0]))
+                    # A source can name two articles governed by one material,
+                    # as in "basins and washbasins of stainless steel".
+                    head = re.split(r"[(),;]|\b(?:для|из|с|со|в|во|на)\b", positive_label(name), maxsplit=1)[0]
+                    for coordinated in re.split(r"\s+(?:и|или)\s+", head)[1:]:
+                        words = _subject_words(coordinated)
+                        if len(words) == 1 and words[0] not in _GENERIC:
+                            self.heading_subjects[code[:4]].update(_word_forms(words[0]))
             for depth, name in enumerate(path[1:], 1):
                 # Closer labels are stronger evidence. Mark names from broad
                 # enumerations below short, dedicated labels at the same depth.
@@ -170,7 +181,9 @@ class CatalogCandidateIndex:
 
     @classmethod
     def open(cls, filename: Path, positive_label):
-        sql = """SELECT n.code,n.label,n.path_json,n.page,s.url,s.sha256 FROM recovery_navigation n
+        sql = """SELECT n.code,n.label,n.path_json,n.page,s.url,s.sha256,n.parent_id,
+                        (SELECT count(*) FROM recovery_navigation sibling WHERE sibling.parent_id=n.parent_id)
+                 FROM recovery_navigation n
                  JOIN recovery_sources s ON s.id=n.source_id
                  WHERE n.kind='coded' AND length(n.code)=10 AND n.code NOT GLOB '*[^0-9]*'
                  AND NOT EXISTS (SELECT 1 FROM recovery_navigation child WHERE child.parent_id=n.id)
@@ -179,13 +192,64 @@ class CatalogCandidateIndex:
             records = db.execute(sql).fetchall()
         index = cls(((code, label, json.loads(path)) for code, label, path, *_ in records), positive_label)
         index.sources = {code: {"url": url, "page": page, "sha256": digest}
-                         for code, _, _, page, url, digest in records if page and url and digest}
+                         for code, _, _, page, url, digest, *_ in records if page and url and digest}
+        siblings = defaultdict(list)
+        for code, label, _, _, _, _, parent_id, child_count in records:
+            if child_count == 2:
+                siblings[parent_id].append((code, label))
+        index.index_intended_use(siblings.values())
         return index
+
+    def index_intended_use(self, siblings):
+        """Only complementary terminal children of the same physical parent qualify."""
+        for children in siblings:
+            if len(children) != 2:
+                continue
+            residual = next((c for c, label in children if _normalize_title(label) in {"прочие", "прочая", "прочее", "прочий"}), None)
+            if not residual:
+                continue
+            specific = next(((c, label) for c, label in children if c != residual and
+                             re.fullmatch(r"для [а-яё -]+(?: \d+\))?", label, re.I)), None)
+            if specific:
+                code, label = specific
+                pair = (code, residual, label)
+                self.intended_use[code] = pair
+                self.intended_use[residual] = pair
+                self.purpose_phrases.add(re.sub(r" \d+\)$", "", _normalize_title(label)))
+
+    def require_intended_use(self, matches, description, clarification):
+        if not any(row["code"] in self.intended_use for row in matches):
+            return matches
+        user_text = _normalize_title(description + " " + clarification)
+        prepared = []
+        present = {row["code"] for row in matches}
+        for row in matches:
+            pair = self.intended_use.get(row["code"])
+            if not pair:
+                prepared.append(row)
+                continue
+            explicit = re.sub(r" \d+\)$", "", _normalize_title(pair[2]))
+            # When the invoice explicitly states the listed use, keep the
+            # dedicated path and the option to leave its evidence unresolved.
+            stated = re.search(r"(?<!\w)" + re.escape(explicit) + r"(?!\w)", user_text) is not None
+            if row["code"] != pair[1] or not stated:
+                prepared.append({**row, "needs_branch": True, "purpose_pair": pair})
+            other = pair[1] if row["code"] == pair[0] else pair[0]
+            if other not in present and (not stated or other == pair[0]):
+                prepared.append({**self.by_code[other], "needs_branch": True, "purpose_pair": pair,
+                                 "evidence": ["Соседняя позиция того же изделия с иным назначением"]})
+                present.add(other)
+        return prepared
 
     def needs_product_name(self, text: str) -> bool:
         name = _normalize_title(text)
         # An attested bare leaf can ask for its governing subject. A longer
         # free description may start with a purpose yet still name the item.
+        stated = re.sub(r" \d+\)$", "", name)
+        if any(stated == phrase or (stated.endswith(" " + phrase)
+                   and all(w in _GENERIC for w in _words(stated[:-len(phrase)])))
+               for phrase in self.purpose_phrases):
+            return True
         if name in self.qualifiers or _PROPERTY_PHRASE.fullmatch(name):
             return True
         return len(name.split()) == 2 and re.match(r"^(?:из|для|без)\s+", name) is not None

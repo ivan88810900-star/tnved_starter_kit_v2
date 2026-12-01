@@ -21,7 +21,7 @@ from ..services.declaration_draft_service import normalize_declaration_line
 from ..services.extractor import extract_invoice_and_packing_from_files
 from ..services.local_catalog_candidates import CatalogCandidateIndex, read_label_text
 from ..services.tnved_recovery_store import TnvedRecoveryStore
-from ..services.local_pilot_invoice import PRODUCT_QUESTIONS, _positive_label, PilotDrafts, find_candidates, invoice_source_fields, narrow_candidates
+from ..services.local_pilot_invoice import MAX_CLARIFICATION, PRODUCT_QUESTIONS, _positive_label, PilotDrafts, find_candidates, invoice_source_fields, narrow_candidates
 
 
 class TextLine(BaseModel):
@@ -29,7 +29,7 @@ class TextLine(BaseModel):
 
 
 class TreeAnswers(BaseModel):
-    clarification: Annotated[str, StringConstraints(strip_whitespace=True, max_length=250)] = ""
+    clarification: Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_CLARIFICATION)] = ""
     answers: list[Annotated[str, Field(pattern=r"^[0-9a-f]{24}$")]] = Field(default_factory=list, max_length=24)
 
 
@@ -45,7 +45,7 @@ def _proof(values) -> str:
 
 
 class ExplicitChoice(TreeAnswers):
-    code: str = Field(pattern=r"^[0-9]{10}$")
+    code: str | None = Field(pattern=r"^[0-9]{10}$")
 
 
 def _draft_owner(user: dict = Depends(require_authenticated_user)) -> str:
@@ -162,10 +162,18 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
         book = Workbook()
         sheet = book.active
         sheet.title = "Инвойс"
-        sheet.append(["Описание", "Количество", "Единица", "Подтвержденный код", "Уточнение", "Состояние"])
+        with_purpose = any(line.get("intended_use") for line in draft["lines"])
+        headers = ["Описание", "Количество", "Единица", "Подтвержденный код", "Уточнение", "Состояние"]
+        sheet.append(headers + (["Назначение по источнику", "Ответ пользователя"] if with_purpose else []))
         for item in draft["lines"]:
-            sheet.append([item["description"], item["quantity"], item["unit"], item["selected_code"],
-                          item["clarification"], "Выбран" if item["selected_code"] else "Ожидает выбора"])
+            row = [item["description"], item["quantity"], item["unit"], item["selected_code"],
+                   item["clarification"], "Выбран" if item["selected_code"] else "Ожидает выбора"]
+            if with_purpose:
+                purpose = item.get("intended_use") or {}
+                labels = {"listed": "Подтверждено указанное назначение", "other": "Подтверждено другое назначение",
+                          "unknown": "Назначение не установлено"}
+                row += [purpose.get("source_label"), labels.get(purpose.get("decision"))]
+            sheet.append(row)
             for cell in sheet[sheet.max_row]:
                 if isinstance(cell.value, str):
                     cell.data_type = "s"
@@ -178,10 +186,11 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
         return Response(data.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         headers={"Content-Disposition": 'attachment; filename="tariff-invoice.xlsx"', "Cache-Control": "no-store"})
 
-    def evaluate(store, item, body):
+    def evaluate(store, item, body, owner, draft_id):
         index = accepted_index(store)
         matches, limited, notice = find_candidates(store, item["description"], body.clarification, index)
-        candidates, question = narrow_candidates(matches, body.answers)
+        scope = _proof(["tariff.invoice.intended-use.v1", owner, draft_id, item["line"], item["description"], body.clarification])
+        candidates, question = narrow_candidates(matches, body.answers, purpose_scope=scope)
         # A broad, verbatim label can have more than 40 paths. Render only the
         # first page after building the question from every matching parent.
         page_size = 40
@@ -189,7 +198,7 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
         for row in candidates[:page_size]:
             source = index.sources.get(row["code"]) if index else None
             page.append({**row, "source": source, "selectable": not (row.get("needs_branch") and question)})
-        if question and len(candidates) > 1 and any(row.get("needs_branch") for row in candidates):
+        if question and not question.get("kind") and len(candidates) > 1 and any(row.get("needs_branch") for row in candidates):
             question["explanation"] = "Торговое название подходит к нескольким позициям. Сверьте назначение и материалы с описанием изготовителя."
         return {"candidates": page, "question": question, "limited": limited or len(candidates) > page_size,
                 "selected_code": item["selected_code"], "product_question": notice if notice in PRODUCT_QUESTIONS else None,
@@ -199,14 +208,14 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
     def preview(draft_id: str, offset: int = Query(0, ge=0), limit: int = Query(12, ge=1, le=20), owner: str = owner_dep):
         lines = drafts.read(owner, draft_id)["lines"]
         with pilot_catalog_reader(catalog, check_snapshot) as store:
-            results = [{"line": item["line"], **evaluate(store, item, TreeAnswers(clarification=item["clarification"]))}
+            results = [{"line": item["line"], **evaluate(store, item, TreeAnswers(clarification=item["clarification"]), owner, draft_id)}
                        for item in lines[offset:offset + limit]]
         return {"lines": results, "total": len(lines), "next_offset": offset + limit if offset + limit < len(lines) else None}
 
     def inspect_line(draft_id: str, number: int, owner: str, body: TreeAnswers) -> dict:
         line = drafts.line(owner, draft_id, number)
         with pilot_catalog_reader(catalog, check_snapshot) as store:
-            return evaluate(store, line, body)
+            return evaluate(store, line, body, owner, draft_id)
 
     @router.post("/{draft_id}/lines/{line}/candidates")
     def candidates(draft_id: str, line: int, body: TreeAnswers, owner: str = owner_dep):
@@ -215,8 +224,16 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
     @router.put("/{draft_id}/lines/{line}/choice")
     def choose(draft_id: str, line: int, body: ExplicitChoice, owner: str = owner_dep):
         suggestions = inspect_line(draft_id, line, owner, body)
-        if body.code not in {candidate["code"] for candidate in suggestions["candidates"] if candidate["selectable"]}:
-            raise HTTPException(422, "Выберите конечный код из кандидатов этой строки.")
-        return drafts.choose(owner, draft_id, line, body.code, body.clarification)
+        if body.code is None:
+            question = suggestions.get("question") or {}
+            if question.get("kind") != "unresolved_use":
+                raise HTTPException(422, "Сначала укажите, что назначение не установлено.")
+            purpose = question["intended_use"]
+        else:
+            selected = next((c for c in suggestions["candidates"] if c["code"] == body.code and c["selectable"]), None)
+            if selected is None:
+                raise HTTPException(422, "Выберите конечный код из кандидатов этой строки.")
+            purpose = selected.get("intended_use")
+        return drafts.choose(owner, draft_id, line, body.code, body.clarification, purpose)
 
     return router
