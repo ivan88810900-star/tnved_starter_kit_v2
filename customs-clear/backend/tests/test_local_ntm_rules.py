@@ -14,6 +14,8 @@ class LocalRuleCorpusTests(unittest.TestCase):
         self.assertIn("Решение Совета ЕЭК от 13.03.2026 № 37", review()["routes"][0]["amendment_locator"])
         single = review(context="single")
         self.assertIn("СБКТС", single["routes"][0]["label"])
+        self.assertIn("комплектные", single["routes"][0]["condition"])
+        self.assertIn("68–71", single["routes"][0]["regulation_locator"])
         self.assertIn("личного имущества", " ".join(single["limitations"]))
         wheel = review("8708705009", "replacement_wheel", "replacement")
         self.assertIn("Сертификат", wheel["routes"][0]["label"])
