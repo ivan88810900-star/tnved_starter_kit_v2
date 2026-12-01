@@ -1,0 +1,204 @@
+{
+  "cycle": 497,
+  "automation": "tariff",
+  "started": "2026-12-01T11:30:08.427Z",
+  "turn": "01a2315e-87b2-7452-b0aa-53d03b21a721",
+  "product": "a9c1787e9d57b5b6d3d30159328a3dae72db4b13",
+  "tree": "d07d7c17c0c3ab0133235df6a23eb949952beb68",
+  "previous": "e304867fcf6ad456862e90b08605a0d329637232",
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7309818048",
+  "workers": [
+    {
+      "id": "/root/ett",
+      "branch": "agent/mac-ett-animal-food-497",
+      "commits": [
+        "50e9048c25b659f4c495e1acc67193307536b920",
+        "fe71d9f3b3a012ee948cf516fdbadf5229c4cd44"
+      ],
+      "files": [
+        "customs-clear/backend/scripts/ett_reviewed_corpus_package.py",
+        "customs-clear/backend/app/services/local_ett_manifest.py",
+        "customs-clear/backend/data/local_pilot_profile.example.json",
+        "customs-clear/backend/data/local_pilot_pins.json",
+        "customs-clear/backend/tests/test_ett_corpus_queue.py"
+      ]
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-ntm-dairy-documents-497",
+      "commits": [
+        "6143cdd245ec49af295a78e0cacf35640a46c3d9"
+      ],
+      "files": [
+        "customs-clear/backend/app/services/local_ntm_rules.py",
+        "customs-clear/backend/app/services/local_pilot_ntm.py",
+        "customs-clear/backend/data/local_ntm_rules.json",
+        "customs-clear/backend/scripts/build_local_ntm_corpus.py",
+        "customs-clear/backend/tests/test_local_ntm_rules.py",
+        "customs-clear/backend/tests/test_local_pilot_ntm.py"
+      ]
+    },
+    {
+      "id": "/root/invoice",
+      "branch": "agent/mac-invoice-dairy-classification-497",
+      "commits": [
+        "f1da54250df9f06208b4c7382959092bbf3f4179",
+        "aab79c802388fae7e888dfbf36ab99256dceada7"
+      ],
+      "files": [
+        "customs-clear/backend/app/services/local_catalog_candidates.py",
+        "customs-clear/backend/tests/test_local_catalog_candidates.py",
+        "customs-clear/backend/app/services/local_pilot_invoice.py",
+        "customs-clear/backend/app/api/local_pilot_invoice.py",
+        "customs-clear/backend/tests/test_local_pilot_invoice.py",
+        "customs-clear/frontend/src/pages/LocalInvoice.tsx"
+      ]
+    }
+  ],
+  "coverage": {
+    "catalog_codes": 13294,
+    "active_codes": 11146,
+    "active_chapters": 76,
+    "added": 1316,
+    "added_by_chapter": {
+      "01": 86,
+      "02": 433,
+      "03": 532,
+      "04": 186,
+      "05": 33,
+      "06": 46
+    },
+    "remaining": 2148,
+    "remaining_chapters": 20,
+    "remaining_by_chapter": {
+      "22": 266,
+      "23": 66,
+      "24": 33,
+      "25": 81,
+      "26": 50,
+      "27": 151,
+      "28": 266,
+      "29": 539,
+      "55": 147,
+      "56": 59,
+      "57": 45,
+      "58": 50,
+      "59": 44,
+      "60": 58,
+      "65": 20,
+      "68": 81,
+      "71": 83,
+      "86": 42,
+      "89": 43,
+      "93": 24
+    },
+    "next_chapters": [
+      "55",
+      "56",
+      "57",
+      "58",
+      "59",
+      "60",
+      "65",
+      "68",
+      "71",
+      "86",
+      "89"
+    ],
+    "next_rows": 672,
+    "admitted": 0,
+    "active_codes_sha256": "7480e4fbe9101e8b50db4b719fd1e872b337f16af5d09cf5f541976d5c279c2e"
+  },
+  "candidate": "c656bd928b67d940e32098de9aa8eff602b596291205bbb108d5389b1c4c7530",
+  "display": "c4832813401c445c32ff4c67f139152eb37ab565235fa292ef710932d9bd134d",
+  "catalog": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+  "frontend_js": "7022b63eaf07e5de9d6c879d8f14733df391eb605ced574108cd0f0da2d6e583",
+  "primary_evidence": {
+    "manifest": "8b6e45be5f958ce2b2626578e4f2caa96ba3e78306e656003837844a813d8046",
+    "files": 1034,
+    "summary": "c81aa7d08fb032b50a1a355da1e784c7a3e2b1132562ce9e49bbc52770b09f0f",
+    "ett": "bc051b84dbc371ebe4a75cb27ef5c04de7db8cf8b5ba8c84040e0e603f1a02fa",
+    "ntm": "91a04ab3de1b27f408de7122256a33944d8043d1a0315bdd9f40d6ebba9a2c23",
+    "invoice": "b200553ff375a6f598953239697ee8862986ef680db3bd59936ae95d6343756d"
+  },
+  "verification": {
+    "independent": {
+      "rates": "A2 сверил шесть физических PDF, 1 316 исходных строк, 19 SQLite, примечания и условия. Примечание I.1 сузили по именованным животным после обнаружения ложных показов на молоке и мёде.",
+      "invoice": "A1 обнаружил несовместимые пары признаков массы и объёма, затем проверил оба исправления и действия пользователя в Chrome. На 861c22a4 A3 проверил шесть строк, восстановление и 36 ячеек. A0 повторил сквозной инвойс на конечной версии.",
+      "ntm": "A3 сопоставил публичные акты и сводку MGAP, прошёл на 861c22a4 22 состояния в Chrome и одно противоречивое через HTTP. Исправлено уточнение состава фруктового льда. На окончательном продукте A0 повторил 23 состояния.",
+      "fee": "A1 независимо проверил четыре позиции в официальном PDF, арифметику 24 положительных и отклонение 64 неподходящих наборов, четыре сценария Chrome и выгруженные квитанции на 861c22a4. От этого коммита до конечной версии изменился только манифест показа ЕТТ; глава 87 и программные файлы платежей совпадают."
+    },
+    "ci": {
+      "id": 46639271267,
+      "head": "a9c1787e9d57b5b6d3d30159328a3dae72db4b13",
+      "url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/46639271267",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 142613861160,
+          "name": "offline-safety",
+          "conclusion": "success"
+        },
+        {
+          "id": 142613861596,
+          "name": "payment-regression",
+          "conclusion": "success"
+        }
+      ],
+      "steps": [
+        [
+          "Run payment regression slice",
+          "success"
+        ],
+        [
+          "Run local pilot regression slice",
+          "success"
+        ]
+      ],
+      "tests": [
+        "612 passed, 2 warnings, 229 subtests passed in 31.52s",
+        "66 passed, 1 warning, 232 subtests passed in 3.96s"
+      ]
+    },
+    "local_unittest": [
+      141,
+      6
+    ],
+    "syntax": {
+      "PARSED": 821,
+      "AMBIGUOUS": 495
+    },
+    "old_cards_relinked": 244,
+    "source_pdf": 6,
+    "sqlite_inputs": 19,
+    "accepted_tariffs": 0,
+    "queries": {
+      "full": 11,
+      "ambiguous": 12
+    },
+    "conditional_documents": {
+      "browser": 22,
+      "http_only": 1
+    },
+    "hybrid_comparison": {
+      "arithmetic": 24,
+      "rejected": 64,
+      "chrome_export": 4,
+      "used_as_payable": false
+    }
+  },
+  "next": {
+    "primary": "Подключить 672 подготовленные строки в 12 частях глав 55–60, 65, 68, 71, 86, 89. Начать с примечаний к разделу XI, затем с глав 55 и 59. Проверить определение волокна, свойства покрытия и области применения для текстильных материалов и готовых изделий. Пройти по новым данным от PDF до рабочей карточки, проверить изменения межгрупповых ссылок.",
+    "ntm": "На официальном перечне и применимом техрегламенте разобрать одну коммерческую поставку готовых штор для взрослых и пограничный технический материал. Сверить вид и назначение, форму поставки, страну, дату, исключения и требуемое доказательство.",
+    "invoice_payments": "На учебном многострочном инвойсе отличить ткань в рулоне от готовых штор и технической ткани с покрытием. Проверить состав, вид волокна, обработку и явное сохранение неоднозначной строки. Для платежей проверить документированную массу нетто и основание печатной ставки за 1000 кг на сохранённой строке 1701121001, включая условия на дату; показывать арифметику отдельно от сумм к уплате.",
+    "private_invoice": "Восстановление прежних частных черновиков на 18018 зависит от исходной локальной SQLite или её резервной копии. Это отдельный вопрос, который не препятствует работе с открытыми данными.",
+    "forecast": "После следующего измеренного блока пересчитать охват восьми направлений и календарные зависимости."
+  },
+  "limits": [
+    "UNVERIFIED, 0 legally admitted rates; no verified amount payable or registry decision for a shipment.",
+    "Private profile 18018 is offline after reboot. Prior local source of saved drafts is missing.",
+    "DB HOLD, no PostgreSQL/Neon access, no merge, deploy, enforcement or provider calls.",
+    "Coverage applies to the local reference UI and its quote route; approval of legal updates and special procedures is outstanding."
+  ]
+}
