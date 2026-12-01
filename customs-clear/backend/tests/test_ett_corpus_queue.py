@@ -48,6 +48,13 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(packager.inline_description_kind("3", "м", -5.5), "superscript")
         self.assertEqual(packager.inline_description_kind("2", "H", 0), "reduced_inline")
         self.assertIsNone(packager.inline_description_kind("2", "X", 0))
+        glyph = {"text":"3", "x0":12, "x1":16, "bottom":20, "size":8}
+        letters = [{"text":"с", "x0":0, "x1":6, "bottom":25, "size":13},
+                   {"text":"м", "x0":6, "x1":12, "bottom":25, "size":13}]
+        self.assertTrue(packager.volume_exponent(glyph, letters))
+        self.assertFalse(packager.volume_exponent({**glyph, "bottom":25}, letters))
+        self.assertFalse(packager.volume_exponent(glyph, letters[1:]))
+        self.assertFalse(packager.volume_exponent({**glyph, "text":"2"}, letters))
         rows = [{"text":"Дополнительное примечание:"}, {"text":"1. Отдельный пункт."}]
         self.assertEqual(packager.note_groups(rows)[0]["group"], "additional")
 
@@ -86,6 +93,11 @@ class ManifestTests(unittest.TestCase):
             doc["display"] = {"file":"display.json","sha256":queue.file_sha(display)}
             return load_display_manifest(self.doc, self.write(doc))
         self.assertEqual(read_display()[self.source_sha]["rates"]["6000000001"]["display_unit"], "1000 шт")
+        rate.update(unit="100\nшт", display_unit="100 шт")
+        self.assertEqual(read_display()[self.source_sha]["rates"]["6000000001"]["display_unit"], "100 шт")
+        rate["display_unit"] = "1000 шт"
+        with self.assertRaisesRegex(ValueError, "unit differs"):
+            read_display()
         rate.update(unit="шт\n(колод)", display_unit="шт (колод)")
         self.assertEqual(read_display()[self.source_sha]["rates"]["6000000001"]["display_unit"], "шт (колод)")
         rate["display_unit"] = "шт"

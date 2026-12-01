@@ -104,8 +104,10 @@ def load_display_manifest(manifest_path, expected_sha256):
                 # Keep the immutable raw typography for the SQLite identity check.
                 # Join reviewed physical rows without changing their unit or multiplier.
                 unit = rate["unit"]
-                rendered_unit = {"2\nм":"м²","3\nм":"м³","1000\nшт":"1000 шт",
+                rendered_unit = {"2\nм":"м²","3\nм":"м³",
                                  "шт\n(колод)":"шт (колод)"}.get(unit, unit)
+                if isinstance(unit, str) and re.fullmatch(r"[1-9][0-9]*\nшт", unit):
+                    rendered_unit = unit.replace("\n", " ")
                 if rate["display_unit"] != rendered_unit:
                     raise ValueError("Rendered ETT unit differs from the source")
                 _digest(rate["raw_row_sha256"])

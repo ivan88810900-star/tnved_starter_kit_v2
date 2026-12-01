@@ -149,7 +149,43 @@ def inline_description_kind(word, left, baseline_delta):
     return None
 
 
-def checked_print_columns(pdf, chapter_rows, reviewed_rates=None):
+def volume_exponent(glyph, characters):
+    """Recognize only a raised 3 attached to the full-size printed letters см."""
+    if glyph["text"] != "3":
+        return False
+    def adjacent(left, right):
+        return -.5 <= right["x0"] - left["x1"] <= 1
+    return any(m["text"] == "м" and m["size"] >= 10 and adjacent(m, glyph) and
+               2 < m["bottom"] - glyph["bottom"] < 9 and
+               any(c["text"] == "с" and c["size"] >= 10 and adjacent(c, m) and
+                   abs(c["bottom"] - m["bottom"]) < .3 for c in characters)
+               for m in characters)
+
+
+def branch_references(catalog, ch, pdf_hash):
+    """Collect marked physical lines of uncoded ancestors and their exact leaf descendants."""
+    found = defaultdict(list)
+    with closing(sqlite3.connect(catalog.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+        rows = db.execute("""select n.id,n.label,t.raw_lines_json,s.sha256
+            from recovery_navigation n join recovery_source_text t on t.node_id=n.id
+            join recovery_sources s on s.id=n.source_id where n.chapter=? and n.kind='codeless'
+            and t.raw_label like '%)%' """, (ch,))
+        for node_id, label, raw, digest_value in rows:
+            for line in json.loads(raw):
+                if not DIGIT_MARKER.search(line["text"]):
+                    continue
+                require(digest_value == pdf_hash, "Branch reference uses another PDF")
+                leaves = db.execute("""with recursive subtree(id,code) as (
+                    select id,code from recovery_navigation where parent_id=?
+                    union all select n.id,n.code from recovery_navigation n join subtree t on n.parent_id=t.id)
+                    select code from subtree where length(code)=10 order by code""", (node_id,)).fetchall()
+                require(leaves, "Printed branch reference has no leaf")
+                found[line["page"]].append({"node":node_id,"label":label,"line":line,
+                                           "codes":[r[0] for r in leaves]})
+    return found
+
+
+def checked_print_columns(pdf, chapter_rows, reviewed_rates=None, branches=None):
     """Check the complete rate column and distinguish raised print in the description."""
     import pdfplumber
 
@@ -171,21 +207,31 @@ def checked_print_columns(pdf, chapter_rows, reviewed_rates=None):
             desc_left, unit_left, rate_left = [col.bbox[0] for col in table.columns[1:]]
             lower = [c for c in page.chars if c["top"] >= bottom - .5 and c["text"].strip()]
             rate = [c for c in lower if rate_left <= (c["x0"]+c["x1"])/2 <= table.bbox[2]]
+            exponents = []
             printed_marks = defaultdict(list)
             for c in rate:
-                if c["size"] < 10:
+                if c["size"] < 10 and volume_exponent(c, rate):
+                    exponents.append((round(c["bottom"], 1), round(c["x0"], 2)))
+                elif c["size"] < 10:
                     printed_marks[round(c["bottom"], 1)].append(c)
             actual_marks = [(y, "".join(c["text"] for c in sorted(group, key=lambda x: x["x0"])))
                             for y, group in sorted(printed_marks.items())]
             expected_marks = []
+            expected_exponents = []
             if reviewed_rates is not None:
                 for code, raw in chapter_rows.items():
                     marker = reviewed_rates[code]["marker"]
+                    fragments = [f for f in raw["duty_fragments"] if f["page"] == page.page_number and f["size"] < 10]
+                    for f in fragments:
+                        if f["text"] == "3":
+                            require("см³" in reviewed_rates[code]["display"], "Missing cubic-centimetre rate denominator")
+                            expected_exponents.append((f["baseline"], f["x"]))
                     if marker and raw["page"] == page.page_number:
-                        evidence = [f for f in raw["duty_fragments"] if f["size"] < 10]
+                        evidence = [f for f in fragments if f["text"] == marker]
                         require(len(evidence) == 1 and evidence[0]["text"] == marker,
                                 "Reviewed reference differs from the retained fee cell")
                         expected_marks.append((evidence[0]["baseline"], marker))
+            require(sorted(exponents) == sorted(expected_exponents), "Unbound cubic-centimetre exponent")
             require(actual_marks == sorted(expected_marks), "Unbound or changed duty-column reference")
             raised = defaultdict(list)
             for c in lower:
@@ -203,10 +249,21 @@ def checked_print_columns(pdf, chapter_rows, reviewed_rates=None):
                               "size":round(g["size"],3)} for g in group]
                     if DIGIT_MARKER.fullmatch(text):
                         matches = {code for code, base in by_page[page.page_number] if 1 < base-y < 10}
-                        require(len(matches) == 1, "Description reference has ambiguous vertical binding")
-                        code = matches.pop()
-                        require(text in chapter_rows[code]["description"], "Description marker differs from catalog")
-                        index_groups.append({"code":code, "page":page.page_number, "marker":text, "glyphs":trace})
+                        parents = [b for b in (branches or {}).get(page.page_number, [])
+                                   if 1 < b["line"]["baseline"]-y < 10 and text in b["line"]["text"]]
+                        require(len(matches) + len(parents) == 1,
+                                "Description reference has ambiguous vertical binding")
+                        attachment = {"page":page.page_number, "marker":text, "glyphs":trace}
+                        if parents:
+                            parent = parents[0]
+                            require(set(parent["codes"]) <= chapter_rows.keys(), "Branch descendants outside chapter")
+                            attachment.update(parent_node=parent["node"], parent_label=parent["label"],
+                                              parent_line=parent["line"], descendants=parent["codes"])
+                        else:
+                            code = matches.pop()
+                            require(text in chapter_rows[code]["description"], "Description marker differs from catalog")
+                            attachment["code"] = code
+                        index_groups.append(attachment)
                         continue
                     # Only classify reduced type when its neighbouring normal-type glyph
                     # on the same baseline establishes the physical attachment.
@@ -248,9 +305,15 @@ def external_notes(ch, policy, docs):
     for ref in policy.get("external_notes", {}).get(ch, []):
         origin = ref["source"]
         source = policy["sources"][origin]
-        settings = policy["chapters"][origin]
-        printed, _ = format_notes("chapter", origin, settings["section"], docs[origin]["chapter"],
-                                  policy, settings["notes"], source, origin)
+        kind = ref.get("kind", "chapter")
+        if kind == "section":
+            rule = policy["referenced_sections"][origin]
+            printed, _ = format_notes(kind, origin, rule["section"], docs[origin][kind],
+                                      policy, rule["notes"], source, origin)
+        else:
+            settings = policy["chapters"][origin]
+            printed, _ = format_notes("chapter", origin, settings["section"], docs[origin]["chapter"],
+                                      policy, settings["notes"], source, origin)
         matches = [n for n in printed if (n["printed_group"], n["number"]) == (ref["group"], ref["number"])]
         require(len(matches) == 1 and ref["prefixes"] and
                 all(prefix.startswith(ch) for prefix in ref["prefixes"]), "Invalid cross-chapter note")
@@ -272,7 +335,8 @@ def external_notes(ch, policy, docs):
             note.update(source_lines=selected, source_text_sha256=digest(encoded(selected)),
                         page=selected[0]["page"], last_page=selected[-1]["page"],
                         source_url=source["url"] + f"#page={selected[0]['page']}",
-                        label=f"Примечание {note['number']} ({', '.join(found)}) группы {origin}",
+                        label=note["label"].replace(f"Примечание {note['number']} ",
+                                                    f"Примечание {note['number']} ({', '.join(found)}) ", 1),
                         source_paragraphs=found)
         if "limitation" in ref:
             note["limitation"] = ref["limitation"]
@@ -422,6 +486,10 @@ def build(project, out, policy_path, poppler):
             require(current[ch]["source"]["sha256"] == source["sha256"] and current[ch]["source"]["url"] == source["url"],
                     "Note policy does not match frozen source revision")
             docs[ch] = read_document(ch, source, source_root, poppler)
+        catalog = None
+        if "catalog_snapshot" in p:
+            catalog = project / p["catalog_snapshot"]["path"]
+            require(file_sha(catalog) == p["catalog_snapshot"]["sha256"], "Changed structural catalog snapshot")
         summary = []
         for ch, settings in p["chapters"].items():
             source = p["sources"][ch]
@@ -468,20 +536,31 @@ def build(project, out, policy_path, poppler):
             inventory.extend({"visible":True, **n} for n in related)
             for n in related:
                 note_sources[n["source_pdf_sha256"]] = n["source_url"].split("#")[0]
-            description_marks, inline = checked_print_columns(docs[ch]["pdf"], rows, reviewed_rates)
+            branches = branch_references(catalog, ch, source["sha256"]) if catalog else {}
+            description_marks, inline = checked_print_columns(docs[ch]["pdf"], rows, reviewed_rates, branches)
             anchors = sorted((row["page"], row["anchor"]["line"]) for row in rows.values())
             for mark in description_marks:
-                code, page, marker = mark["code"], mark["page"], mark["marker"]
-                origin = (rows[code]["page"], rows[code]["anchor"]["line"])
-                end = next((candidate for candidate in anchors if candidate > origin), (float("inf"), 0))
+                page, marker = mark["page"], mark["marker"]
+                if "parent_node" in mark:
+                    targets = mark["descendants"]
+                    end = min((rows[code]["page"], rows[code]["anchor"]["line"]) for code in targets)
+                    origin = max((a for a in anchors if a < end), default=(0, 0))
+                    source_lines = [mark["parent_line"]]
+                    label = f"Ссылка {marker} в вышестоящем наименовании «{mark['parent_label']}»"
+                else:
+                    code = mark["code"]
+                    targets = [code]
+                    origin = (rows[code]["page"], rows[code]["anchor"]["line"])
+                    end = next((candidate for candidate in anchors if candidate > origin), (float("inf"), 0))
+                    source_lines = rows[code]["source_description_lines"]
+                    label = f"Ссылка {marker} в наименовании {code}"
                 lines = [l for l in docs[ch]["rows"] if origin <= (l["page"], l["page_line"]) < end
                          and l["page"] == page and marker in l["text"]
-                         and any(d["text"].replace(" ","").endswith(marker) and
-                                 d["text"].replace(" ","") in l["text"].replace(" ","")
-                                 for d in rows[code]["source_description_lines"])]
+                         and any(marker in d["text"] and d["text"].replace(" ","") in l["text"].replace(" ","")
+                                 for d in source_lines)]
                 require(len(lines) == 1, "No unique printed text for description reference")
-                note = {"label":f"Ссылка {marker} в наименовании {code}", "number":marker, "scope":"code_prefixes",
-                        "prefixes":[code], "page":page, "last_page":page, "source_lines":lines,
+                note = {"label":label, "number":marker, "scope":"code_prefixes",
+                        "prefixes":targets, "page":page, "last_page":page, "source_lines":lines,
                         "source_url":source["url"]+f"#page={page}", "source_pdf_sha256":source["sha256"],
                         "source_text_sha256":digest(encoded(lines)), "printed_group":"description_reference",
                         "limitation":"Индекс напечатан у наименования. Содержание отсылки в этом PDF не раскрыто."}
