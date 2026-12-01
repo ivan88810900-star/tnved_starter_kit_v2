@@ -24,6 +24,7 @@ NOTE_TYPES = {
     "примечание к субпозиции:":"subheading", "примечание к субпозициям:":"subheading", "примечания к субпозициям:":"subheading",
     "дополнительные примечания:":"additional",
     "дополнительные примечания евразийского экономического союза:":"union",
+    "дополнительное примечание евразийского экономического союза:":"union",
 }
 LABEL = {"ordinary":"Примечание", "subheading":"Примечание к субпозициям",
          "additional":"Дополнительное примечание", "union":"Дополнительное примечание ЕАЭС"}
@@ -135,6 +136,15 @@ def format_notes(kind, source_ch, section, groups, policy, note_rules, source, c
     return result, inventory
 
 
+def inline_description_kind(word, left, baseline_delta):
+    """Use a directly adjacent full-size character to distinguish indices from references."""
+    if left.isalpha() and word.isdigit() and 0.5 < baseline_delta < 3:
+        return "subscript"
+    if left.isdigit() and re.fullmatch(r"[−–-]\d+", word) and -9 < baseline_delta < -2:
+        return "superscript"
+    return None
+
+
 def checked_print_columns(pdf, chapter_rows, reviewed_rates=None):
     """Check the complete rate column and distinguish raised print in the description."""
     import pdfplumber
@@ -143,7 +153,7 @@ def checked_print_columns(pdf, chapter_rows, reviewed_rates=None):
     for r in chapter_rows.values():
         for desc in r["source_description_lines"]:
             by_page[desc["page"]].append((r["hs_code"], desc["baseline"]))
-    index_groups = []
+    index_groups, inline = [], []
     with pdfplumber.open(pdf) as doc:
         for page in doc.pages:
             tables = [t for t in page.find_tables() if len(t.columns) == 4 and
@@ -178,18 +188,39 @@ def checked_print_columns(pdf, chapter_rows, reviewed_rates=None):
                 if desc_left <= (c["x0"]+c["x1"])/2 < unit_left and c["size"] < 10:
                     raised[round(c["bottom"], 1)].append(c)
             for y, glyphs in sorted(raised.items()):
-                text = "".join(g["text"] for g in sorted(glyphs, key=lambda g:g["x0"]))
-                require(DIGIT_MARKER.fullmatch(text), f"Unbound small description glyphs on p.{page.page_number}: {text}")
-                matches = {code for code, base in by_page[page.page_number] if 1 < base-y < 10}
-                require(len(matches) == 1, "Description reference has ambiguous vertical binding")
-                code = matches.pop()
-                require(text in chapter_rows[code]["description"], "Description marker differs from catalog")
-                index_groups.append({"code":code, "page":page.page_number, "marker":text,
-                                     "glyphs":[{"text":g["text"], "x":round(g["x0"],3),
-                                                "top":round(g["top"],3), "size":round(g["size"],3)}
-                                               for g in sorted(glyphs,key=lambda g:g["x0"])]})
+                clusters = []
+                for glyph in sorted(glyphs, key=lambda g:g["x0"]):
+                    if not clusters or glyph["x0"] - clusters[-1][-1]["x1"] > 1:
+                        clusters.append([])
+                    clusters[-1].append(glyph)
+                for group in clusters:
+                    text = "".join(g["text"] for g in group)
+                    trace = [{"text":g["text"], "x":round(g["x0"],3), "top":round(g["top"],3),
+                              "size":round(g["size"],3)} for g in group]
+                    if DIGIT_MARKER.fullmatch(text):
+                        matches = {code for code, base in by_page[page.page_number] if 1 < base-y < 10}
+                        require(len(matches) == 1, "Description reference has ambiguous vertical binding")
+                        code = matches.pop()
+                        require(text in chapter_rows[code]["description"], "Description marker differs from catalog")
+                        index_groups.append({"code":code, "page":page.page_number, "marker":text, "glyphs":trace})
+                        continue
+                    # Only classify reduced type when its neighbouring normal-type glyph
+                    # on the same baseline establishes the physical attachment.
+                    attachments = []
+                    for g in lower:
+                        if g["size"] < 10 or not (-.5 <= group[0]["x0"] - g["x1"] <= 1):
+                            continue
+                        kind = inline_description_kind(text, g["text"], group[0]["bottom"] - g["bottom"])
+                        if kind:
+                            attachments.append((kind, g))
+                    require(len(attachments) == 1,
+                            f"Unbound small description glyphs on p.{page.page_number}: {text}")
+                    kind, neighbor = attachments[0]
+                    inline.append({"page":page.page_number, "kind":kind, "text":text, "glyphs":trace,
+                                   "left_glyph":neighbor["text"], "left_x":round(neighbor["x0"],3),
+                                   "left_baseline":round(neighbor["bottom"],3)})
             page.close()
-    return index_groups
+    return index_groups, inline
 
 
 def bundle(path, files):
@@ -288,10 +319,14 @@ def build(project, out, policy_path, poppler):
                 inventory.extend(recorded)
                 if refs:
                     note_sources[p["sources"][origin]["sha256"]] = p["sources"][origin]["url"]
-            description_marks = checked_print_columns(docs[ch]["pdf"], rows, reviewed_rates)
+            description_marks, inline = checked_print_columns(docs[ch]["pdf"], rows, reviewed_rates)
+            anchors = sorted((row["page"], row["anchor"]["line"]) for row in rows.values())
             for mark in description_marks:
                 code, page, marker = mark["code"], mark["page"], mark["marker"]
-                lines = [l for l in docs[ch]["rows"] if l["page"] == page and marker in l["text"]
+                origin = (rows[code]["page"], rows[code]["anchor"]["line"])
+                end = next((candidate for candidate in anchors if candidate > origin), (float("inf"), 0))
+                lines = [l for l in docs[ch]["rows"] if origin <= (l["page"], l["page_line"]) < end
+                         and l["page"] == page and marker in l["text"]
                          and any(d["text"].replace(" ","").endswith(marker) and
                                  d["text"].replace(" ","") in l["text"].replace(" ","")
                                  for d in rows[code]["source_description_lines"])]
@@ -308,7 +343,9 @@ def build(project, out, policy_path, poppler):
             forms, parts = {}, []
             files = {"source/chapter-"+ch+".pdf":docs[ch]["pdf"], "note-inventory.json":encoded(inventory),
                      "description-references.json":encoded(description_marks)}
-            if sec != ch and docs[sec]["section"]:
+            if inline:
+                files["description-inline-glyphs.json"] = encoded(inline)
+            if sec != ch and (docs[sec]["section"] or settings.get("include_section_title")):
                 files["source/section-"+settings["section"]+".pdf"] = docs[sec]["pdf"]
             for part in part_info["parts"]:
                 src = ((prepared_folder if prepared is not None else base/"technical-normalization-v2") / ch / part["file"])

@@ -35,6 +35,32 @@ class ManifestTests(unittest.TestCase):
     def package(self):
         return {"schema_version":1,"chapters":{"60":self.entry}}
 
+    def test_description_indices_need_a_geometric_attachment(self):
+        path = queue_path.with_name("ett_reviewed_corpus_package.py")
+        spec = importlib.util.spec_from_file_location("ett_reviewed_corpus_package", path)
+        packager = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(packager)
+        self.assertEqual(packager.inline_description_kind("2", "O", 1.1), "subscript")
+        self.assertEqual(packager.inline_description_kind("–6", "0", -5.5), "superscript")
+        self.assertIsNone(packager.inline_description_kind("5)", "O", -5.5))
+        self.assertIsNone(packager.inline_description_kind("2", "O", -5.5))
+        self.assertIsNone(packager.inline_description_kind("6", "0", -5.5))
+
+    def test_split_count_unit_keeps_the_multiplier(self):
+        rate = {"raw":"15", "display":"15 %", "display_unit":"1000 шт", "unit":"1000\nшт",
+                "raw_row_sha256":"b"*64, "page":3, "source_line_sha256":"c"*64, "limitation":None}
+        doc = self.package()
+        source = {"chapter":"60","source_url":self.url,"rates":{"6000000001":rate},"notes":[]}
+        def read_display():
+            display = self.root / "display.json"
+            queue.write_json(display, {"schema_version":1, "sources":{self.source_sha:source}})
+            doc["display"] = {"file":"display.json","sha256":queue.file_sha(display)}
+            return load_display_manifest(self.doc, self.write(doc))
+        self.assertEqual(read_display()[self.source_sha]["rates"]["6000000001"]["display_unit"], "1000 шт")
+        rate["display_unit"] = "шт"
+        with self.assertRaisesRegex(ValueError, "unit differs"):
+            read_display()
+
     def test_trusted_future_package_and_altered_part(self):
         sha = self.write(self.package())
         self.assertEqual(load_reviewed_packages(self.doc,sha,self.root)["60"]["source"]["sha256"],self.source_sha)
