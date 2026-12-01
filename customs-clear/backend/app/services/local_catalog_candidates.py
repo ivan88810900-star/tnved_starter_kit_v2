@@ -324,7 +324,18 @@ class CatalogCandidateIndex:
             return False
         # A general product name can cross headings. A bare set or assembly
         # does not establish the distinguishing contents of its individual leaves.
-        return words[0] in _GENERIC or (len(words) == 1 and len({m["code"][:4] for m in matches}) > 1)
+        headings = {m["code"][:4] for m in matches}
+        if words[0] in _GENERIC or (len(words) == 1 and len(headings) > 1):
+            return True
+        title = _specific_title(description)
+        if not title or title not in self.titles or len(headings) < 2:
+            return False
+        # A verbatim article may be a leaf in one heading and listed by name
+        # in another heading for a different material. Both require a choice.
+        phrase = re.compile(r"(?<!\w)" + re.escape(title) + r"(?!\w)")
+        stated = {r["code"][:4] for r in matches if any(
+            phrase.search(_normalize_title(self.positive_label(label))) for label in r["path"][1:])}
+        return len(stated) > 1
 
     def confirmed_branch(self, description: str, clarification: str) -> list[dict] | None:
         """Resolve an official category or shared leaf qualifier without guessing its child."""

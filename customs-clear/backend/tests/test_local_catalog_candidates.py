@@ -55,6 +55,16 @@ class CatalogCandidatesTests(unittest.TestCase):
         self.assertEqual([row["code"] for row in found], [r[0] for r in rows[:2]])
         self.assertTrue(all(r["needs_branch"] for r in found))
 
+    def test_exact_article_shared_by_a_material_heading_waits_for_a_branch(self):
+        title = "Петли дверные"
+        index = CatalogCandidateIndex([
+            ("1100000101", title, ["Группа А", "Фурнитура из пластмассы", title]),
+            ("2200000102", "прочие", ["Группа Б", "Петли дверные, кронштейны и ручки из меди", "прочие"]),
+        ], _positive_label)
+        rows, _, _ = find_candidates(None, title, "", index)
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(all(r["needs_branch"] for r in rows))
+
     def test_synonyms_need_positive_catalog_wording(self):
         rows = [
             ("8471300000", "вычислительные машины портативные", ["Группа", "машины вычислительные", "вычислительные машины портативные"]),
