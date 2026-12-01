@@ -83,8 +83,64 @@ _OUTER_CLOTHING = ("6101", "6102", "6103", "6104", "6105", "6106", "6110",
                    "6201", "6202", "6203", "6204", "6205", "6206")
 
 
+# The four-digit import and market lists use «из». Keep confirmed food/table branches
+# separate from general household, toilet, purely decorative articles and other materials.
+_TABLE_CERAMIC = ("691110", "69120021", "69120023", "69120025", "69120029")
+_CHILD_CERAMIC = ("69120021", "69120025", "69120029")
+_TABLE_GLASS = ("701310", "701322", "701328", "701333", "701337", "701341", "701342", "701349")
+_HEAT_GLASS = ("701328", "701337", "701342", "701349")
+TABLEWARE_FACTS = {
+    "adult_ceramic_food": "48.1", "food_decorative_ceramic": "48.2", "adult_artistic_ceramic": "48.3",
+    "heat_resistant_colorless_glass": "47.1", "glass_ceramic_cookware": "47.1",
+}
+
+
+def tableware_code_agrees(code, use):
+    if use == "adult_ceramic_food":
+        return code.startswith(("691110", "69120025", "69120029"))
+    if use == "adult_artistic_ceramic":
+        return code.startswith((*_TABLE_CERAMIC, "6914"))
+    if use == "child_food_ceramic":
+        return code.startswith(_CHILD_CERAMIC)
+    if use == "child_food_glass":
+        return code.startswith(_TABLE_GLASS)
+    if use == "child_drinking_cup":
+        return code == "7013371000"
+    if use == "glass_ceramic_cookware":
+        return code.startswith("701310")
+    if use == "heat_resistant_colorless_glass":
+        return code.startswith(_HEAT_GLASS)
+    return True
+
+
+def _in_tableware_facts(row, use, age):
+    position = row.get("tableware_position")
+    if not position:
+        return True
+    if use == "non_food":
+        return False
+    if position in {"6", "6¹"}:
+        return (use not in TABLEWARE_FACTS
+                and (age in (None, "unknown") or age == row["tableware_age"]))
+    if use in {"child_food_ceramic", "child_food_glass", "child_drinking_cup"}:
+        return False
+    if age not in (None, "unknown", "adult") and position in {"48.1", "48.3"}:
+        return False
+    return use not in TABLEWARE_FACTS or position == TABLEWARE_FACTS[use]
+
+
 def _in_import_row_name(code, row):
     """Exclude disjoint names in whole-heading 'из' rows; preserve unresolved matches."""
+    pos = row.get("tableware_position")
+    if pos == "47.1":
+        return code.startswith(("701310", *_HEAT_GLASS))
+    if pos == "48.1":
+        return code.startswith(_TABLE_CERAMIC)
+    if pos in {"6", "6¹"}:
+        if code.startswith("6912"):
+            return code.startswith(_CHILD_CERAMIC)
+        if code.startswith("7013"):
+            return code.startswith(_TABLE_GLASS)
     facts = row.get("apparel", {})
     kinds = facts.get("kinds", [])
     if "bed_linen" in kinds and code.startswith("6302"):
@@ -210,7 +266,7 @@ def _apparel_review(code, matches, direction, operation, audience, kind, layer, 
 
 def evaluate_local_rules(code: str, description: str = "", *, direction: str | None = None, operation_date=None,
                          document_count: int = 0, apparel_audience=None, apparel_kind=None, apparel_layer=None,
-                         apparel_age_months=None):
+                         apparel_age_months=None, tableware_use=None, tableware_age=None):
     data = _corpus()
     operation = _iso_date(operation_date)
     matches = []
@@ -219,7 +275,9 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
         for rule in data["rules"]:
             if not _in_scope(code, rule["included"]) or _in_scope(code, rule["excluded"]):
                 continue
-            if not _in_import_row_name(code, rule):
+            if not _in_import_row_name(code, rule) or not _in_tableware_facts(rule, tableware_use, tableware_age):
+                continue
+            if rule.get("tableware_position") and not tableware_code_agrees(code, tableware_use):
                 continue
             if direction in {"import", "export"} and direction not in rule["directions"]:
                 continue
@@ -235,6 +293,8 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                 **{key: rule[key] for key in ("id", "family", "description", "code_expression", "conditions",
                                                "exceptions", "document_types", "document_expression", "locator", "directions")},
                 **({"apparel": rule["apparel"]} if "apparel" in rule else {}),
+                **{k: rule[k] for k in ("tableware_position", "tableware_age", "source_page") if k in rule},
+                **({"tableware_reviewed_on": "2026-12-01"} if rule.get("tableware_position") else {}),
                 "direction": rule["direction"], "act_title": act["title"], "edition": edition["label"],
                 "act_id": edition["act_id"], "edition_id": rule["edition_id"], "source_url": edition["source_url"],
                 "source_sha256": edition["sha256"], "valid_from": since, "valid_to": until,

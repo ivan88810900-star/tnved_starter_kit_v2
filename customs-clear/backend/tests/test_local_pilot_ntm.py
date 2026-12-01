@@ -113,7 +113,6 @@ class LocalNormativeBlockTests(unittest.TestCase):
             "7323930000": ["3.1", "4.1"],
             "8215201000": ["4.1"],
             "8215991000": ["4.1"],
-            "7013420000": ["47.1"],
         }
         for code, expected in cases.items():
             with self.subTest(code=code):
@@ -129,6 +128,44 @@ class LocalNormativeBlockTests(unittest.TestCase):
         for code in ("8205598099", "7323920000", "8215999000", "9403208009"):
             with self.subTest(code=code):
                 self.assertNotIn("product_review", archive_normative_block(code, "кастрюля")["normative_block"])
+
+    @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
+    def test_pottery_and_glass_require_product_facts_a_supported_code_and_a_dated_import(self, lookup):
+        def review(code, use=None, age="adult", day="2026-12-01", direction="import"):
+            result = archive_normative_block(code, "учебное изделие", tableware_use=use, tableware_age=age,
+                                             operation_direction=direction, operation_date=day)
+            block = result["normative_block"]
+            self.assertEqual(block["required_documents"], [])
+            self.assertFalse(block["product_review"]["product_documents"]["shipment_verified"])
+            return block["product_review"]
+
+        positives = [
+            ("6911100000", "adult_ceramic_food", "48.1"), ("6912002500", "adult_ceramic_food", "48.1"),
+            ("6913100000", "food_decorative_ceramic", "48.2"), ("6914100000", "adult_artistic_ceramic", "48.3"),
+            ("7013420000", "heat_resistant_colorless_glass", "47.1"), ("7013100000", "glass_ceramic_cookware", "47.1"),
+        ]
+        for code, use, pos in positives:
+            with self.subTest(code=code, use=use):
+                row, = review(code, use)["source_routes"]
+                self.assertIn("поз. " + pos + ",", row["locator"])
+                self.assertIn("аккредитованной", row["condition"])
+        for code, use in [("7013420000", None), ("7013990000", "heat_resistant_colorless_glass"),
+                          ("7013420000", "glass_ceramic_cookware"), ("7013100000", "heat_resistant_colorless_glass"),
+                          ("6911900000", "adult_ceramic_food"), ("6912008500", "adult_ceramic_food"),
+                          ("6913100000", "non_food"), ("6911100000", "heat_resistant_colorless_glass")]:
+            with self.subTest(code=code, use=use):
+                self.assertEqual(review(code, use)["source_routes"], [])
+        for age, day, direction in [("under_3", "2026-12-01", "import"), ("unknown", "2026-12-01", "import"),
+                                    ("adult", None, "import"), ("adult", "2025-08-31", "import"),
+                                    ("adult", "2026-12-02", "import"), ("adult", "2026-12-01", "export")]:
+            self.assertFalse(review("6911100000", "adult_ceramic_food", age, day, direction)["source_routes"])
+
+        for age, pos, doc in [("under_3", "6,", "Государственная регистрация"), ("over_3", "6¹,", "Сертификат")]:
+            row, = review("6912002500", "child_food_ceramic", age)["source_routes"]
+            self.assertIn("поз. " + pos, row["locator"])
+            self.assertIn(doc, row["document_type"])
+        for code, age in [("6911100000", "under_3"), ("6912008500", "over_3"), ("6912002500", "exactly_3")]:
+            self.assertFalse(review(code, "child_food_ceramic", age)["source_routes"])
 
     @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
     def test_child_intent_and_document_numbers_never_admit_a_shipment(self, lookup):

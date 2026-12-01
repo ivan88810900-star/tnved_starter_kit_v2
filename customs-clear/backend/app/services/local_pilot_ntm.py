@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 
-from .local_ntm_rules import evaluate_local_rules
+from .local_ntm_rules import TABLEWARE_FACTS, evaluate_local_rules, tableware_code_agrees
 from .normative_requirements_block import build_normative_requirements_block
 from .normative_store import lookup_tr_ts_acts_by_codes
 from .tr_ts_catalog import get_tr_ts_requirements
@@ -127,16 +127,10 @@ _TABLEWARE_ROWS = {
         "Столовые приборы и кухонные принадлежности из коррозионностойкой стали, кроме изделий для детей.",
         "7323 93 000 0 или из группы 82", 221,
     ),
-    "47.1": (
-        "Хозяйственная посуда из бесцветного жаростойкого стекла либо из ситаллов.",
-        "из 7013", 407,
-    ),
 }
 
 
 def _tableware_candidates(code: str) -> tuple[str, ...]:
-    if code.startswith("7013"):
-        return ("47.1",)
     # The published «из 82» is narrower than group 82. The local catalog
     # explicitly identifies these cutlery positions as stainless steel.
     return {
@@ -172,9 +166,7 @@ def _tableware_review(positions: tuple[str, ...], permits: list[dict] | None) ->
         "Когда и где товар выпускают в обращение? Проверьте применимость российских правил и переходных положений на эту дату.",
         "Есть ли протокол аккредитованной лаборатории и документ, охватывающий данный товар, изготовителя и партию или серию?",
     ]
-    if "47.1" in positions:
-        questions[0] = "Подтверждены ли бесцветное жаростойкое стекло или ситалл и хозяйственное назначение посуды?"
-    elif "4.1" in positions:
+    if "4.1" in positions:
         questions[0] = "Это посуда, столовый прибор или кухонная принадлежность? Подтверждена ли коррозионностойкая сталь?"
     else:
         questions[0] = "Подтверждены ли стальная основа и эмаль? Изделие из чугунного литья имеет другой код."
@@ -218,7 +210,35 @@ _CHILD_TR = "https://docs.eaeunion.org/documents/201/670/"
 _CHILD_AMENDMENT = "https://docs.eaeunion.org/documents/317/3175/"
 
 
-def _child_tableware_review(code: str, use: str | None, age: str | None, permits: list[dict] | None) -> dict:
+def _ceramics_glass_review(code, use, age, operation, direction, permits, matches):
+    review = _tableware_review((), permits)
+    review["edition"]["review_date"] = "2026-12-01"
+    review["questions"][0] = "Проверьте материал, контакт с пищей и назначение по маркировке и паспорту изготовителя."
+    if use == "non_food":
+        question = "Подтверждено непищевое назначение. Выбранные строки пищевой посуды не подходят."
+    elif use not in TABLEWARE_FACTS:
+        question = "Какой вид посуды и материал подтверждены? Для п. 47.1 существенны хозяйственное назначение и бесцветное жаростойкое стекло либо ситалл."
+    elif not tableware_code_agrees(code, use):
+        question = "Подтверждённое назначение и материал не согласуются с выбранной товарной ветвью. Сверьте наименование."
+    elif age != "adult":
+        question = "Уточните возрастное назначение. Для детского изделия отдельно проверяются ТР ТС 007/2011 и детский перечень."
+    elif direction != "import" or not operation or not "2025-09-01" <= str(operation) <= "2026-12-01":
+        question = "Уточните дату ввоза и выпуск в обращение в России. Для другой операции или даты требуется отдельная редакция."
+    else:
+        rows = [r for r in matches if r.get("tableware_position") == TABLEWARE_FACTS[use]]
+        for r in rows:
+            review["source_routes"].append({
+                "document_type": "Декларация о соответствии",
+                "condition": r["description"] + ". При выпуске в обращение в РФ сверяют точное наименование, код, техническую документацию и протокол испытаний аккредитованной лаборатории.",
+                "locator": r["locator"], "source_url": r["source_url"] + "?index=" + str(r["source_page"]),
+            })
+        question = ("Уточните, какие требования и методы испытаний перечислены для материала в выбранной строке."
+                    if rows else "В перечне не подтверждено сочетание выбранного кода, материала и назначения.")
+    review["questions"].insert(0, question)
+    return review
+
+
+def _child_tableware_review(code: str, use: str | None, age: str | None, permits: list[dict] | None, *, operation=None, direction=None) -> dict:
     drinking_vessel = code == "7013371000"
     tableware = code in {"7013420000", "7013491000", "7013499100", "7013499900"}
     routes = []
@@ -226,11 +246,18 @@ def _child_tableware_review(code: str, use: str | None, age: str | None, permits
         "Выпускается ли новая посуда в обращение в ЕАЭС? Проверьте этикетку и назначение для контакта с пищей. Изделия медицинского назначения, игрушки и изделия по индивидуальному заказу исключены из области регламента.",
         "Есть ли документ на это изделие и изготовителя в официальном реестре? Сверьте дату выпуска, партию или серию и срок документа.",
     ]
-    if not drinking_vessel and (not tableware or use == "child_drinking_cup"):
+    ceramic = use == "child_food_ceramic"
+    if direction == "export" or (operation and not "2023-03-26" <= str(operation) <= "2026-12-01"):
+        questions.insert(0, "Проверьте направление ввоза и применимую к этой дате редакцию перечня.")
+    elif ceramic and not tableware_code_agrees(code, use):
+        questions.insert(0, "Перечень № 28 указывает отдельные виды пищевой керамики и «из 6912». Детский фарфор позиции 6911 этой строкой не подтверждён. Сверьте материал и назначение.")
+    elif ceramic and (not operation or direction != "import"):
+        questions.insert(0, "Для проверки пищевой керамической посуды укажите дату и направление ввоза.")
+    elif not ceramic and not drinking_vessel and (not tableware or use == "child_drinking_cup"):
         questions.insert(0, "Указанный код выходит за проверенные позиции стеклянной столовой посуды. Сверьте материал, вид изделия и выбранный код.")
     elif drinking_vessel and use != "child_drinking_cup":
         questions.insert(0, "Обозначил ли изготовитель стакан для питья как детскую чашку, поильник или аналогичное по функции изделие? Проверьте маркировку или техническое описание.")
-    elif not drinking_vessel and use != "child_food_glass":
+    elif not ceramic and not drinking_vessel and use != "child_food_glass":
         questions.insert(0, "Уточните материал и пищевое назначение посуды по маркировке изготовителя.")
     elif age in ("under_3", "over_3"):
         younger = age == "under_3"
@@ -240,7 +267,12 @@ def _child_tableware_review(code: str, use: str | None, age: str | None, permits
         product = "новую стеклянную пищевую посуду"
         locator = f"ТР ТС 007/2011, ст. 12 п. {paragraph}. Решение Совета ЕЭК № 51, приложение, п. 6 подп. «{amendment}»."
         source = _CHILD_AMENDMENT
-        if drinking_vessel:
+        if ceramic:
+            entry = "6" if younger else "6¹"
+            product = "новую детскую пищевую посуду из фаянса, стеклокерамики, гончарной керамики или майолики"
+            locator += f" Перечень № 28, раздел IV, поз. {entry}, «из 6912», поправка № 235."
+            source = "https://docs.eaeunion.org/documents/335/4893/"
+        elif drinking_vessel:
             product = "новую детскую стеклянную чашку, поильник или функционально аналогичный сосуд для питья"
             entry = "6" if younger else "6¹"
             locator += f" Перечень № 28, раздел IV, поз. {entry}, «из 7013», с изменениями № 235."
@@ -258,14 +290,14 @@ def _child_tableware_review(code: str, use: str | None, age: str | None, permits
     else:
         questions.insert(0, "Для какого возраста изготовитель предназначил эту посуду? Проверьте полный диапазон на маркировке.")
     return {
-        "family": "EAEU_CHILD_GLASS_TABLEWARE",
+        "family": "EAEU_CHILD_CERAMIC_TABLEWARE" if ceramic else "EAEU_CHILD_GLASS_TABLEWARE",
         "status": "NEEDS_CLARIFICATION",
         "questions": questions,
         "source_routes": routes,
         "product_documents": _unverified_submitted_documents(permits),
         "edition": {
             "status": "PARTIALLY_RECONSTRUCTED",
-            "review_date": "2026-11-25",
+            "review_date": "2026-12-01" if ceramic else "2026-11-25",
             "scope": {"locator": "ТР ТС 007/2011, ст. 1 п. 1, ст. 2, приложение № 1 (посуда), ст. 4 п. 4", "source_url": _CHILD_TR},
             "scope_limit": "Возраст определяется по назначению на маркировке изготовителя. Дети — до 14 лет, подростки — от 14 до 18 лет. Для горячей пищи и контактирующей с пищей поверхности стекла проверяют требования статьи 4 пункта 4.",
             "decisions": [
@@ -498,6 +530,7 @@ def archive_normative_block(
     )
     block["rule_corpus"] = evaluate_local_rules(
         code, description, direction=operation_direction, operation_date=operation_date,
+        tableware_use=tableware_use, tableware_age=tableware_age,
         apparel_audience=apparel_audience, apparel_kind=apparel_kind, apparel_layer=apparel_layer,
         apparel_age_months=apparel_age_months, document_count=_unverified_submitted_documents(permits)["submitted_count"],
     )
@@ -519,8 +552,14 @@ def archive_normative_block(
         block["product_review"] = _school_notebook_review(code, publication_kind, reader_age_years, permits)
     elif code in _CHILD_BOOK_TYPES or publication_kind not in (None, "unknown"):
         block["product_review"] = _child_publication_review(code, publication_kind, reader_age_years, permits)
-    elif tableware_use in {"child_food_glass", "child_drinking_cup"} or (code.startswith("7013") and child_age_given):
-        block["product_review"] = _child_tableware_review(code, tableware_use, tableware_age, permits)
+    elif tableware_use in {"child_food_glass", "child_drinking_cup", "child_food_ceramic"} or (
+        code.startswith("7013") and child_age_given and tableware_use in {None, "unknown"}
+    ):
+        block["product_review"] = _child_tableware_review(code, tableware_use, tableware_age, permits,
+                                                        operation=operation_date, direction=operation_direction)
+    elif code.startswith(("6911", "6912", "6913", "6914", "7013")):
+        block["product_review"] = _ceramics_glass_review(code, tableware_use, tableware_age, operation_date,
+                                                       operation_direction, permits, block["rule_corpus"]["matches"])
     elif positions:
         block["product_review"] = _tableware_review(positions, permits)
     elif any(act["act_code"] == "009/2011" for act in block["archive_acts"]):

@@ -139,6 +139,28 @@ class LocalRuleCorpusTests(unittest.TestCase):
         self.assertIn("не менее 40 процентов", new9["description"])
         self.assertEqual(new9["code_expression"], old9["code_expression"])
 
+    def test_tableware_editions_age_boundaries_and_specific_terminal_names(self):
+        def match(code, day, age=None, use=None, direction="import"):
+            rows = evaluate_local_rules(code, operation_date=day, direction=direction,
+                                        tableware_age=age, tableware_use=use)["matches"]
+            return {r["tableware_position"]: r for r in rows if r.get("tableware_position")}
+
+        old = match("7013491000", "2020-01-25")
+        amended = match("7013491000", "2020-01-26")
+        self.assertEqual(set(old), {"6"})
+        self.assertEqual(set(amended), {"6", "6¹"})
+        self.assertNotIn("ножи", old["6"]["description"])
+        self.assertIn("ножи", amended["6"]["description"])
+        self.assertIn("пластмассы", amended["6"]["description"])
+        self.assertEqual(amended["6¹"]["document_types"], ["сертификат соответствия"])
+        self.assertIn("из 8211", amended["6"]["code_expression"])
+        self.assertEqual(set(match("6912002500", "2026-12-01", "under_3", "child_food_ceramic")), {"6"})
+        self.assertEqual(set(match("6912002500", "2026-12-01", "over_3", "child_food_ceramic")), {"6¹"})
+        self.assertEqual(match("6911100000", "2026-12-01", "under_3", "child_food_ceramic"), {})
+        self.assertEqual(match("7013990000", "2026-12-01"), {})
+        self.assertEqual(match("6911100000", "2026-12-01", "adult", "adult_ceramic_food", "export"), {})
+        self.assertEqual(set(match("6911100000", "2026-12-01", "adult", "adult_ceramic_food")), {"48.1"})
+
     def test_empty_lookup_preserves_source_gaps(self):
         result = evaluate_local_rules("9999999999")
         self.assertEqual(result["matches"], [])

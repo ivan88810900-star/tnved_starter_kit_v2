@@ -19,7 +19,7 @@ CODE = r"(?:\d{10}|\d{9}|\d{6}|\d{4}(?: \d{2}(?: \d{3}(?: \d)?)?)?|\d{2})(?!\d)"
 SPAN = re.compile(r"(?<!\d)(" + CODE + r")(?:\s*[-–—]\s*(?:из\s*)?(" + CODE + r"))?")
 FAMILIES = {
     "tr": ("ТР ЕАЭС, СС и ДС", "Перечни одежды, мебели и игрушек. Применимость к конкретному изделию и последующие поправки проверяются отдельно."),
-    "rf_conformity": ("Национальные перечни РФ и ГОСТ", "Четыре позиции ПП № 2425. Области и обязательные пункты стандартов для остальных позиций не извлечены."),
+    "rf_conformity": ("Национальные перечни РФ и ГОСТ", "Семь позиций ПП № 2425. Области и обязательные пункты стандартов для остальных позиций не извлечены."),
     "sanitary": ("Санитарные меры и СГР", "Товарные строки исходного раздела II № 299. Изменения, более поздние ТР, исключения раздела III и записи реестра требуют сверки."),
     "crypto": ("Шифровальные средства и нотификации", "Раздел 2.19 исходного перечня. Нужны фактическая функция и применимая редакция приложения 9."),
     "radio": ("РЭС и ВЧУ", "Три позиции раздела 2.16. Для модели проверяются диапазон, режим и перечень исключений приложения 2 к положению."),
@@ -188,7 +188,7 @@ class CorpusBuilder:
                             raise ValueError(f"Неоднозначное исключение из графы примечаний: {note}")
                         row["excluded"].extend(intervals[0])
 
-    def apparel_amendments(self):
+    def conformity_amendments(self):
         # Base tables supply the unchanged columns. Amendment dates delimit the old wording.
         editions = [
             ("235-rus.zip", "eec235", "2019-12-24", "2020-01-26", "335/4893", "83f66445d8facf75c06634be60495f17f58eabe28b552798c200d478a6f53aaa"),
@@ -205,6 +205,7 @@ class CorpusBuilder:
         patch = zip_member(self.apparel_sources / "235-rus.zip", "Изменения.docx")
         with zipfile.ZipFile(io.BytesIO(patch)) as archive:
             root = ET.fromstring(archive.read("word/document.xml"))
+        self.child_tableware_amendment(root)
         descriptions = {}
         for paragraph in root.findall("./w:body/w:p", WORD):
             value = clean("".join(n.text or "" for n in paragraph.findall(".//w:t", WORD))).strip("«»;")
@@ -237,6 +238,33 @@ class CorpusBuilder:
                  swim["description"], swim["code_expression"], documents=swim["document_types"],
                  document_expression=swim["document_expression"], exceptions=swim["exceptions"] + ", кроме простыней купальных")
 
+    def child_tableware_amendment(self, root):
+        old = next(r for r in self.rules if r["edition_id"] == "child28.pdf" and "поз. 6," in r["locator"])
+        old["valid_to"] = "2020-01-25"
+        old["tableware_position"] = "6"
+        old["tableware_age"] = "under_3"
+        # Decision 235 replaces the name and inserts one code into item 6.
+        description = old["description"].replace("вилки,", "вилки, ножи,").replace(
+            "из бумаги и картона", "из бумаги, картона и пластмассы")
+        expression = old["code_expression"].replace("из 7615", "из 7615 из 8211")
+        if "ножи," not in description or "из 8211" not in expression or "картона и пластмассы" not in description:
+            raise ValueError("Основная строка 6 не согласуется с текстом поправки № 235.")
+        self.add("235-rus.zip", "tr", "Перечень № 28, раздел IV, поз. 6, № 235 п. 2 подп. в", description,
+                 expression, documents=old["document_types"], document_expression=old["document_expression"])
+        self.rules[-1].update(tableware_position="6", tableware_age="under_3")
+        table, = doc_tables(self.apparel_sources / "235-rus.zip", "Изменения.docx")
+        (desc, expr, doc), = table
+        raised = [t.text for run in root.findall(".//w:tbl/w:tr/w:tc/w:p/w:r", WORD)
+                  if any(v.get("{" + WORD["w"] + "}val") == "superscript" for v in run.findall("w:rPr/w:vertAlign", WORD))
+                  for t in run.findall("w:t", WORD)]
+        if "1" not in raised or not desc.startswith("«61.") or "старше 3 лет" not in desc:
+            raise ValueError("Не подтверждены надстрочная нумерация и возраст новой позиции 6¹.")
+        desc = "6¹." + desc.removeprefix("«61.")
+        doc = doc.rstrip("»;")
+        self.add("235-rus.zip", "tr", "Перечень № 28, раздел IV, поз. 6¹, № 235 п. 2 подп. г", desc,
+                 expr, documents=[doc], document_expression=doc)
+        self.rules[-1].update(tableware_position="6¹", tableware_age="over_3")
+
     def apparel_facts(self):
         # These selectors describe the facts explicitly stated in a cited import-list row.
         # Ages record completed months. At the exact threshold no route is selected.
@@ -256,7 +284,7 @@ class CorpusBuilder:
                  22: ("outerwear", ["second"]), 39: ("footwear", [])}
         for r in self.rules:
             edition = r["edition_id"]
-            if edition in {"child28.pdf", "235-rus.zip"}:
+            if edition in {"child28.pdf", "235-rus.zip"} and not r.get("tableware_position"):
                 number = int(r["description"].split(".")[0])
                 if number in child:
                     kind, layer, lo, hi = child[number]
@@ -385,15 +413,21 @@ class CorpusBuilder:
             ("3.1", 221, "Хозяйственная посуда из коррозионностойкой стали для взрослых", "7323 93 000 0"),
             ("4.1", 221, "Столовые приборы и кухонные принадлежности из коррозионностойкой стали, кроме изделий для детей", "7323 93 000 0 или из группы 82"),
             ("47.1", 407, "Хозяйственная посуда из бесцветного жаростойкого стекла либо из ситаллов", "из 7013"),
+            ("48.1", 408, "Посуда керамическая (фарфоровая, полуфарфоровая, фаянсовая, майоликовая) для взрослых", "из 6911 из 6912 00"),
+            ("48.2", 411, "Изделия художественно-декоративные, подарочные и сувенирные керамические, применяемые для пищевых продуктов (вазы для пищевых продуктов, наборы для напитков, чайные, свадебные)", "из 6911 из 6912 00 из 6913 из 6914"),
+            ("48.3", 414, "Посуда художественная керамическая, применяемая для пищевых продуктов, стопки (стаканы) (для взрослых)", "из 6911 из 6912 00 из 6914"),
         ]
+        self.editions["rf642.pdf"]["label"] = "Семь строк перечня декларирования в редакции ПП № 642, с учётом изменений № 63"
         for pos, page, desc, expr in household:
             self.add("rf642.pdf", "rf_conformity", f"ПП РФ № 642, поз. {pos}, PDF с. {page}, сноска 2 с. 670–671",
                      desc, expr, documents=["декларация о соответствии"], direction="market", conditions="Сноска 2 требует протокол аккредитованной лаборатории.")
+            if pos in {"47.1", "48.1", "48.2", "48.3"}:
+                self.rules[-1].update(tableware_position=pos, source_page=page)
 
     def build(self):
         self.conformity()
         self.child_goods()
-        self.apparel_amendments()
+        self.conformity_amendments()
         self.apparel_facts()
         self.sanitary()
         self.border_tables("vet.pdf", "vet")
