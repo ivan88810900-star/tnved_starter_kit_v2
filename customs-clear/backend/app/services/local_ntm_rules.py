@@ -495,7 +495,8 @@ def _vehicle_review(code, matches, direction, operation, kind, context):
         locator = "ТР ТС 018/2011, пп. 8, 81–83, 94; приложение 1, таблица 4, поз. 19"
     routes.append({"rule_id": row["id"], "label": label, "condition": condition, "locator": row["locator"],
                    "source_url": row["source_url"], "regulation_url": _VEHICLE_REGULATION, "regulation_locator": locator,
-                   "amendment_url": _VEHICLE_AMENDMENT})
+                   "amendment_url": _VEHICLE_AMENDMENT,
+                   "amendment_locator": "Решение Совета ЕЭК от 13.03.2026 № 37, п. 1 подп. «а»–«д», пп. 2–3"})
     review["status"] = "CONDITIONAL_ROUTE"
     return review
 

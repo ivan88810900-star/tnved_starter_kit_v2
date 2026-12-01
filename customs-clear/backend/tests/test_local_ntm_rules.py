@@ -11,6 +11,7 @@ class LocalRuleCorpusTests(unittest.TestCase):
             return evaluate_local_rules(code, **(args | extra))["vehicle_review"]
 
         self.assertIn("ОТТС", review()["routes"][0]["label"])
+        self.assertIn("Решение Совета ЕЭК от 13.03.2026 № 37", review()["routes"][0]["amendment_locator"])
         single = review(context="single")
         self.assertIn("СБКТС", single["routes"][0]["label"])
         self.assertIn("личного имущества", " ".join(single["limitations"]))
