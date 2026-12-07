@@ -84,14 +84,16 @@ def create_app():
     catalog = create_recovery_app(catalog_path, PINS["catalog"], Path(os.environ["TNVED_RECOVERY_FRONTEND"]))
     rate_parts = verified_rate_parts(data)
     displays = {}
+    recipient_notes = {}
     if any(os.environ.get("TARIFF_PILOT_REVIEWED_" + key) for key in ("MANIFEST", "SHA256", "DIRECTORY")):
-        from .services.local_ett_manifest import load_display_manifest, load_reviewed_packages
+        from .services.local_ett_manifest import load_display_manifest, load_recipient_notes, load_reviewed_packages
 
         manifest = Path(os.environ["TARIFF_PILOT_REVIEWED_MANIFEST"])
         fingerprint = os.environ["TARIFF_PILOT_REVIEWED_SHA256"]
         directory = Path(os.environ["TARIFF_PILOT_REVIEWED_DIRECTORY"]).resolve(strict=True)
         chapters = load_reviewed_packages(manifest, fingerprint, directory)
         displays = load_display_manifest(manifest, fingerprint)
+        recipient_notes = load_recipient_notes(manifest, fingerprint)
         for chapter, item in chapters.items():
             if chapter in rate_parts:
                 raise ValueError("duplicate chapter in reviewed manifest")
@@ -165,9 +167,11 @@ def create_app():
                         raise ValueError("Display entry differs from the source row")
                     row["display"] = {"text": style["display"], "note": style["marker"] or "",
                                       "limitation": style["limitation"], "unit": style.get("display_unit", style["unit"])}
+                notes = (doc["notes"] if doc is not None else []) + recipient_notes.get(row["pdf_sha256"], [])
+                if notes or doc is not None:
                     row["source_notes"] = [
                         {key: note[key] for key in ("label", "page", "scope", "limitation", "source_url", "source_pdf_sha256") if key in note}
-                        for note in doc["notes"] if note["scope"] != "code_prefixes"
+                        for note in notes if note["scope"] != "code_prefixes"
                         or any(code.startswith(prefix) for prefix in note["prefixes"])
                     ]
                 return {"rate": row}
