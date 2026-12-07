@@ -15,7 +15,7 @@ import tempfile
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.services.local_ett_manifest import load_display_manifest, load_reviewed_packages
+from app.services.local_ett_manifest import load_display_manifest, load_recipient_notes, load_reviewed_packages
 
 NUMBERED = re.compile(r"^\s*(\d{1,2})\.\s+")
 DIGIT_MARKER = re.compile(r"\d{1,2}[А-ЯA-Z]?\)")
@@ -149,17 +149,23 @@ def inline_description_kind(word, left, baseline_delta):
     return None
 
 
-def volume_exponent(glyph, characters):
-    """Recognize only a raised 3 attached to the full-size printed letters см."""
-    if glyph["text"] != "3":
-        return False
-    def adjacent(left, right):
-        return -.5 <= right["x0"] - left["x1"] <= 1
-    return any(m["text"] == "м" and m["size"] >= 10 and adjacent(m, glyph) and
-               2 < m["bottom"] - glyph["bottom"] < 9 and
-               any(c["text"] == "с" and c["size"] >= 10 and adjacent(c, m) and
-                   abs(c["bottom"] - m["bottom"]) < .3 for c in characters)
-               for m in characters)
+def printed_unit_power(glyph, characters):
+    """Return a measurement unit only for an exponent physically attached to its letters."""
+    if glyph["text"] not in {"2", "3"}:
+        return None
+    for m in characters:
+        if not (m["text"] == "м" and m["size"] >= 10 and
+                -.5 <= glyph["x0"] - m["x1"] <= 1 and
+                2 < m["bottom"] - glyph["bottom"] < 9):
+            continue
+        immediately_before = [c["text"] for c in characters if c["size"] >= 10
+                              and -.5 <= m["x0"] - c["x1"] <= 1
+                              and abs(c["bottom"] - m["bottom"]) < .3 and c["text"].isalpha()]
+        if glyph["text"] == "3" and immediately_before == ["с"]:
+            return "см³"
+        if glyph["text"] == "2" and not immediately_before:
+            return "м²"
+    return None
 
 
 def branch_references(catalog, ch, pdf_hash):
@@ -210,8 +216,9 @@ def checked_print_columns(pdf, chapter_rows, reviewed_rates=None, branches=None)
             exponents = []
             printed_marks = defaultdict(list)
             for c in rate:
-                if c["size"] < 10 and volume_exponent(c, rate):
-                    exponents.append((round(c["bottom"], 1), round(c["x0"], 2)))
+                unit = printed_unit_power(c, rate) if c["size"] < 10 else None
+                if unit:
+                    exponents.append((round(c["bottom"], 1), round(c["x0"], 2), unit))
                 elif c["size"] < 10:
                     printed_marks[round(c["bottom"], 1)].append(c)
             actual_marks = [(y, "".join(c["text"] for c in sorted(group, key=lambda x: x["x0"])))
@@ -223,15 +230,16 @@ def checked_print_columns(pdf, chapter_rows, reviewed_rates=None, branches=None)
                     marker = reviewed_rates[code]["marker"]
                     fragments = [f for f in raw["duty_fragments"] if f["page"] == page.page_number and f["size"] < 10]
                     for f in fragments:
-                        if f["text"] == "3":
-                            require("см³" in reviewed_rates[code]["display"], "Missing cubic-centimetre rate denominator")
-                            expected_exponents.append((f["baseline"], f["x"]))
+                        unit = {"2": "м²", "3": "см³"}.get(f["text"])
+                        if unit:
+                            require(unit in reviewed_rates[code]["display"], "Missing printed rate denominator")
+                            expected_exponents.append((f["baseline"], f["x"], unit))
                     if marker and raw["page"] == page.page_number:
                         evidence = [f for f in fragments if f["text"] == marker]
                         require(len(evidence) == 1 and evidence[0]["text"] == marker,
                                 "Reviewed reference differs from the retained fee cell")
                         expected_marks.append((evidence[0]["baseline"], marker))
-            require(sorted(exponents) == sorted(expected_exponents), "Unbound cubic-centimetre exponent")
+            require(sorted(exponents) == sorted(expected_exponents), "Unbound rate-unit exponent")
             require(actual_marks == sorted(expected_marks), "Unbound or changed duty-column reference")
             raised = defaultdict(list)
             for c in lower:
@@ -653,9 +661,33 @@ def build(project, out, policy_path, poppler):
                             "visible_notes":len(notes),"printed_notes":len(inventory),"description_markers":description_marks,
                             "rate_markers":sum(bool(v["marker"]) for v in forms.values()),"units":dict(Counter(x["unit"] for x in forms.values()))})
         supplements = {}
-        require(set(p.get("external_notes", {})) <= set(chapters), "Unknown cross-reference chapter")
+        recipient_chapters = p.get("separate_note_recipients", [])
+        require(set(recipient_chapters) <= set(p.get("external_notes", {})), "No notes for declared recipient")
+        require(set(p.get("external_notes", {})) <= set(chapters) | set(recipient_chapters), "Unknown cross-reference chapter")
+        # The sources' published notes can also apply to existing immutable legacy packages.
+        # Preserve their prior notes, even when the current policy only adds other chapters.
+        inherited = load_recipient_notes(previous, p["base_manifest_sha256"])
+        recipient_overlay = {ch: {"pdf_sha256":row["source"]["sha256"], "notes":inherited[row["source"]["sha256"]]}
+                             for ch,row in current.items() if row["source"]["sha256"] in inherited}
+        require(len(recipient_overlay) == len(inherited), "Previous note recipient disappeared")
         for ch in p.get("external_notes", {}):
             if ch in p["chapters"]:
+                continue
+            if ch in recipient_chapters:
+                refs, _ = external_notes(ch, p, docs)
+                target = current[ch]
+                require(catalog is not None, "Missing pinned catalog for legacy note recipient")
+                with closing(sqlite3.connect(catalog.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+                    codes = [r[0] for r in db.execute(
+                        "select n.code from recovery_navigation n join recovery_sources s on n.source_id=s.id "
+                        "where n.chapter=? and length(n.code)=10 and s.sha256=?",
+                        (ch, target["source"]["sha256"]))]
+                require(len(codes) == target["expected_codes"] and all(any(code.startswith(prefix) for code in codes)
+                        for note in refs for prefix in note["prefixes"]), "Missing recipient note code")
+                entry = recipient_overlay.setdefault(ch, {"pdf_sha256":target["source"]["sha256"], "notes":[]})
+                for note in refs:
+                    require(note not in entry["notes"], "Duplicate supplemented legacy note")
+                    entry["notes"].append(note)
                 continue
             old = chapters[ch]
             chapters[ch] = supplement_notes(ch, old, displays[old["source"]["sha256"]], archives, p, docs)
@@ -663,9 +695,14 @@ def build(project, out, policy_path, poppler):
                                "added_note_count":len(p["external_notes"][ch])}
         display_sha = _write_json(stage/"display-manifest.json", {"schema_version":1,"sources":displays})
         manifest = {"schema_version":1,"chapters":chapters,"display":{"file":"display-manifest.json","sha256":display_sha}}
+        if recipient_overlay:
+            filename = "recipient-notes.json"
+            fingerprint = _write_json(stage/filename, {"schema_version":1,"chapters":recipient_overlay})
+            manifest["recipient_notes"] = {"file":filename,"sha256":fingerprint}
         sha = _write_json(stage/"reviewed-packages.json", manifest)
         load_reviewed_packages(stage/"reviewed-packages.json", sha, data)
         load_display_manifest(stage/"reviewed-packages.json", sha)
+        load_recipient_notes(stage/"reviewed-packages.json", sha)
         result = {"manifest_sha256":sha,"display_sha256":display_sha,"previous_sha256":p["base_manifest_sha256"],
                   "previous_display_sha256":old_manifest["display"]["sha256"], "chapters":summary,
                   "new_rows":sum(r["rows"] for r in summary),"combined_rows":sum(c["rows"] for c in chapters.values()),

@@ -4,8 +4,9 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from app.services.local_ett_manifest import load_reviewed_packages, load_display_manifest
+from app.services.local_ett_manifest import load_reviewed_packages, load_display_manifest, load_recipient_notes
 
 queue_path = Path(__file__).resolve().parents[1] / "scripts/ett_corpus_queue.py"
 spec = importlib.util.spec_from_file_location("ett_corpus_queue", queue_path)
@@ -35,6 +36,33 @@ class ManifestTests(unittest.TestCase):
     def package(self):
         return {"schema_version":1,"chapters":{"60":self.entry}}
 
+    def test_legacy_recipient_notes_are_bound_to_printed_lines(self):
+        manifest = self.package()
+        self.assertEqual(load_recipient_notes(self.doc, self.write(manifest)), {})
+        file = self.root / "recipient-notes.json"
+        line = {"page":1, "page_line":2, "text":"Legacy destination."}
+        key = "chapter.60.ordinary.1"
+        original = {"scope_key":key, "source_lines":[line], "source_pdf_sha256":self.source_sha}
+        source = {self.source_sha:{"chapter":"60", "source_url":self.url, "notes":[original]}}
+        recipient = "d" * 64
+        note = {"scope_key":key, "scope":"code_prefixes", "prefixes":["4810"], "source_pdf_sha256":self.source_sha,
+                "page":1, "last_page":1, "source_url":self.url+"#page=1", "source_lines":[line]}
+        def load():
+            note["source_text_sha256"] = hashlib.sha256((json.dumps(note["source_lines"], ensure_ascii=False,
+                                                                   indent=2)+"\n").encode()).hexdigest()
+            queue.write_json(file, {"schema_version":1,"chapters":{"48":{"pdf_sha256":recipient,"notes":[note]}}})
+            manifest["recipient_notes"] = {"file":file.name,"sha256":queue.file_sha(file)}
+            with patch("app.services.local_ett_manifest.load_display_manifest",return_value=source):
+                return load_recipient_notes(self.doc, self.write(manifest))
+        self.assertEqual(load(), {recipient:[note]})
+        note["prefixes"] = ["4701"]
+        with self.assertRaisesRegex(ValueError, "recipient note scope"):
+            load()
+        note["prefixes"] = ["4810"]
+        note["source_lines"] = [{**line, "text":"Wrong clause from another article."}]
+        with self.assertRaisesRegex(ValueError, "absent from its printed source"):
+            load()
+
     def test_description_indices_need_a_geometric_attachment(self):
         path = queue_path.with_name("ett_reviewed_corpus_package.py")
         spec = importlib.util.spec_from_file_location("ett_reviewed_corpus_package", path)
@@ -53,10 +81,13 @@ class ManifestTests(unittest.TestCase):
         glyph = {"text":"3", "x0":12, "x1":16, "bottom":20, "size":8}
         letters = [{"text":"с", "x0":0, "x1":6, "bottom":25, "size":13},
                    {"text":"м", "x0":6, "x1":12, "bottom":25, "size":13}]
-        self.assertTrue(packager.volume_exponent(glyph, letters))
-        self.assertFalse(packager.volume_exponent({**glyph, "bottom":25}, letters))
-        self.assertFalse(packager.volume_exponent(glyph, letters[1:]))
-        self.assertFalse(packager.volume_exponent({**glyph, "text":"2"}, letters))
+        self.assertEqual(packager.printed_unit_power(glyph, letters), "см³")
+        square = {**glyph, "text": "2"}
+        self.assertEqual(packager.printed_unit_power(square, letters[1:]), "м²")
+        self.assertIsNone(packager.printed_unit_power({**square, "bottom":25}, letters[1:]))
+        self.assertFalse(packager.printed_unit_power({**glyph, "bottom":25}, letters))
+        self.assertFalse(packager.printed_unit_power(glyph, letters[1:]))
+        self.assertFalse(packager.printed_unit_power({**glyph, "text":"2"}, letters))
         rows = [{"text":"Дополнительное примечание:"}, {"text":"1. Отдельный пункт."}]
         self.assertEqual(packager.note_groups(rows)[0]["group"], "additional")
 

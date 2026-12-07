@@ -151,6 +151,49 @@ def load_display_manifest(manifest_path, expected_sha256):
 
 
 
+def load_recipient_notes(manifest_path, expected_sha256):
+    """Read optional notes for other source PDFs without replacing a recipient's tariff package."""
+    path = Path(manifest_path)
+    manifest = _load(path, expected_sha256)
+    ref = manifest.get("recipient_notes")
+    if ref is None:
+        return {}
+    payload = _load(_file(path.parent, ref["file"], ".json"), ref["sha256"])
+    displays = load_display_manifest(path, expected_sha256)
+    recipients = {}
+    for chapter, entry in payload["chapters"].items():
+        if not _CHAPTER.fullmatch(chapter) or chapter == "77" or not entry["notes"]:
+            raise ValueError("Invalid ETT note recipient")
+        recipient = _digest(entry["pdf_sha256"])
+        if recipient in recipients:
+            raise ValueError("Repeated ETT note recipient")
+        if chapter in manifest["chapters"] and recipient != manifest["chapters"][chapter]["source"]["sha256"]:
+            raise ValueError("Mismatched ETT recipient PDF")
+        notes = []
+        for note in entry["notes"]:
+            origin = displays.get(_digest(note["source_pdf_sha256"]))
+            prefixes = note["prefixes"]
+            if (not origin or origin["chapter"] == chapter or note["scope"] != "code_prefixes"
+                    or not prefixes or any(not re.fullmatch(chapter + r"[0-9]{0,8}", p) for p in prefixes)):
+                raise ValueError("Invalid ETT recipient note scope")
+            lines = note["source_lines"]
+            raw = (json.dumps(lines, ensure_ascii=False, indent=2) + "\n").encode()
+            if (not lines or hashlib.sha256(raw).hexdigest() != _digest(note["source_text_sha256"])
+                    or note["page"] != lines[0]["page"] or note["last_page"] != lines[-1]["page"]
+                    or note["source_url"] != origin["source_url"] + "#page=" + str(note["page"])):
+                raise ValueError("Changed ETT recipient note source")
+            if not any(source.get("scope_key") == note["scope_key"]
+                       and any(source["source_lines"][i:i+len(lines)] == lines
+                               for i in range(len(source["source_lines"])-len(lines)+1))
+                       for source in origin["notes"] if source.get("source_pdf_sha256") == note["source_pdf_sha256"]):
+                raise ValueError("Recipient note is absent from its printed source")
+            if note in notes:
+                raise ValueError("Duplicate ETT recipient note")
+            notes.append(note)
+        recipients[recipient] = notes
+    return recipients
+
+
 def _write_new(path, data):
     """Keep an existing reviewed candidate immutable on accidental reruns."""
     if path.exists():
