@@ -13,7 +13,7 @@ type SavedPage = { items: { draft_id: string; first_description: string; line_co
 type Match = { code: string; label: string; path: string[]; evidence?: string[]; selectable?: boolean;
   source?: { url: string; page: number; sha256: string } | null };
 type Preview = { lines: (Choice & { line: number })[]; next_offset: number | null };
-type Choice = { chapter_notes_url?: string | null; product_question?: string | null; notice?: string; candidates: Match[]; question: { kind?: string; text: string; explanation?: string; options: { value: string; label: string }[] } | null; limited: boolean; selected_code: string | null };
+type Choice = { chapter_notes_label?: string | null; chapter_notes_url?: string | null; product_question?: string | null; notice?: string; candidates: Match[]; question: { kind?: string; text: string; explanation?: string; options: { value: string; label: string }[] } | null; limited: boolean; selected_code: string | null };
 
 function errorText(error: unknown) {
   const detail = isAxiosError(error) && error.response?.data?.detail;
@@ -88,7 +88,7 @@ function InvoiceLine({ draftId, item, preview, onSaved }: { draftId: string; ite
         <button className="cc-btn-secondary" disabled={busy || !clarification.trim() || clarification.trim() === submitted}>Применить уточнение</button>
       </form>}
       {choices.chapter_notes_url?.startsWith('https://eec.eaeunion.org/') && <a href={choices.chapter_notes_url}
-        className="underline" target="_blank" rel="noopener noreferrer">Группа 20 · примечания 2 и 3, стр. 2–3</a>}
+        className="underline" target="_blank" rel="noopener noreferrer">{choices.chapter_notes_label || "Примечания к позиции"}</a>}
       {clarification.trim() === submitted && choices.question && <fieldset disabled={busy}>
         <legend className="font-medium">{choices.question.text}</legend>
         {choices.question.kind === 'unresolved_use' && <button type="button" className="cc-btn-secondary" onClick={() => void save(null)}>Сохранить без выбранного кода</button>}

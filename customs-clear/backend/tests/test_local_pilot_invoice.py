@@ -90,6 +90,32 @@ class LocalInvoiceTests(unittest.TestCase):
         login_viewer(self.client)
         self.assertEqual(self.client.get(line + "/handoff", params=params).status_code, 403)
 
+    def test_sugar_quote_binding_matches_its_own_confirmed_net_kilograms(self):
+        login_declarant(self.client)
+        code = "1701121009"
+        self.enterContext(patch.object(SmallCatalog, "rows", [row(code, "coded", ["Сахар свекловичный"])]))
+        book = Workbook()
+        book.active.append(["Описание", "Количество", "Единица"])
+        for amount, unit in [(7.5, "кг"), (7.5, "шт"), (8, "кг")]:
+            book.active.append(["Сахар свекловичный", amount, unit])
+        data = io.BytesIO()
+        book.save(data)
+        draft = self.client.post(self.base + "/upload", files={"file": ("sugar.xlsx", data.getvalue())}).json()
+        lines = self.base + "/" + draft["draft_id"] + "/lines/"
+        inputs = {"hs_code": code, "customs_value": 500, "operation_date":"2026-12-07", "fx_date":"2026-12-07",
+                  "manual_fx":{"USD":80}, "sugar_preview":{"net_kg":7.5, "polarization":98, "product_confirmed":True}}
+        body = {"inputs":inputs, "measure_source":"invoice"}
+        for n in range(1,4):
+            path = lines + str(n)
+            self.assertEqual(self.client.post(path+"/quote-binding",json=body).status_code,409)
+            self.client.put(path+"/choice",json={"code":code}).raise_for_status()
+            self.assertEqual(self.client.post(path+"/quote-binding",json=body).status_code,200 if n==1 else 422)
+            manual = self.client.post(path+"/quote-binding",json={**body,"measure_source":"manual"})
+            manual.raise_for_status()
+            self.assertEqual(self.client.post(path+"/quote-binding",json={**body,"measure_source":"unused"}).status_code,422)
+        changed = {**inputs, "sugar_preview":{**inputs["sugar_preview"], "net_kg":7.499}}
+        self.assertEqual(self.client.post(lines+"1/quote-binding",json={**body,"inputs":changed}).status_code,422)
+
     def test_quote_binding_checks_selected_row_draft_user_and_actual_measure(self):
         login_declarant(self.client)
         book = Workbook()

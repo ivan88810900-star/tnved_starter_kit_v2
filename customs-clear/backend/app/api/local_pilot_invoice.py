@@ -141,14 +141,19 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
     def bind_quote(draft_id: str, line: int, body: InvoiceQuoteBinding, response: Response, owner: str = owner_dep):
         inputs = body.inputs
         item, reference = checked_line(owner, draft_id, line, inputs.hs_code)
-        if bool(inputs.formula) != (body.measure_source != "unused"):
+        sugar = inputs.sugar_preview
+        if bool(inputs.formula or sugar) != (body.measure_source != "unused"):
             raise HTTPException(422, "Сверьте источник количества и форму ставки.")
         if body.measure_source == "invoice":
             units = {"шт": "pcs", "шт.": "pcs", "pcs": "pcs", "кг": "kg", "kg": "kg", "т": "t", "t": "t",
                      "л": "l", "l": "l", "м2": "m2", "м²": "m2", "m2": "m2", "м3": "m3", "м³": "m3", "m3": "m3"}
-            quantity = inputs.net_weight_kg if inputs.formula.unit == "kg" else inputs.extra_quantity
+            unit = "kg" if sugar else inputs.formula.unit
+            if sugar:
+                quantity = sugar.net_kg
+            else:
+                quantity = inputs.net_weight_kg if unit == "kg" else inputs.extra_quantity
             if (item["quantity_confirmed_source"] != 1 or not quantity or quantity != item["quantity"]
-                    or units.get(item["unit"].strip().lower()) != inputs.formula.unit):
+                    or units.get(item["unit"].strip().lower()) != unit):
                 raise HTTPException(422, "Единица или количество расходятся с исходной строкой инвойса.")
         proof = _proof(["tariff.invoice.quote.v1", reference, body.measure_source, inputs.model_dump(mode="json", exclude_unset=True)])
         if body.proof is not None and not hmac.compare_digest(proof, body.proof):
@@ -202,7 +207,10 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
             question["explanation"] = "Торговое название подходит к нескольким позициям. Сверьте назначение и материалы с описанием изготовителя."
         notes = index.food_notes_source if index and (notice == _FOOD_PREPARATION or any(
             row["code"].startswith("2008") for row in candidates)) else None
-        return {"candidates": page, "chapter_notes_url": notes, "question": question, "limited": limited or len(candidates) > page_size,
+        note_label = "Группа 20 · примечания 2 и 3, стр. 2–3" if notes else None
+        if index and notice in index.textile_sources:
+            notes, note_label = index.textile_sources[notice]
+        return {"chapter_notes_label": note_label, "candidates": page, "chapter_notes_url": notes, "question": question, "limited": limited or len(candidates) > page_size,
                 "selected_code": item["selected_code"], "product_question": notice if notice in PRODUCT_QUESTIONS else None,
                 "notice": None if notice in PRODUCT_QUESTIONS else notice}
 

@@ -259,6 +259,95 @@ def _dairy_branch(rows, level, fat, size, sugar, child):
     return [row for group in branches for row in _dairy_branch(group, level+1, fat, size, sugar, child)]
 
 
+_CURTAIN_SUBJECT = re.compile(r"\b(?:штор[ауы]?|портьер[ауы]?|занавес[ьи])\b")
+_CLOTH_SUBJECT = re.compile(r"\b(?:ткань|ткани|полотно|материал)\b")
+_TEXTILE_FORM = "Что поставляется: готовая внутренняя штора или ткань для её изготовления? Укажите обработку краёв, способ изготовления и состав."
+_TEXTILE_ROLL = "Укажите ширину, наличие покрытия, вид и прочность нитей, массовую долю нетекстурированных полиэфирных комплексных нитей и отделку ткани."
+_TEXTILE_COAT = "Укажите текстильную основу, полимер, пропитку или покрытие, видимость и стороны покрытия. Сверьте изгиб и исключения в примечании 2 к группе 59."
+_TEXTILE_NOTES = {
+    _TEXTILE_FORM: ("50", "bbf3618a251f6f77ba04ae264c655f195650c8fe1935c7a891e3a16738c89b96", 5, "Раздел XI · готовые изделия, примечание 7"),
+    _TEXTILE_COAT: ("59", "9515bd420c1a050cbe436401d46c59e9e986ce2869af75ff3d917ebb46f9b0d4", 1, "Группа 59 · покрытие, примечания 1–3"),
+}
+
+
+def _cloth_subject(description):
+    # The article shipped is distinct from the fabric used in it or the
+    # article to be sewn from a roll. Ignore governed material/use mentions.
+    subject = re.split(r"\b(?:из|для|к|под|на)\s+", description, maxsplit=1)[0]
+    if re.search(r"\b(?:карниз|крюч|кольц|крепеж|фурнитур|образец|детал|пробник|пленк|чехол)", subject):
+        return None
+    if _CURTAIN_SUBJECT.search(subject):
+        return "curtain"
+    if _CLOTH_SUBJECT.search(subject):
+        return "cloth"
+    return None
+
+
+def _curtain_rows(rows, text):
+    made = (re.search(r"\bготов[а-я]*\b", text) and
+            re.search(r"подшит|подрублен|с подогнут|готов[а-я]* к навешиванию", text))
+    if not (made and "внутренн" in text) or re.search(r"не готов|не подшит|наружн|требу[а-я]* (?:пошива|обработки)|в рулоне|без подшив", text):
+        return []
+    methods = [pattern for pattern in (r"\bткан(?:ая|ые|ое)\b", r"\bнеткан", r"\bтрикотаж") if re.search(pattern,text)]
+    if len(methods) != 1 or re.search(r"\b(?:не|без|кроме)\b|смес|фурнитур|детал|карниз|жалюзи|рулонн",text):
+        return []
+    composition = re.findall(r"(?<![\d,.])(\d+(?:[.,]\d+)?)\s*%\s*(?:массы\s+)?(полиэстер|полиэфир|полиамид|хлоп)",text)
+    if len(composition) != 1 or Decimal(composition[0][0].replace(",",".")) != 100:
+        return []
+    synthetic = not composition[0][1].startswith("хлоп")
+    knit = methods[0] == r"\bтрикотаж"
+    nonwoven = methods[0] == r"\bнеткан"
+    result = []
+    for row in rows:
+        path = [s.lower().strip(":") for s in row["path"]]
+        if len(path) < 5 or ("трикотажные" in path[3]) != knit:
+            continue
+        if synthetic != ("из синтетических нитей" in path) or (not synthetic and not knit and "из хлопчатобумажной пряжи" not in path):
+            continue
+        if (path[-1] == "из нетканых материалов") == nonwoven:
+            result.append(row)
+    return result
+
+
+def _roll_rows(rows, text):
+    # These facts anchor the residual woven-fabric branch and distinguish
+    # cloth dyed after weaving from cloth woven with yarns of different colours.
+    widths = re.findall(r"\bширин[а-я]*\s+(\d+(?:[.,]\d+)?)\s*см\b", text)
+    shares = re.findall(r"(?<![\d,.])(\d+(?:[.,]\d+)?)\s*(?:мас\.?\s*)?%\s*нетекстурированн[а-я]+\s+полиэфирн[а-я]+\s+комплексн[а-я]+\s+нит",text)
+    if (len(widths) != 1 or Decimal(widths[0].replace(",",".")) <= 30 or len(shares) != 1 or
+            not 85 <= Decimal(shares[0].replace(",",".")) <= 100 or "без покрытия" not in text or
+            not re.search(r"\bобычн[а-я]* (?:прочност|нит)",text) or
+            re.search(r"высокопрочн|высок[а-я]* прочност|плоск[а-я]* нит|склеен|штапель|кордн|трикотаж|неткан|крепов|двухслойн|(?:с|под) покрытием|пропитан|\bне\s|\b(?:менее|более|около|от|до)\s+\d|[<>±–]",text)):
+        return []
+    finishes = [leaf for pattern,leaf in [(r"окраш[а-я]* (?:после ткачества|в полотне)", "окрашенные"),
+                                           (r"из нитей различных цветов", "из нитей различных цветов"),
+                                           (r"\b(?:неотбелен|отбелен)","неотбеленные или отбеленные"),
+                                           (r"\b(?:напечатан|набивн)", "напечатанные")] if re.search(pattern,text)]
+    if len(finishes) != 1:
+        return []
+    return [r for r in rows if r["label"].casefold() == finishes[0] and
+            any("85 мас.% или более нетекстурированных полиэфирных нитей" in level.casefold() for level in r["path"])]
+
+
+def _coated_rows(rows, text):
+    # Chapter 59, note 2(a). Only an ordinary woven base with a visible,
+    # continuous single-sided coating is addressed here. Lamination and
+    # concealed or discontinuous treatments require their own facts.
+    required = (r"\bткан[а-я]* основ",r"\bсплошн",r"\bвидим",r"\bодносторонн",
+                r"\bпокрыти",r"\bне кордн",r"\bгибк[а-я]* (?:на|вокруг) цилиндр[а-я]* (?:диаметром )?7 мм",
+                r"\bбез стежки")
+    temperatures = re.findall(r"\bпри\s+([+-]?\d+(?:[.,]\d+)?)\s*°\s*[сc]\b", text)
+    if not all(re.search(p,text) for p in required) or len(temperatures) != 1 or not 15 <= Decimal(temperatures[0].replace(",",".")) <= 30:
+        return []
+    if re.search(r"невидим|не вид|только по цвету|двусторон|двух сторон|обеих сторон|с обеих|частич|рисун|армир|полностью заделан|пропитан|порист|стеган|дублирован|негибк|не гибк|не сгиб|не гнет|ломается|с изломом|растрескив", text):
+        return []
+    if not re.search(r"\bполиуретан",text) or re.search(r"поливинил|пвх|полипропилен|полиэтилен|резин|без полиуретана|исключая полиуретан|кроме полиуретана",text):
+        return []
+    return [r for r in rows if r["label"].casefold() == "с покрытием или дублированные" and
+            any(s.casefold().strip(":") == "полиуретаном" for s in r["path"])]
+
+
+
 class CatalogCandidateIndex:
     """A process-local posting list derived solely from terminal nodes of the pinned SQLite."""
 
@@ -326,6 +415,11 @@ class CatalogCandidateIndex:
                     and "в порошке" in r["path"][2].lower()],
             "frozen": [r for r in self.rows if r["code"].startswith("2105")],
         }
+        self.textile_paths = {
+            heading: [r for r in self.rows if r["code"].startswith(heading)]
+            for heading in ("6303", "5407", "5903")
+        }
+        self.textile_sources = {}
         self._index_fruit()
         self.vocabulary = sorted(self.postings)
         self.aliases = {}
@@ -360,6 +454,10 @@ class CatalogCandidateIndex:
                          for code, _, _, page, url, digest, *_ in records if page and url and digest}
         index.food_notes_source = next((v["url"] + "#page=2" for code, v in index.sources.items()
                                         if code.startswith("2008") and v["sha256"] == _FOOD_NOTE_SHA), None)
+        for question, (chapter, checksum, page, title) in _TEXTILE_NOTES.items():
+            original = next((s for c, s in index.sources.items() if c.startswith(chapter) and s["sha256"] == checksum), None)
+            if original:
+                index.textile_sources[question] = (original["url"] + f"#page={page}", title)
         siblings = defaultdict(list)
         for code, label, _, _, _, _, parent_id, child_count in records:
             if child_count == 2:
@@ -475,6 +573,26 @@ class CatalogCandidateIndex:
                     self.fruit_families[name].add("цитрусов")
             if names and states:
                 self.fruit_paths.append((row, names, states))
+
+    def textile_candidates(self, description, clarification):
+        original = _normalize_title(description)
+        text = _normalize_title(description + " " + clarification)
+        subject = _cloth_subject(original)
+        if subject == "curtain":
+            rows, question = _curtain_rows(self.textile_paths["6303"], text), _TEXTILE_FORM
+        elif subject == "cloth":
+            if re.search(r"покрыти|полиуретан|ламинир|пропит", text.replace("без покрытия", "")):
+                rows, question = _coated_rows(self.textile_paths["5903"], text), _TEXTILE_COAT
+            elif re.search(r"декоративн|для штор|нетекстурирован|полиэфир|полиэстер", text) and not re.search(r"хлопчатобумажн|хлопков", original):
+                rows, question = _roll_rows(self.textile_paths["5407"], text), _TEXTILE_ROLL
+            else:
+                return None
+        else:
+            return None
+        if len(rows) != 1:
+            return [], question
+        row = rows[0]
+        return [{**row, "needs_branch": True, "evidence": [description, clarification]}], None
 
     def dairy_candidates(self, description, clarification):
         original = _normalize_title(description)
