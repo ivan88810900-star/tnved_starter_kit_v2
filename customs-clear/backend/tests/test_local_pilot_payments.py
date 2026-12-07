@@ -294,7 +294,7 @@ class LocalQuoteInputTests(unittest.TestCase):
         label = "250 долларов США за 1000 кг"
         raw = {"pdf_sha256":"dfd21c0be4bad3d6306a8298a20ad4ff6df4f4a207bbae82236a89772136ea36",
                "source_url":"https://eec.eaeunion.org/comission/department/catr/ett/ru.2022/ru.17_2022_08.03.2026.pdf",
-               "page_number":2,"legal_status":"UNVERIFIED","original_duty_text":label.replace(" США","\\nСША"),
+               "page_number":2,"legal_status":"UNVERIFIED","original_duty_text":label.replace(" США","\nСША"),
                "display":{"text":label,"unit":"–","note":"","limitation":None}}
         for code,date in [("1701121001","2026-01-01"),("1701121001",day),("1701121009","2026-07-01"),("1701121009","2026-12-31")]:
             req = LocalQuoteRequest(**{**data,"hs_code":code,"operation_date":date,"fx_date":date})

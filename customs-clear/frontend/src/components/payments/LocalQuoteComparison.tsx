@@ -49,7 +49,7 @@ const origins: Record<MeasureSource, string> = {invoice:'Подтвержден�
 const statuses: Record<string, string> = {applied:'Рассчитано', manual_override:'Вручную', not_applicable:'Не применяется', manual_review_required:'Ручная проверка', unknown:'Не определено', not_configured:'Нет данных', embargo:'Эмбарго'};
 const money = (v: number | null | undefined) => v == null ? 'Не определено' : v.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₽';
 const object = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
-const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const optionalMoney = (v: unknown) => v === null || finite(v);
 
 function parseReceipt(value: unknown): Receipt {
