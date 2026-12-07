@@ -17,6 +17,10 @@ class LocalRuleCorpusTests(unittest.TestCase):
         route = curtain["curtain_review"]["routes"][0]
         self.assertIn("поз. 4", route["locator"])
         self.assertIn("2д для партии", route["condition"])
+        self.assertNotIn("качества", route["condition"])
+        alternative = curtain["curtain_review"]["routes"][1]
+        self.assertIn("Только для 6д нужна копия сертификата системы менеджмента качества", alternative["condition"])
+        self.assertIn("5 подп. 8", alternative["locator"])
         textile, = [r for r in curtain["matches"] if r["edition_id"] == "textile.zip"]
         self.assertIsNone(textile["exceptions"])
         self.assertNotIn("бельевые", textile["conditions"])
