@@ -546,6 +546,7 @@ def archive_normative_block(
         electrical_kind=electrical_kind, electrical_scope=electrical_scope, electrical_supply=electrical_supply,
         electrical_radio=electrical_radio, electrical_crypto=electrical_crypto,
         furniture_use=furniture_use, furniture_state=furniture_state, vehicle_kind=vehicle_kind, vehicle_context=vehicle_context,
+        textile_use=textile_use, textile_stage=textile_stage,
         fruit_form=fruit_form, fruit_consignment=fruit_consignment, fruit_origin=fruit_origin, country=country,
         dairy_form=dairy_form, dairy_consignment=dairy_consignment, dairy_route=dairy_route, dairy_animal_share=dairy_animal_share,
         apparel_age_months=apparel_age_months, document_count=_unverified_submitted_documents(permits)["submitted_count"],

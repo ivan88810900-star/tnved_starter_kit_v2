@@ -174,7 +174,7 @@ def _nomenclature_question(code, kind, audience):
 
 
 def _apparel_review(code, matches, direction, operation, audience, kind, layer, age, observed):
-    if len(code) != 10 or not code.isascii() or not code.isdigit() or code[:2] not in {"61", "62", "63", "64"}:
+    if len(code) != 10 or not code.isascii() or not code.isdigit() or code[:2] not in {"61", "62", "63", "64"} or code.startswith("6303"):
         return None
     questions = []
     review = {
@@ -648,13 +648,100 @@ def _dairy_review(code, direction, operation, form, consignment, route, animal_s
     return review
 
 
+_CURTAIN_CODES = {"6303929000": "finished_curtain", "5407613000": "finished_fabric_roll", "5903209000": "finished_fabric_roll"}
+_CURTAIN_RULE = "ad766c7e28592c303254"
+_DECORATIVE_RULE = "9b60e97c7b444be3bd40"
+_CURTAIN_REGULATION = "https://eec.eaeunion.org/upload/medialibrary/e4f/TR-TS-ProduktLegProm.pdf"
+_CURTAIN_LIST = "https://docs.eaeunion.org/upload/iblock/3f6/kniqrxmmu0e3ijx9crdghvydphiwyh3v/clcd_12112013_228_doc.pdf"
+_CURTAIN_EDITION = "https://docs.eaeunion.org/documents/447/10247/"
+_CURTAIN_TRANSITION = "https://docs.eaeunion.org/documents/463/10609/"
+
+
+def _curtain_row_agrees(code, rule, use, stage):
+    if code not in _CURTAIN_CODES or rule["edition_id"] != "textile.zip":
+        return True
+    if use in {"technical", "child"} or stage == "raw_for_finishing" and use == "adult_home_furnishing":
+        return False
+    if use == "adult_home_furnishing":
+        expected = _CURTAIN_RULE if code == "6303929000" else _DECORATIVE_RULE
+        return rule["id"] == expected and stage in {None, "unknown", _CURTAIN_CODES[code]}
+    return True
+
+
+def _curtain_review(code, matches, direction, operation, use, stage):
+    if code not in _CURTAIN_CODES:
+        return None
+    finished = code == "6303929000"
+    questions, routes = [], []
+    review = {
+        "status": "NEEDS_FACTS", "questions": questions, "routes": routes,
+        "sources": [
+            {"label": "ТР ТС 017/2011, ст. 1, ст. 9 и приложение 1", "url": _CURTAIN_REGULATION},
+            {"label": "Перечень № 228, поз. 1, с. 5 и поз. 4, с. 11", "url": _CURTAIN_LIST},
+            {"label": "Решение № 75, новая ст. 11, пп. 1–5, 9–11, 15", "url": _CURTAIN_EDITION},
+            {"label": "Переходные положения, решение № 44, пп. 1–2", "url": _CURTAIN_TRANSITION},
+        ],
+        "limitations": [
+            "Ранее принятый документ проверяется отдельно по решению № 44, его сроку и области действия. "
+            "Сведения о регистрации документа и его связи с конкретной поставкой отсутствуют.",
+            "Статья 1 п. 4 исключает, в частности, изделия бывшие в употреблении, индивидуальные заказы населения, "
+            "продукцию для детей и подростков и материалы технического назначения.",
+        ],
+    }
+    if direction != "import":
+        questions.append("Укажите ввоз на таможенную территорию ЕАЭС. Для вывоза требуется отдельный источник.")
+    if not operation or not "2026-04-26" <= operation <= "2026-12-07":
+        questions.append("Уточните редакцию на дату операции. Для нового выпуска сверена ст. 11 с 26.04.2026 по 07.12.2026.")
+    if use not in {"adult_home_furnishing", "technical", "child"}:
+        questions.append("Что указывает изготовитель: готовая бытовая штора, материал для пошива штор или техническое назначение?")
+    if stage not in {"finished_curtain", "finished_fabric_roll", "raw_for_finishing"}:
+        questions.append("Проверьте стадию изделия: готовая тканая штора, отделанный рулон или суровый материал для дальнейшей заключительной обработки.")
+    elif (finished and stage != "finished_curtain") or (not finished and stage == "finished_curtain"):
+        questions.append("Выбранная стадия расходится с товарной позицией. Готовая штора и ткань в рулоне классифицируются раздельно.")
+    elif stage == "raw_for_finishing":
+        questions.append("Строка 1 перечня исключает суровые материалы для дальнейшей заключительной обработки. "
+                         "Сверьте фактическую отделку и код: 5407613000 указывает окрашенную ткань, 5903209000 — ткань с покрытием.")
+    if questions:
+        return review
+    if use in {"technical", "child"}:
+        review["status"] = "SOURCE_BOUNDARY"
+        questions.append("Для технического назначения установите функцию по паспорту изготовителя. Ст. 1 п. 4 исключает "
+                         "такие материалы и изделия из них." if use == "technical" else
+                         "Продукция для детей и подростков исключена из ТР ТС 017/2011. Требуется отдельная проверка.")
+        return review
+    wanted = _CURTAIN_RULE if finished else _DECORATIVE_RULE
+    if not any(rule["id"] == wanted for rule in matches):
+        questions.append("Не удалось подтвердить строку перечня для этой даты и операции.")
+        return review
+    locator = ("Перечень № 228, поз. 4 «Изделия текстильно-галантерейные», из 6303, физ. с. 11"
+               if finished else "Перечень № 228, поз. 1 «Материалы текстильные», строка «декоративные», из 5407 и из 5903, физ. с. 5")
+    routes.append({
+        "rule_id": wanted, "label": "Декларация соответствия на партию или серию",
+        "condition": "Для новой тканой бытовой шторы или тканого декоративного материала ст. 11 пп. 3–4 предусматривают "
+                     "2д для партии, 1д для серии. Для партии срок декларации не устанавливается, для серии — не более 5 лет. "
+                     "Для партии сопоставьте размер партии, договор и товаросопроводительные документы с заявлением и испытаниями.",
+        "locator": locator + ". ТР ТС 017/2011, ст. 11 пп. 3–5 и 10.", "source_url": _CURTAIN_LIST,
+    })
+    routes.append({
+        "rule_id": wanted, "label": "Замена формы по выбору заявителя",
+        "condition": "Пункт 11 допускает взамен 1д/2д декларирование по 3д/4д/6д или сертификацию. "
+                     "Для партии из альтернативных схем декларации предусмотрена 4д, для серии — 3д или 6д.",
+        "locator": "ТР ТС 017/2011 в редакции № 75, ст. 11 пп. 3 и 11, физ. с. 7 и 13.", "source_url": _CURTAIN_EDITION,
+    })
+    review["status"] = "CONDITIONAL_ROUTE"
+    questions.append("Сопоставьте ярлык и паспорт с изделием: волокнистый состав и его доли, вид отделки при наличии, "
+                     "символы ухода. Для текстильного полотна отдельно проверьте устойчивость окраски. Сверьте изготовителя и документ с партией.")
+    return review
+
+
 def evaluate_local_rules(code: str, description: str = "", *, direction: str | None = None, operation_date=None,
                          document_count: int = 0, apparel_audience=None, apparel_kind=None, apparel_layer=None,
                          apparel_age_months=None, tableware_use=None, tableware_age=None,
                          electrical_kind=None, electrical_scope=None, electrical_supply=None, electrical_radio=None, electrical_crypto=None,
                          furniture_use=None, furniture_state=None, vehicle_kind=None, vehicle_context=None,
                          fruit_form=None, fruit_consignment=None, fruit_origin=None, country=None,
-                         dairy_form=None, dairy_consignment=None, dairy_route=None, dairy_animal_share=None):
+                         dairy_form=None, dairy_consignment=None, dairy_route=None, dairy_animal_share=None,
+                         textile_use=None, textile_stage=None):
     data = _corpus()
     operation = _iso_date(operation_date)
     matches = []
@@ -662,6 +749,8 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
     if len(code) == 10 and code.isascii() and code.isdigit():
         for rule in data["rules"]:
             if not _in_scope(code, rule["included"]) or _in_scope(code, rule["excluded"]):
+                continue
+            if not _curtain_row_agrees(code, rule, textile_use, textile_stage):
                 continue
             if code == "2105001000" and dairy_form == "fruit_ice" and rule["family"] == "vet" and rule["code_expression"] == "из 2105 00":
                 continue
@@ -707,6 +796,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                               "shipment_verified": False},
         "apparel_review": _apparel_review(code, matches, direction, operation, apparel_audience, apparel_kind,
                                           apparel_layer, apparel_age_months, data["observed_on"]),
+        "curtain_review": _curtain_review(code, matches, direction, operation, textile_use, textile_stage),
         "dairy_review": _dairy_review(code, direction, operation, dairy_form, dairy_consignment, dairy_route, dairy_animal_share, country),
         "fruit_review": _fruit_review(code, direction, operation, fruit_form, fruit_consignment, fruit_origin, country),
         "vehicle_review": _vehicle_review(code, matches, direction, operation, vehicle_kind, vehicle_context),

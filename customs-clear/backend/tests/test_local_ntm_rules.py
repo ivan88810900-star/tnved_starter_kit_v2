@@ -5,6 +5,39 @@ from app.services.local_ntm_rules import _corpus, _in_scope, evaluate_local_rule
 
 
 class LocalRuleCorpusTests(unittest.TestCase):
+    def test_curtains_require_an_imported_finished_good_or_matching_decorative_fabric(self):
+        args = dict(direction="import", operation_date="2026-12-07", textile_use="adult_home_furnishing",
+                    textile_stage="finished_curtain")
+
+        def result(code, **extra):
+            return evaluate_local_rules(code, **(args | extra))
+
+        curtain = result("6303929000")
+        self.assertIsNone(curtain["apparel_review"])
+        route = curtain["curtain_review"]["routes"][0]
+        self.assertIn("поз. 4", route["locator"])
+        self.assertIn("2д для партии", route["condition"])
+        textile, = [r for r in curtain["matches"] if r["edition_id"] == "textile.zip"]
+        self.assertIsNone(textile["exceptions"])
+        self.assertNotIn("бельевые", textile["conditions"])
+        for code in ("5407613000", "5903209000"):
+            roll = result(code, textile_stage="finished_fabric_roll")
+            self.assertIn("декоративные", roll["curtain_review"]["routes"][0]["locator"])
+            row, = [r for r in roll["matches"] if r["edition_id"] == "textile.zip"]
+            self.assertIn("суровых", row["exceptions"])
+            for use in ("technical", "child"):
+                excluded = result(code, textile_stage="finished_fabric_roll", textile_use=use)
+                self.assertEqual(excluded["curtain_review"]["status"], "SOURCE_BOUNDARY")
+                self.assertFalse(any(r["edition_id"] == "textile.zip" for r in excluded["matches"]))
+            for stage in ("finished_curtain", "raw_for_finishing"):
+                self.assertFalse(result(code, textile_stage=stage)["curtain_review"]["routes"])
+        for changes in ({"textile_stage": "finished_fabric_roll"}, {"textile_use": "unknown"},
+                        {"textile_stage": None}, {"direction": "export"}, {"operation_date": "2026-04-25"},
+                        {"operation_date": "2026-12-08"}):
+            self.assertFalse(result("6303929000", **changes)["curtain_review"]["routes"])
+        self.assertIsNone(result("6303921000")["curtain_review"])
+        self.assertFalse(curtain["shipment_evidence"]["shipment_verified"])
+
     def test_dairy_documents_depend_on_product_destination_and_composition(self):
         args = dict(direction="import", operation_date="2026-12-01", dairy_form="pasteurized_milk",
                     dairy_consignment="commercial_food", dairy_route="third_country_to_ru", country="Уругвай")

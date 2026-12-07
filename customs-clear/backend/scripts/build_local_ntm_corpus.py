@@ -169,6 +169,9 @@ class CorpusBuilder:
                 if len(cells) != 4:
                     continue
                 desc, expr, doc, note = cells
+                if name == "textile.zip" and expr and re.match(r"^\d+\.\s", desc):
+                    # This complete numbered position starts a new item, even with populated code cells.
+                    section = section_note = ""
                 if not expr and desc:
                     section, section_note = desc, note
                 if not expr or not desc or not doc:
