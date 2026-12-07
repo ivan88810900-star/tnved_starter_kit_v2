@@ -286,7 +286,7 @@ def _cloth_subject(description):
 def _curtain_rows(rows, text):
     made = (re.search(r"\bготов[а-я]*\b", text) and
             re.search(r"подшит|подрублен|с подогнут|готов[а-я]* к навешиванию", text))
-    if not (made and "внутренн" in text) or re.search(r"не готов|не подшит|наружн|требу[а-я]* (?:пошива|обработки)|в рулоне|без подшив", text):
+    if not (made and "внутренн" in text) or re.search(r"не готов|не подшит|наружн|требу[а-я]*(?: еще)? (?:пошив|обработк|доработк|подгиб|подшив|подруб|установк[иу] петель)|предстоит (?:сшить|подшить|подогнуть)|в рулоне|без подшив", text):
         return []
     methods = [pattern for pattern in (r"\bткан(?:ая|ые|ое)\b", r"\bнеткан", r"\bтрикотаж") if re.search(pattern,text)]
     if len(methods) != 1 or re.search(r"\b(?:не|без|кроме)\b|смес|фурнитур|детал|карниз|жалюзи|рулонн",text):
@@ -341,7 +341,14 @@ def _coated_rows(rows, text):
         return []
     if re.search(r"невидим|не вид|только по цвету|двусторон|двух сторон|обеих сторон|с обеих|частич|рисун|армир|полностью заделан|пропитан|порист|стеган|дублирован|негибк|не гибк|не сгиб|не гнет|ломается|с изломом|растрескив", text):
         return []
-    if not re.search(r"\bполиуретан",text) or re.search(r"поливинил|пвх|полипропилен|полиэтилен|резин|без полиуретана|исключая полиуретан|кроме полиуретана",text):
+    # The resin must modify the coating itself, not a shipping wrapper or
+    # another component mentioned in the same manufacturer's description.
+    polyurethane = re.search(r"\b(?:покрыти[а-я]*\s+(?:из\s+полиуретана|полиуретаном)|"
+                             r"полиуретанов[а-я]*\s+покрыти[а-я]*)\b", text)
+    contradiction = re.search(r"поливинил|пвх|полипропилен|полиэтилен|акрил|резин|"
+                              r"(?:без|исключая|кроме) полиуретан|полиуретан[а-я]* (?:отсутству|не примен|не использу)|"
+                              r"полиуретанов[а-я]* покрыти[а-я]* (?:нет|отсутству)", text)
+    if not polyurethane or contradiction:
         return []
     return [r for r in rows if r["label"].casefold() == "с покрытием или дублированные" and
             any(s.casefold().strip(":") == "полиуретаном" for s in r["path"])]

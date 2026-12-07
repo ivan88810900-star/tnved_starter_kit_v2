@@ -308,6 +308,7 @@ class CatalogCandidatesTests(unittest.TestCase):
         self.assertEqual([r["code"] for r in matches], ["6303997771"])
         self.assertTrue(narrow_candidates(matches, [])[1])
         self.assertFalse(find_candidates(None, "Ткань для штор", facts, index)[0])
+        self.assertFalse(find_candidates(None, "Штора", facts + "; требует подгибки перед навешиванием", index)[0])
         fabric = "ширина 90 см, обычные нити, без покрытия, 85% нетекстурированных полиэфирных комплексных нитей, напечатанная"
         matches, _, _ = find_candidates(None, "Декоративная ткань в рулоне", fabric, index)
         self.assertEqual([r["code"] for r in matches], ["5407997772"])
@@ -321,7 +322,9 @@ class CatalogCandidatesTests(unittest.TestCase):
         facts = "тканая основа, сплошное видимое одностороннее покрытие полиуретаном, не кордная; гибкая на цилиндре 7 мм при 15 °C, без стежки"
         self.assertEqual([r["code"] for r in find_candidates(None,subject,facts,index)[0]],["5903997771"])
         for a,b in [("15 °C","14 °C"),("видимое", "невидимое"),("7 мм","8 мм"),("сплошное","частичное"),
-                    ("одностороннее","двустороннее"),("без стежки","стеганая"),("полиуретаном","ПВХ")]:
+                    ("одностороннее","двустороннее"),("без стежки","стеганая"),("полиуретаном","ПВХ"),
+                    ("покрытие полиуретаном","покрытие; полиуретан отсутствует"),
+                    ("покрытие полиуретаном","покрытие акрилом; полиуретан используется только для транспортной упаковки")]:
             self.assertFalse(find_candidates(None, subject, facts.replace(a,b), index)[0],b)
 
     def test_canonical_name_does_not_jump_to_a_mixture_mention(self):
