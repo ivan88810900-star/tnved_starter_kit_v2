@@ -74,6 +74,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
   const [formula, setFormula] = React.useState(initialLocalInputs);
   const [manualDuty, setManualDuty] = React.useState('');
   const [currency, setCurrency] = React.useState('RUB');
+  const sugarSeason = hsCode === '1701121001' ? 'с 1 января по 30 июня' : hsCode === '1701121009' ? 'с 1 июля по 31 декабря' : undefined;
   const motorhomeRange = ['8703221091','8703403091','8703603091'].includes(hsCode) ? '1 001–1 500'
     : ['8703231100','8703405101','8703605101'].includes(hsCode) ? '1 501–3 000' : undefined;
   const compareHybrid = Boolean(motorhomeRange && /^8703(?:40|60)/.test(hsCode) && formula.mode === 'motorhome');
@@ -143,7 +144,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
           ...(motorValues.length > 0 && {electric_motor_30min_kw:motorValues.map(Number)}),
           vehicle_category_m1: categoryM1 ? categoryM1 === 'm1' : null,
           engine_power_kw: power ? Number(power) : null}),
-        ...(localPreview ? localQuoteFields(formula, currency, ['specific','motorhome'].includes(formula.mode) ? undefined : parseManualDutyPercent(manualDuty)) : {}),
+        ...(localPreview ? localQuoteFields(formula, currency, ['specific','motorhome','sugar'].includes(formula.mode) ? undefined : parseManualDutyPercent(manualDuty)) : {}),
         customs_value: value,
         invoice_currency: currency.trim().toUpperCase() || 'RUB',
         country: country.trim().toUpperCase() || null,
@@ -175,7 +176,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
     setError(null);
     setHybridConfiguration(false);
     setExternalCharging('');
-    if (!motorhomeRange) setFormula(current => current.mode === 'motorhome' ? initialLocalInputs : current);
+    setFormula(current => current.mode === 'sugar' || (current.mode === 'motorhome' && !motorhomeRange) ? initialLocalInputs : current);
     if (!localPreview) void loadQuote();
   }, [hsCode, localPreview]); // eslint-disable-line react-hooks/exhaustive-deps -- пересчёт при смене кода
 
@@ -225,8 +226,8 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
               </select></label>
               {feeBasis === 'annex1_single_line_import' && <p className="text-xs sm:col-span-2">Подтвердите по документам коммерческий ввоз в РФ по обычной декларации на товары. Для случаев пунктов 8–10 выберите другую процедуру.</p>}
             </>}
-            {localPreview && <LocalQuoteInputs data={formula} invoice={currency} set={next => { setQuote(null); setError(null); setFormula(next); }} source={invoiceMeasure} motorhomeRange={motorhomeRange} />}
-            {localPreview && !['specific','motorhome'].includes(formula.mode) && <label className="block text-xs">
+            {localPreview && <LocalQuoteInputs data={formula} invoice={currency} set={next => { setQuote(null); setError(null); setFormula(next); }} source={invoiceMeasure} motorhomeRange={motorhomeRange} sugarSeason={sugarSeason} />}
+            {localPreview && !['specific','motorhome','sugar'].includes(formula.mode) && <label className="block text-xs">
               <span className="mb-1 block font-medium text-slate-700">Ручная ставка пошлины, %</span>
               <input inputMode="decimal" value={manualDuty} onChange={e => setManualDuty(e.target.value)}
                 placeholder="Например, 7,55" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
@@ -424,6 +425,15 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
               </ul>
             </section>
           ) : null}
+
+          {localPreview && (quote.sources ?? []).filter(s => s.component === 'beet_sugar_weight_preview').map(s =>
+            <section key="beet-weight" aria-label="Сверка пошлины по массе нетто">
+              <h4 className="text-sm font-semibold">Сверка пошлины по массе нетто</h4>
+              <p>{String(s.net_kg)} кг × {String(s.rate_text)} · {String(s.amount_usd)} USD · {formatRub(Number(s.amount_rub))}</p>
+              <p className="text-xs">Справочно. Применимость ставки на дату операции требует подтверждения.{' '}
+                <a className="underline" href={String(s.url)} target="_blank" rel="noreferrer">ЕТТ, группа 17, стр. 2</a>{' · '}
+                <a className="underline" href={String(s.notes_url)} target="_blank" rel="noreferrer">Примечания к сахару-сырцу, стр. 1</a></p>
+            </section>)}
 
           {localPreview && (quote.sources ?? []).filter(s => s.component === 'motorhome_duty_comparison').map(s =>
             <section aria-label="Сравнение двух сумм пошлины" key="motorhome-duty">

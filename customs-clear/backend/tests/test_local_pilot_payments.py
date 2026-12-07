@@ -284,3 +284,34 @@ class LocalQuoteInputTests(unittest.TestCase):
                            {"vehicle_powertrain":"series_hybrid"},{"electric_motor_30min_kw":None}):
                 with self.subTest(code=code,change=change), self.assertRaises(ValidationError):
                     LocalQuoteRequest(**{**inputs,**change})
+    def test_beet_sugar_weight_and_seasons(self):
+        from app.local_pilot_payments import LocalQuoteRequest, describe_beet_sugar
+        from app.schemas.payment_quote import PaymentQuoteResponse
+        from pydantic import ValidationError
+        facts = dict(net_kg=1250.25, polarization=98.5, product_confirmed=True)
+        day = "2026-06-30"
+        data = dict(hs_code="1701121001", customs_value=90000, manual_fx={"USD":92}, operation_date=day,fx_date=day,sugar_preview=facts)
+        label = "250 долларов США за 1000 кг"
+        raw = {"pdf_sha256":"dfd21c0be4bad3d6306a8298a20ad4ff6df4f4a207bbae82236a89772136ea36",
+               "source_url":"https://eec.eaeunion.org/comission/department/catr/ett/ru.2022/ru.17_2022_08.03.2026.pdf",
+               "page_number":2,"legal_status":"UNVERIFIED","original_duty_text":label.replace(" США","\\nСША"),
+               "display":{"text":label,"unit":"–","note":"","limitation":None}}
+        for code,date in [("1701121001","2026-01-01"),("1701121001",day),("1701121009","2026-07-01"),("1701121009","2026-12-31")]:
+            req = LocalQuoteRequest(**{**data,"hs_code":code,"operation_date":date,"fx_date":date})
+            result = PaymentQuoteResponse(hs_code=code,status="REVIEW_REQUIRED",customs_value_rub=90000,invoice_currency="RUB")
+            describe_beet_sugar(req,result,{**raw,"hs_code":code})
+            detail = result.sources[-1]
+            self.assertEqual((detail["amount_usd"],detail["amount_rub"]),("312.56","28755.75"))
+            self.assertEqual(result.line_items,[])
+            self.assertIsNone(result.total_payable_rub)
+            for delta in ({"pdf_sha256":"0"*64},{"page_number":3},{"hs_code":"1701129001"},{"original_duty_text":"250 долларов США за 1 кг"}):
+                with self.subTest(code=code,delta=delta), self.assertRaises(HTTPException) as held:
+                    describe_beet_sugar(req,result,{**raw,"hs_code":code,**delta})
+                self.assertEqual(held.exception.status_code,503)
+        for change in ({"hs_code":"1701121009"},{"hs_code":"1701129001"},{"fx_date":"2026-06-29"},{"operation_date":None},{"manual_fx":{}},
+                       {"net_weight_kg":1250},{"extra_quantity":1},{"duty_rate":0},{"compare_motorhome_duty":True}):
+            with self.subTest(change=change), self.assertRaises(ValidationError):
+                LocalQuoteRequest(**{**data,**change})
+        for change in ({"net_kg":0},{"net_kg":True},{"net_kg":float("inf")},{"polarization":99.5},{"polarization":0},{"product_confirmed":False},{"net_t":1.25}):
+            with self.subTest(change=change), self.assertRaises(ValidationError):
+                LocalQuoteRequest(**{**data,"sugar_preview":{**facts,**change}})

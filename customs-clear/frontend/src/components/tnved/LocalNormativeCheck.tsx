@@ -27,7 +27,7 @@ const electricalFields = {
   electrical_scope: ['Состояние и назначение', ['new_finished', 'Новое готовое изделие'], ['used', 'Бывшее в употреблении'], ['component', 'Компонент'], ['special', 'Специальное назначение']],
 } as const;
 type ElectricalField = keyof typeof electricalFields;
-type RuleCorpus = { dairy_review?: ProductRoutes | null; fruit_review?: ProductRoutes | null; vehicle_review?: ProductRoutes | null; furniture_review?: ProductRoutes | null; electrical_review?: ProductRoutes | null; apparel_review?: ApparelReview | null; match_count: number; matches: RuleMatch[]; families?: { id: string; source_journal?: {scope: string; limitation: string; entries: SourceEntry[]} }[] };
+type RuleCorpus = { curtain_review?: ProductRoutes | null; dairy_review?: ProductRoutes | null; fruit_review?: ProductRoutes | null; vehicle_review?: ProductRoutes | null; furniture_review?: ProductRoutes | null; electrical_review?: ProductRoutes | null; apparel_review?: ApparelReview | null; match_count: number; matches: RuleMatch[]; families?: { id: string; source_journal?: {scope: string; limitation: string; entries: SourceEntry[]} }[] };
 const sourceDateLabels: Record<string, string> = {
   DATE_UNKNOWN: 'дата не установлена', BEFORE_PUBLICATION: 'до публикации', PENDING_EFFECT: 'до вступления в силу',
   BOUNDARY_REQUIRES_CONFIRMATION: 'границу действия нужно подтвердить', WITHIN_SOURCE_WINDOW: 'в пределах дат источника',
@@ -62,8 +62,9 @@ export function LocalNormativeCheck({ code }: { code: string }) {
   const isBook = code === '4901990000' || code === '4903000000';
   const isStationery = code === '4820200000' || code === '4820103000';
   const asksProductKind = isBook || isStationery;
+  const curtainCode = ['6303929000','5407613000','5903209000'].includes(code);
   const isCottonTwill = code === '5208330000' || code === '5209320000';
-  const apparelCode = /^(61|62|63|64)/.test(code);
+  const apparelCode = !curtainCode && /^(61|62|63|64)/.test(code);
   const [audience, setAudience] = useState('unknown');
   const [kind, setKind] = useState('unknown');
   const [layer, setLayer] = useState('unknown');
@@ -117,7 +118,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
         ...(tablewareCode && { tableware_use: tablewareUse, tableware_age: age }),
         ...(apparelCode && {apparel_audience: audience, apparel_kind: kind, apparel_layer: showLayer ? layer : 'unknown',
           apparel_age_months: audience === 'child' && months !== '' ? Number(months) : null}),
-        ...(isCottonTwill && { textile_use: textileUse, textile_stage: textileStage, textile_release_date: textileDate || null }),
+        ...((isCottonTwill || curtainCode) && { textile_use: textileUse, textile_stage: textileStage, textile_release_date: textileDate || null }),
         ...(asksProductKind && { publication_kind: publication, reader_age_years: readerAge === '' ? null : Number(readerAge) }),
         country: country.trim() || null, permits: documentNumber.trim() ? [{ type: documentType, number: documentNumber.trim() }] : [] }] });
       const result = data.items[0]?.normative_block;
@@ -134,7 +135,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     } finally {
       setBusy(false);
     }
-  }, [code, dairyCode, dairy, showAnimalShare, fruitCode, fruitForm, fruitConsignment, fruitOrigin, vehicleCode, vehicleKind, vehicleContext, furnitureCode, furnitureUse, furnitureState, electricalCode, electrical, description, direction, operationDate, country, documentType, documentNumber, tablewareCode, tablewareUse, age, apparelCode, audience, kind, showLayer, layer, months, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
+  }, [code, dairyCode, dairy, showAnimalShare, fruitCode, fruitForm, fruitConsignment, fruitOrigin, vehicleCode, vehicleKind, vehicleContext, furnitureCode, furnitureUse, furnitureState, electricalCode, electrical, description, direction, operationDate, country, documentType, documentNumber, tablewareCode, tablewareUse, age, apparelCode, audience, kind, showLayer, layer, months, curtainCode, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
 
   useEffect(() => {
     if (!needsLogin) return;
@@ -267,6 +268,16 @@ export function LocalNormativeCheck({ code }: { code: string }) {
         {!ageMonthsValid && <span role="alert">Укажите целое число от 0 до 215.</span>}
       </label>}
     </fieldset>}
+    {curtainCode && <fieldset className="space-y-2" disabled={busy}><legend>Назначение и состояние текстиля</legend>
+      <label>Назначение по документам изготовителя<select className="cc-input block" value={textileUse} onChange={e => {setTextileUse(e.target.value);clearAssessment();}}>
+        <option value="unknown">Не установлено</option><option value="adult_home_furnishing">Новая бытовая штора или ткань для пошива штор и портьер для взрослых</option>
+        <option value="technical">Техническое назначение по документации изготовителя</option><option value="child">Для детей</option>
+      </select></label>
+      <label>Форма поставки<select className="cc-input block" value={textileStage} onChange={e => {setTextileStage(e.target.value);clearAssessment();}}>
+        <option value="unknown">Не установлена</option><option value="finished_curtain">Готовая штора</option>
+        <option value="finished_fabric_roll">Готовая ткань в рулоне</option><option value="raw_for_finishing">Материал для дальнейшей отделки</option>
+      </select></label>
+    </fieldset>}
     {isCottonTwill && <fieldset className="space-y-2" disabled={busy}>
       <label className="block">Назначение текстиля по сведениям изготовителя
         <select className="cc-input mt-1 block" value={textileUse} onChange={e => { setTextileUse(e.target.value); clearAssessment(); }}>
@@ -372,6 +383,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
       {message && <p>{message}{needsLogin && <> <button type="button" className="underline" onClick={openLoginDialog}>Войти и проверить</button></>}</p>}
       {block && <>
         <p className="font-medium">{block.empty_message}</p>
+        {block.rule_corpus?.curtain_review && <ReviewRoutes label="Документы для штор и тканей" review={block.rule_corpus.curtain_review} />}
         {block.rule_corpus?.dairy_review && <ReviewRoutes label="Документы для ввоза молочной продукции" review={block.rule_corpus.dairy_review} />}
         {block.rule_corpus?.fruit_review && <ReviewRoutes label="Фитосанитарные условия ввоза цитрусовых" review={block.rule_corpus.fruit_review} />}
         {block.rule_corpus?.vehicle_review && <ReviewRoutes label="Условия для автомобиля и колеса" review={block.rule_corpus.vehicle_review} />}

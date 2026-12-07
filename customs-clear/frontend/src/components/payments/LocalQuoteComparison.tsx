@@ -22,7 +22,7 @@ export const feeBasisLabels = {
 } as const;
 export type FeeBasis = keyof typeof feeBasisLabels;
 
-export type QuoteInputs = PaymentQuoteRequest & { compare_motorhome_duty?: boolean; external_charging?: boolean | null; motorhome_configuration_confirmed?: boolean | null; formula?: Formula; extra_quantity?: number; fx_date?: string; manual_fx?: Record<string, number>; customs_fee_basis?: string; vehicle_powertrain?: VehiclePowertrain; electric_motor_30min_kw?: number[]; operation_date?: string | null };
+export type QuoteInputs = PaymentQuoteRequest & { sugar_preview?: {net_kg: number; polarization: number; product_confirmed: boolean}; compare_motorhome_duty?: boolean; external_charging?: boolean | null; motorhome_configuration_confirmed?: boolean | null; formula?: Formula; extra_quantity?: number; fx_date?: string; manual_fx?: Record<string, number>; customs_fee_basis?: string; vehicle_powertrain?: VehiclePowertrain; electric_motor_30min_kw?: number[]; operation_date?: string | null };
 export type Receipt = {
   format: 'tariff.local-quote.v1'; status: 'Предварительный расчёт'; invoice_line: number | null;
   invoice_ref?: string; invoice_proof?: string; measure_source?: MeasureSource; inputs: QuoteInputs; result: PaymentQuoteResponse;
@@ -64,6 +64,8 @@ function parseReceipt(value: unknown): Receipt {
       || new Set(r.line_items.map(i=>i.code)).size !== r.line_items.length
       || (x.formula!=null && (!object(x.formula) || typeof x.formula.kind!=='string' || !Object.hasOwn(kinds,x.formula.kind)
         || typeof x.formula.unit!=='string' || !Object.hasOwn(units,x.formula.unit) || typeof x.formula.currency!=='string' || !finite(x.formula.amount)))
+      || (x.sugar_preview!=null && (!object(x.sugar_preview) || !finite(x.sugar_preview.net_kg) || x.sugar_preview.net_kg<=0
+        || !finite(x.sugar_preview.polarization) || x.sugar_preview.polarization<=0 || x.sugar_preview.polarization>=99.5 || x.sugar_preview.product_confirmed!==true))
       || (x.manual_fx!=null && (!object(x.manual_fx) || !Object.values(x.manual_fx).every(finite)))) {
     throw new Error('Код, параметры или суммы квитанции повреждены.');
   }
@@ -77,12 +79,17 @@ function facts(receipt: Receipt): Record<string,string> {
   const qty=f?.unit==='kg' ? x.net_weight_kg : x.extra_quantity;
   const fields: Record<string,string> = {
     'Таможенная стоимость': number(x.customs_value)+' '+(x.invoice_currency || 'RUB'),
-    'Форма ставки': x.compare_motorhome_duty ? 'Сравнение двух сумм по ЕТТ для одного автодома' : kinds[f?.kind ?? 'percent'],
+    'Форма ставки': x.sugar_preview ? 'Свекловичный сахар · ставка за 1000 кг' : x.compare_motorhome_duty ? 'Сравнение двух сумм по ЕТТ для одного автодома' : kinds[f?.kind ?? 'percent'],
     'Ставка, %': number(f?.percent ?? x.duty_rate),
     'Сумма за единицу': f ? number(f.amount)+' '+f.currency+'/'+units[f.unit] : '—',
     'Количество для ставки': f ? number(qty)+' '+units[f.unit] : '—',
     'Источник количества': source && Object.hasOwn(origins,source) ? origins[source] : 'В файле не указан',
   };
+  if (x.sugar_preview) {
+    fields['Количество для ставки'] = number(x.sugar_preview.net_kg) + ' кг нетто';
+    fields['Поляризация сухого вещества'] = number(x.sugar_preview.polarization) + '°';
+    fields['Состав и назначение по документам'] = x.sugar_preview.product_confirmed ? 'Подтверждены' : 'Требуют подтверждения';
+  }
   if (x.country) fields['Страна']=String(x.country);
   if (x.quantity!=null) fields['Иное количество товара']=number(x.quantity);
   if (x.manual_fx) fields['Ручные курсы']=Object.entries(x.manual_fx).map(([c,v])=>c+' · '+number(v)+' RUB').join(', ');

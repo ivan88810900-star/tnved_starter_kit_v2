@@ -213,8 +213,8 @@ def create_app():
                 "school_exercise_book", "office_notepad", "printed_workbook",
             ] = "unknown"
             reader_age_years: Annotated[int, Field(strict=True, ge=0, le=18)] | None = None
-            textile_use: Literal["unknown", "adult_clothing", "child_clothing", "technical"] = "unknown"
-            textile_stage: Literal["unknown", "finished_fabric_roll", "greige_for_finishing", "raw_fibre", "finished_article"] = "unknown"
+            textile_use: Literal["unknown", "adult_clothing", "child_clothing", "technical", "adult_home_furnishing", "child"] = "unknown"
+            textile_stage: Literal["unknown", "finished_fabric_roll", "greige_for_finishing", "raw_fibre", "finished_article", "finished_curtain", "raw_for_finishing"] = "unknown"
             apparel_audience: Literal["unknown", "adult", "child"] = "unknown"
             apparel_kind: Literal["unknown", "clothing", "underwear", "hosiery", "outerwear", "footwear",
                                   "coarse_felt_footwear", "bed_linen", "special", "other"] = "unknown"

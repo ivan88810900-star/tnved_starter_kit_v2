@@ -63,7 +63,20 @@ _MOTORHOME_ROWS = {
 }
 
 
+_BEET_REFINING_HALF = {"1701121001": 1, "1701121009": 2}
+_BEET_PDF = "dfd21c0be4bad3d6306a8298a20ad4ff6df4f4a207bbae82236a89772136ea36"
+_BEET_SOURCE = "https://eec.eaeunion.org/comission/department/catr/ett/ru.2022/ru.17_2022_08.03.2026.pdf"
+
+
+class BeetSugarPreview(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    net_kg: float = Field(gt=0, strict=True)
+    polarization: float = Field(gt=0, lt=99.5, strict=True)
+    product_confirmed: bool = Field(strict=True)
+
+
 class LocalQuoteRequest(PaymentQuoteRequest):
+    sugar_preview: BeetSugarPreview | None = None
     compare_motorhome_duty: bool = Field(default=False, strict=True)
     motorhome_configuration_confirmed: bool | None = Field(default=None, strict=True)
     external_charging: bool | None = Field(default=None, strict=True)
@@ -98,6 +111,19 @@ class LocalQuoteRequest(PaymentQuoteRequest):
         required = {self.invoice_currency.strip().upper()}
         if self.formula:
             required.add(self.formula.currency)
+        if self.sugar_preview:
+            half = _BEET_REFINING_HALF.get(self.hs_code.replace(" ", ""))
+            if not half or not self.sugar_preview.product_confirmed:
+                raise ValueError("Подтвердите по документам твёрдый свекловичный сахар-сырец без добавок для рафинирования")
+            if not self.operation_date or half != (1 if self.operation_date.month <= 6 else 2):
+                raise ValueError("Дата операции должна приходиться на полугодие выбранного кода")
+            if self.fx_date != self.operation_date:
+                raise ValueError("Укажите ручной курс доллара США на дату операции")
+            if self.formula or self.duty_rate is not None or self.compare_motorhome_duty:
+                raise ValueError("Для сверки весовой ставки выберите одну форму расчёта")
+            if self.extra_quantity is not None or (self.net_weight_kg is not None and self.net_weight_kg != self.sugar_preview.net_kg):
+                raise ValueError("Проверьте документированную массу нетто в килограммах")
+            required.add("USD")
         if self.compare_motorhome_duty:
             scope = _MOTORHOME_ROWS.get(self.hs_code.replace(" ", ""))
             if scope is None or self.vehicle_is_new is not True or self.quantity != 1:
@@ -346,6 +372,26 @@ def compare_motorhome_alternatives(req: LocalQuoteRequest, result: PaymentQuoteR
         "chosen": "equal" if first == second else "first" if first < second else "second"})
 
 
+def describe_beet_sugar(req: LocalQuoteRequest, result: PaymentQuoteResponse, rate: dict | None) -> None:
+    """Check the physical row before using its printed USD amount and weight basis."""
+    display = (rate or {}).get("display") or {}
+    label = "250 долларов США за 1000 кг"
+    if (not rate or rate.get("hs_code") != result.hs_code or result.hs_code not in _BEET_REFINING_HALF
+            or rate.get("source_url") != _BEET_SOURCE or rate.get("pdf_sha256") != _BEET_PDF
+            or rate.get("page_number") != 2 or rate.get("legal_status") != "UNVERIFIED"
+            or " ".join(rate.get("original_duty_text", "").split()) != label or display.get("text") != label
+            or display.get("unit") != "–" or display.get("note") or display.get("limitation")):
+        raise HTTPException(503, "Не удалось сверить ставку за 1000 кг с сохранённой строкой ЕТТ.")
+    facts = req.sugar_preview
+    net = Decimal(str(facts.net_kg))
+    usd = net * Decimal(250) / Decimal(1000)
+    rub = usd * Decimal(str(req.manual_fx["USD"]))
+    result.sources.append({"component": "beet_sugar_weight_preview", "name": "Сверка суммы по массе нетто",
+        "url": _BEET_SOURCE + "#page=2", "notes_url": _BEET_SOURCE + "#page=1", "pdf_sha256": _BEET_PDF,
+        "page": 2, "legal_status": "UNVERIFIED", "verified_rate": False, "rate_text": label,
+        "net_kg": facts.net_kg, "amount_usd": format(usd, ".2f"), "amount_rub": format(rub, ".2f")})
+
+
 def catalog_code_issue(store: TnvedRecoveryStore, code: str) -> dict | None:
     if not re.fullmatch(r"[0-9]{2,10}", code):
         raise HTTPException(422, "Для расчёта нужен товарный код ТН ВЭД.")
@@ -406,7 +452,7 @@ def pilot_payment_router(catalog: Path, check_snapshot: Callable[[], None], scra
             issue = catalog_code_issue(store, code)
             if issue:
                 raise HTTPException(422, issue["message"])
-            payload = req.model_dump(exclude={"compare_motorhome_duty", "motorhome_configuration_confirmed", "external_charging", "vehicle_powertrain", "electric_motor_30min_kw", "customs_fee_basis", "manual_fx", "fx_date", "formula", "operation_date", "vehicle_category_m1", "engine_power_kw"}, exclude_none=True)
+            payload = req.model_dump(exclude={"sugar_preview", "compare_motorhome_duty", "motorhome_configuration_confirmed", "external_charging", "vehicle_powertrain", "electric_motor_30min_kw", "customs_fee_basis", "manual_fx", "fx_date", "formula", "operation_date", "vehicle_category_m1", "engine_power_kw"}, exclude_none=True)
             payload["hs_code"] = code
             f = req.formula
             rule = _FallbackDutyRule(code, f.kind, f.percent, f.amount, f.currency, f.unit) if f else None
@@ -425,6 +471,8 @@ def pilot_payment_router(catalog: Path, check_snapshot: Callable[[], None], scra
                 if _MOTORHOME_ROWS[code].external_charging is not None and greater_ice is not True:
                     raise HTTPException(503, "Требуется проверить условие мощности выбранной ветви справочника.")
                 compare_motorhome_alternatives(req, result, saved_rate(code)["rate"])
+            if req.sugar_preview and result.status != "EMBARGO":
+                describe_beet_sugar(req, result, saved_rate(code)["rate"])
             if req.manual_fx:
                 for currency, rate in sorted(req.manual_fx.items()):
                     result.assumptions.append(PaymentQuoteAssumption(key=f"manual_fx_{currency}",
