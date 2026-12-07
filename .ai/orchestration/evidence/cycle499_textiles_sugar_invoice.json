@@ -1,0 +1,249 @@
+{
+  "cycle": 499,
+  "native_turn": "01a25001-e9c6-7d01-b262-8af04d4909b8",
+  "automation": "tariff",
+  "check_in": "2026-12-07T10:17:12.382Z",
+  "product": "0cf449f2535c5c26a5b2fe2e2e7bc95db637d129",
+  "tree": "434e78c199922cf958ebfa1a5d0ee5edfcffaa54",
+  "prior_completed": "698311a462bcd67630f94ff9610822db6dbceea4",
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7478926298",
+  "worker_commits": [
+    {
+      "id": "/root/ett",
+      "branch": "agent/mac-ett-textile-transport-499",
+      "files": [
+        "customs-clear/backend/scripts/ett_reviewed_corpus_package.py",
+        "customs-clear/backend/app/services/local_ett_manifest.py",
+        "customs-clear/backend/data/local_pilot_profile.example.json",
+        "customs-clear/backend/data/local_pilot_pins.json",
+        "customs-clear/backend/tests/test_ett_corpus_queue.py"
+      ],
+      "commits": [
+        "aa499647d597634532ac3acb2c95f4371f34d338"
+      ]
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-ntm-curtain-documents-499",
+      "files": [
+        "customs-clear/backend/app/services/local_ntm_rules.py",
+        "customs-clear/backend/app/services/local_pilot_ntm.py",
+        "customs-clear/backend/data/local_ntm_rules.json",
+        "customs-clear/backend/scripts/build_local_ntm_corpus.py",
+        "customs-clear/backend/tests/test_local_ntm_rules.py",
+        "customs-clear/backend/tests/test_local_pilot_ntm.py"
+      ],
+      "commits": [
+        "6ad0d7fca59e2c348a185195e76188a47da4f112",
+        "c54369abdd0ad0aedf5b45274329ff48625d2281"
+      ]
+    },
+    {
+      "id": "/root/invoice",
+      "branch": "agent/mac-invoice-textile-selection-499",
+      "files": [
+        "customs-clear/backend/app/services/local_catalog_candidates.py",
+        "customs-clear/backend/tests/test_local_catalog_candidates.py",
+        "customs-clear/backend/app/services/local_pilot_invoice.py",
+        "customs-clear/backend/app/api/local_pilot_invoice.py",
+        "customs-clear/backend/tests/test_local_pilot_invoice.py",
+        "customs-clear/frontend/src/pages/LocalInvoice.tsx"
+      ],
+      "commits": [
+        "77e6039b31355be407985548550f677dadd52bf4",
+        "bbb0c4c24d1d39ba3dcb42a1b901b5875c27f293"
+      ]
+    }
+  ],
+  "coverage": {
+    "catalog_codes": 13294,
+    "active_codes": 11818,
+    "active_chapters": 87,
+    "added": 672,
+    "added_by_chapter": {
+      "55": 147,
+      "56": 59,
+      "57": 45,
+      "58": 50,
+      "59": 44,
+      "60": 58,
+      "65": 20,
+      "68": 81,
+      "71": 83,
+      "86": 42,
+      "89": 43
+    },
+    "remaining": 1476,
+    "remaining_chapters": 9,
+    "remaining_by_chapter": {
+      "22": 266,
+      "23": 66,
+      "24": 33,
+      "25": 81,
+      "26": 50,
+      "27": 151,
+      "28": 266,
+      "29": 539,
+      "93": 24
+    },
+    "next_chapters": [
+      "22",
+      "23",
+      "24",
+      "25",
+      "26",
+      "27",
+      "28",
+      "29"
+    ],
+    "next_rows": 1452,
+    "admitted": 0,
+    "active_codes_sha256": "f1c08cd303c8b8f61589631fccbf151a735a07669a979bf0cfbd4d16c7bceb0d"
+  },
+  "qa": {
+    "ci": {
+      "id": 47801531773,
+      "head": "0cf449f2535c5c26a5b2fe2e2e7bc95db637d129",
+      "url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/47801531773",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 146569293541,
+          "name": "offline-safety",
+          "conclusion": "success"
+        },
+        {
+          "id": 146569293879,
+          "name": "payment-regression",
+          "conclusion": "success"
+        }
+      ],
+      "tests": [
+        "612 passed, 2 warnings, 229 subtests passed in 30.41s",
+        "68 passed, 1 warning, 264 subtests passed in 4.04s"
+      ]
+    },
+    "unittest": {
+      "ran": 147,
+      "skipped": 6
+    },
+    "public_http": 672,
+    "synthetic_http": 672,
+    "cards_per_profile": 11,
+    "independent_cards": 35,
+    "technical_status": {
+      "PARSED": 480,
+      "AMBIGUOUS": 192
+    },
+    "rate_forms": {
+      "percent": 619,
+      "specific_EUR": 50,
+      "percent_plus_specific": 2,
+      "percent_minimum": 1
+    },
+    "replay_identical_files": 218,
+    "unchanged_mtimes": 218,
+    "negative_corruption": [
+      "ETT part digest mismatch",
+      "ETT printed note text changed"
+    ],
+    "reference_counts": [
+      140,
+      11
+    ],
+    "cross_chapter_notes": 14,
+    "affected_previous_cards": 50,
+    "invoice": {
+      "before": {
+        "fully_specified": 10,
+        "expected_first": 0,
+        "calls_waiting_for_selection": 0,
+        "uncertain": 12,
+        "uncertain_without_candidates": 10,
+        "false_selectable": 1
+      },
+      "after": {
+        "fully_specified": 10,
+        "expected_first": 10,
+        "calls_waiting_for_selection": 10,
+        "uncertain": 12,
+        "uncertain_without_candidates": 12,
+        "false_selectable": 0
+      },
+      "unrelated": {
+        "records": 126,
+        "changed_candidate_lists": 0
+      }
+    },
+    "independent_invoice": {
+      "author_corrected": "bbb0c4c24d1d39ba3dcb42a1b901b5875c27f293",
+      "confirmed_codes": [
+        "6303929000",
+        "5407613000",
+        "5903209000",
+        "6303921000",
+        "5407615000"
+      ],
+      "unknown_rows": 1,
+      "individual_controls": 16,
+      "measure_bindings": 5,
+      "export_sha256": "3ceb53d1b684852eed8b0a5c931be0f113137c19c1f10fdec7aa848993066f44"
+    },
+    "synthetic_export_cells": 36,
+    "restored_rows": 6,
+    "independent_sugar": {
+      "valid_cases": 5,
+      "denied_cases": 18,
+      "chrome_exports": 2,
+      "amount_payable": null,
+      "source_pdf": "dfd21c0be4bad3d6306a8298a20ad4ff6df4f4a207bbae82236a89772136ea36",
+      "comparison": "1250 kg at USD 250 per 1000 kg and RUB 90 per USD: USD 312.50; RUB 28125.00"
+    },
+    "ntm_initial_browser_states": 15,
+    "ntm_final_scheme_states": 3,
+    "assets": {
+      "index.html": "19f3f2009113b00a601cea206514bea7c43b921d24ca3422f876239279f1ea3e",
+      "assets/index-DaVyfQ4h.js": "69d1a0dacca07a16d04c272fcbebe75e8f45278c253507f8bcbd372da8d23265",
+      "assets/index-B33VLStQ.css": "dc9096d8c3b070ab7a725b3d0afcde64e0908194aaecfd9370f8d84572a054a2"
+    },
+    "staging_rollback_boundaries": 2,
+    "staging_exact_replay_dml": 0
+  },
+  "independent": {
+    "rates": "A2 сверил 672 строки 11 первичных PDF и 12 SQLite, 14 межгрупповых привязок. После его замечания примечания к сплавам исправлены для 7118100000; соседние позиции проверены.",
+    "invoice": "A1 нашёл ложную классификацию при полимере в упаковке и незавершённой подгибке. На конечном 0cf449f2 проверил исправление, 16 отдельных примеров, пять привязок количества и XLSX.",
+    "ntm": "A3 проверил 15 сценариев по физическим источникам и на 2f9c5bf4 в Chrome, нашёл упущенное условие 6д. После исправления записаны три контрольных сценария на 0cf449f2.",
+    "payments": "A1 отдельно прошёл пять весовых примеров, 18 отказов и две выгрузки в Chrome по обеим сезонным строкам на 0cf449f2."
+  },
+  "frontend_js": "69d1a0dacca07a16d04c272fcbebe75e8f45278c253507f8bcbd372da8d23265",
+  "catalog": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+  "candidate": "7039f299db3d2cfbd7966f425823c73b0a2363f80c07e8aaa4130b091e733ad5",
+  "local_manifest": {
+    "sha": "c6f2ee2d8ea2697fe41aace6ae35f731150a399a4fd4f7308c567bbe5bc64f96",
+    "count": 822,
+    "compact": "015fcdf0379921d9d491dd1ea2f1edefa4812c427ff8306216dc5650c2507f0b"
+  },
+  "staging96": {
+    "archive": "evidence/2026-12-01-parallel/r492/ett/staging96/Tariff-ETT-staging-96-chapters.zip",
+    "sha256": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+    "codes": 13294,
+    "parts": 207,
+    "admitted": 0,
+    "sql": "evidence/2026-12-01-parallel/r492/minimal-target-read-96.sql",
+    "sql_sha256": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def",
+    "executed_on_postgresql": false
+  },
+  "next": {
+    "primary": "Подключить 1 452 технические строки глав 22–29 в 21 части. Начать с главы 22 (напитки и буквальные единицы), затем главы 28 (определения из примечаний). Проверить все восемь PDF, границы и вновь возникшие межгрупповые ссылки. После этого останется 24 строки главы 93 для обычного справочного показа ЕТТ.",
+    "ntm": "По маркировке и документам пищевой продукции различить коммерческий импорт обычного виноградного сока и ферментированного виноградного напитка. Сначала установить точные коды и применимую редакцию, отдельно отразить возрастные, алкогольные и страновые условия только при наличии первоисточника.",
+    "invoice_payments": "Уточнения в инвойсе по сырью, наличию брожения, алкоголю и типу потребительской тары на примере напитков. В справочной части платежей проверить физическую ставку и возможность различить литр готового продукта и литр 100%-го спирта. Не использовать объём упаковки вместо расчётной базы.",
+    "private_invoice": "Работа по открытым данным продолжается. Для восстановления прежних частных черновиков нужен путь к их исходной локальной SQLite или резервной копии.",
+    "forecast": "Пересчитать фактический прирост и календарные ориентиры по восьми направлениям на следующем завершённом запуске."
+  },
+  "limits": [
+    "Ставки UNVERIFIED. Юридический допуск и итоговые суммы к уплате остаются открытыми.",
+    "DB HOLD. Только изолированные локальные копии.",
+    "Восстановление прежних частных черновиков 18018 требует их исходной локальной копии."
+  ]
+}
