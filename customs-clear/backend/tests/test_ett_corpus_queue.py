@@ -76,6 +76,11 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(packager.inline_description_kind("3", "м", -5.5), "superscript")
         self.assertEqual(packager.inline_description_kind("2", "H", 0), "reduced_inline")
         self.assertIsNone(packager.inline_description_kind("2", "X", 0))
+        for text, symbol in [("3", "H"), ("3", "O"), ("5", "С"), ("10", "Q")]:
+            self.assertEqual(packager.inline_description_kind(text, symbol, 0), "reduced_inline")
+        self.assertEqual(packager.inline_description_kind("2", "е", 0, "F"), "reduced_inline")
+        self.assertIsNone(packager.inline_description_kind("2", "е", 0, "н"))
+        self.assertIsNone(packager.inline_description_kind("10)", "Q", 0))
         self.assertEqual(packager.inline_description_kind("9", "В", 0), "reduced_inline")
         self.assertIsNone(packager.inline_description_kind("9", "В", -6))
         glyph = {"text":"3", "x0":12, "x1":16, "bottom":20, "size":8}
@@ -136,6 +141,16 @@ class ManifestTests(unittest.TestCase):
         rate["display_unit"] = "1000 шт"
         with self.assertRaisesRegex(ValueError, "unit differs"):
             read_display()
+        for printed, rendered in [
+            ("1000\n3\nм", "1000 м³"), ("1000\nкВт·ч", "1000 кВт·ч"),
+            ("кг\nP O\n2 5", "кг P₂O₅"), ("кг\nP2O5", "кг P₂O₅"),
+            ("кг\nNaOH", "кг NaOH"), ("кг\nKOH", "кг KOH"), ("кг\nH2O2", "кг H₂O₂"),
+        ]:
+            rate.update(unit=printed, display_unit=rendered)
+            self.assertEqual(read_display()[self.source_sha]["rates"]["6000000001"]["display_unit"], rendered)
+            rate["display_unit"] = "кг" if "кг" in rendered else rendered.removeprefix("1000 ")
+            with self.assertRaisesRegex(ValueError, "unit differs"):
+                read_display()
         rate.update(unit="шт\n(колод)", display_unit="шт (колод)")
         self.assertEqual(read_display()[self.source_sha]["rates"]["6000000001"]["display_unit"], "шт (колод)")
         rate["display_unit"] = "шт"

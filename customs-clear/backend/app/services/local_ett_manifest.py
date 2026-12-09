@@ -104,10 +104,17 @@ def load_display_manifest(manifest_path, expected_sha256):
                 # Keep the immutable raw typography for the SQLite identity check.
                 # Join reviewed physical rows without changing their unit or multiplier.
                 unit = rate["unit"]
-                rendered_unit = {"2\nм":"м²","3\nм":"м³",
-                                 "л\n100%\nспирта":"л 100% спирта", "шт\n(колод)":"шт (колод)"}.get(unit, unit)
-                if isinstance(unit, str) and re.fullmatch(r"[1-9][0-9]*\nшт", unit):
-                    rendered_unit = unit.replace("\n", " ")
+                rendered_unit = {
+                    "2\nм": "м²", "3\nм": "м³", "л\n100%\nспирта": "л 100% спирта",
+                    "шт\n(колод)": "шт (колод)", "кг\nP O\n2 5": "кг P₂O₅",
+                    "кг\nP2O5": "кг P₂O₅", "кг\nH2O2": "кг H₂O₂",
+                    "кг\nNaOH": "кг NaOH", "кг\nKOH": "кг KOH",
+                }.get(unit, unit)
+                if isinstance(unit, str):
+                    multiplier = re.fullmatch(r"([1-9][0-9]*)\n(шт|кВт·ч|3\nм)", unit)
+                    if multiplier:
+                        suffix = multiplier[2] if multiplier[2] != "3\nм" else "м³"
+                        rendered_unit = f"{multiplier[1]} {suffix}"
                 if rate["display_unit"] != rendered_unit:
                     raise ValueError("Rendered ETT unit differs from the source")
                 _digest(rate["raw_row_sha256"])
@@ -117,7 +124,11 @@ def load_display_manifest(manifest_path, expected_sha256):
             _official(source_url)
             if "#" in source_url:
                 raise ValueError("Invalid ETT note source fragment")
-        for note in entry["notes"]:
+        reference_only = entry.get("reference_only_notes", [])
+        if any(n.get("visible") is not False or n.get("prefixes") != [] or n.get("scope") != "scope_unchecked"
+               or n.get("source_pdf_sha256") != sha for n in reference_only):
+            raise ValueError("Invalid source-only ETT note")
+        for note in [*entry["notes"], *reference_only]:
             referenced_sha = note.get("source_pdf_sha256", sha)
             origin = entry["source_url"] if referenced_sha == sha else note_sources.get(referenced_sha)
             if (not origin or note["scope"] not in ("code_prefixes","nomenclature","scope_unchecked")
@@ -185,7 +196,8 @@ def load_recipient_notes(manifest_path, expected_sha256):
             if not any(source.get("scope_key") == note["scope_key"]
                        and any(source["source_lines"][i:i+len(lines)] == lines
                                for i in range(len(source["source_lines"])-len(lines)+1))
-                       for source in origin["notes"] if source.get("source_pdf_sha256") == note["source_pdf_sha256"]):
+                       for source in [*origin["notes"], *origin.get("reference_only_notes", [])]
+                       if source.get("source_pdf_sha256") == note["source_pdf_sha256"]):
                 raise ValueError("Recipient note is absent from its printed source")
             if note in notes:
                 raise ValueError("Duplicate ETT recipient note")

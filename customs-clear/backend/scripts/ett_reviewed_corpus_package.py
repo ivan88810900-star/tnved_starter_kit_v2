@@ -136,7 +136,7 @@ def format_notes(kind, source_ch, section, groups, policy, note_rules, source, c
     return result, inventory
 
 
-def inline_description_kind(word, left, baseline_delta):
+def inline_description_kind(word, left, baseline_delta, preceding=""):
     """Use a directly adjacent full-size character to distinguish indices from references."""
     if left.isalpha() and word.isdigit() and 0.5 < baseline_delta < 3:
         return "subscript"
@@ -144,8 +144,13 @@ def inline_description_kind(word, left, baseline_delta):
         return "superscript"
     if left in {"м", "m"} and word in {"2", "3"} and -9 < baseline_delta < -2:
         return "superscript"
-    if (left == "H" and word == "2" or left in {"В", "B"} and word.isdigit()) and abs(baseline_delta) < .2:
-        return "reduced_inline"
+    # Some original PDFs put a smaller numeral on the full-size baseline.
+    # Preserve the reduced type, without inferring a subscript from its meaning.
+    if word.isascii() and word.isdigit() and abs(baseline_delta) < .2:
+        if left in {"H", "O", "C", "С", "В", "B"} or preceding + left in {"Fe", "Fе"}:
+            return "reduced_inline"
+        if left == "Q" and word == "10":
+            return "reduced_inline"
     return None
 
 
@@ -279,7 +284,14 @@ def checked_print_columns(pdf, chapter_rows, reviewed_rates=None, branches=None)
                     for g in lower:
                         if g["size"] < 10 or not (-.5 <= group[0]["x0"] - g["x1"] <= 1):
                             continue
-                        kind = inline_description_kind(text, g["text"], group[0]["bottom"] - g["bottom"])
+                        preceding = ""
+                        if g["text"] in {"е", "e"}:
+                            before = [v["text"] for v in lower if v["size"] >= 10
+                                      and -.5 <= g["x0"] - v["x1"] <= 1
+                                      and abs(v["bottom"] - g["bottom"]) < .2]
+                            if len(before) == 1:
+                                preceding = before[0]
+                        kind = inline_description_kind(text, g["text"], group[0]["bottom"] - g["bottom"], preceding)
                         if kind:
                             attachments.append((kind, g))
                     require(len(attachments) == 1,
@@ -651,6 +663,14 @@ def build(project, out, policy_path, poppler):
                         "An approved note code prefix is absent from this chapter")
             displays[source["sha256"]] = {"chapter":ch,"source_url":source["url"],"rates":forms,
                                          "notes":notes,"note_sources":note_sources}
+            # A section note may name another recipient and have no local code.
+            # Retain that source for grounding cross-references without showing it on local cards.
+            cross_keys = {(r.get("kind", "chapter"), r["group"], r["number"])
+                          for refs in p.get("external_notes", {}).values() for r in refs if r["source"] == ch}
+            reference_only = [n for n in inventory if not n["visible"] and n["source_pdf_sha256"] == source["sha256"]
+                              and (n["scope_key"].split(".")[0], n["printed_group"], n["number"]) in cross_keys]
+            if reference_only:
+                displays[source["sha256"]]["reference_only_notes"] = reference_only
             files["display.json"] = encoded(displays[source["sha256"]])
             files["source-identity.json"] = encoded(source)
             archive = archives/f"Tariff-ETT-{ch}-reviewed-local.zip"
