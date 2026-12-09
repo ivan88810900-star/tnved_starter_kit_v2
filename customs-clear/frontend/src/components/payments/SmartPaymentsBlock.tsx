@@ -72,6 +72,8 @@ type Props = {
 export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, className, localPreview = false, invoiceMeasure, invoiceContext }) => {
   const [customsValue, setCustomsValue] = React.useState(localPreview ? '' : '100000');
   const [formula, setFormula] = React.useState(initialLocalInputs);
+  const beverage = localPreview && ['2009611007','2204219800'].includes(hsCode);
+  const [manualExcise, setManualExcise] = React.useState('');
   const [manualDuty, setManualDuty] = React.useState('');
   const [currency, setCurrency] = React.useState('RUB');
   const sugarSeason = hsCode === '1701121001' ? 'с 1 января по 30 июня' : hsCode === '1701121009' ? 'с 1 июля по 31 декабря' : undefined;
@@ -133,7 +135,12 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
           || !Number.isFinite(Number(power)) || Number(power) <= 0)) {
         throw new Error('Укажите положительную мощность двигателя в кВт.');
       }
+      const excise = beverage ? manualExcise.trim().replace(',', '.') : '';
+      if (excise && (!/^\d+(?:\.\d{1,2})?$/.test(excise) || !Number.isSafeInteger(Math.round(Number(excise) * 100)))) {
+        throw new Error('Укажите неотрицательную сумму акциза в рублях и копейках.');
+      }
       const payload = {
+        ...(excise !== '' && {excise: Number(excise)}),
         hs_code: hsCode,
         ...(localPreview && {operation_date: operationDate || null, customs_fee_basis: feeBasis}),
         ...(vehicle && {vehicle_is_new: vehicleAge ? vehicleAge === 'new' : null,
@@ -169,7 +176,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
     } finally {
       setLoading(false);
     }
-  }, [hsCode, localPreview, formula, manualDuty, customsValue, currency, country, quantity, description, vehicle, operationDate, feeBasis, invoiceContext, vehicleAge, engineVolume, categoryM1, compareHybrid, hybridConfiguration, externalCharging, powerKw, powerDetails, powertrain, motorPowers, electricInput, iceInput, isLiveAnimalCode, liveAnimalBreedingStatus]);
+  }, [hsCode, localPreview, formula, manualDuty, beverage, manualExcise, customsValue, currency, country, quantity, description, vehicle, operationDate, feeBasis, invoiceContext, vehicleAge, engineVolume, categoryM1, compareHybrid, hybridConfiguration, externalCharging, powerKw, powerDetails, powertrain, motorPowers, electricInput, iceInput, isLiveAnimalCode, liveAnimalBreedingStatus]);
 
   React.useEffect(() => {
     setQuote(null);
@@ -226,6 +233,12 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
               </select></label>
               {feeBasis === 'annex1_single_line_import' && <p className="text-xs sm:col-span-2">Подтвердите по документам коммерческий ввоз в РФ по обычной декларации на товары. Для случаев пунктов 8–10 выберите другую процедуру.</p>}
             </>}
+            {beverage && <details className="text-xs"><summary>Ручной ввод акциза</summary>
+              <label className="mt-2 block">Сумма акциза по вашим данным, ₽
+                <input className="cc-input mt-1 block" inputMode="decimal" value={manualExcise} onChange={e => setManualExcise(e.target.value)} />
+              </label>
+              <p>Оставьте пустым, если сумма неизвестна. Введённая сумма используется только в предварительном расчёте.</p>
+            </details>}
             {localPreview && <LocalQuoteInputs data={formula} invoice={currency} set={next => { setQuote(null); setError(null); setFormula(next); }} source={invoiceMeasure} motorhomeRange={motorhomeRange} sugarSeason={sugarSeason} />}
             {localPreview && !['specific','motorhome','sugar'].includes(formula.mode) && <label className="block text-xs">
               <span className="mb-1 block font-medium text-slate-700">Ручная ставка пошлины, %</span>

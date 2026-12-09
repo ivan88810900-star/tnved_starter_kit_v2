@@ -22,7 +22,7 @@ export const feeBasisLabels = {
 } as const;
 export type FeeBasis = keyof typeof feeBasisLabels;
 
-export type QuoteInputs = PaymentQuoteRequest & { sugar_preview?: {net_kg: number; polarization: number; product_confirmed: boolean}; compare_motorhome_duty?: boolean; external_charging?: boolean | null; motorhome_configuration_confirmed?: boolean | null; formula?: Formula; extra_quantity?: number; fx_date?: string; manual_fx?: Record<string, number>; customs_fee_basis?: string; vehicle_powertrain?: VehiclePowertrain; electric_motor_30min_kw?: number[]; operation_date?: string | null };
+export type QuoteInputs = PaymentQuoteRequest & { excise?: number; sugar_preview?: {net_kg: number; polarization: number; product_confirmed: boolean}; compare_motorhome_duty?: boolean; external_charging?: boolean | null; motorhome_configuration_confirmed?: boolean | null; formula?: Formula; extra_quantity?: number; fx_date?: string; manual_fx?: Record<string, number>; customs_fee_basis?: string; vehicle_powertrain?: VehiclePowertrain; electric_motor_30min_kw?: number[]; operation_date?: string | null };
 export type Receipt = {
   format: 'tariff.local-quote.v1'; status: 'Предварительный расчёт'; invoice_line: number | null;
   invoice_ref?: string; invoice_proof?: string; measure_source?: MeasureSource; inputs: QuoteInputs; result: PaymentQuoteResponse;
@@ -66,6 +66,7 @@ function parseReceipt(value: unknown): Receipt {
         || typeof x.formula.unit!=='string' || !Object.hasOwn(units,x.formula.unit) || typeof x.formula.currency!=='string' || !finite(x.formula.amount)))
       || (x.sugar_preview!=null && (!object(x.sugar_preview) || !finite(x.sugar_preview.net_kg) || x.sugar_preview.net_kg<=0
         || !finite(x.sugar_preview.polarization) || x.sugar_preview.polarization<=0 || x.sugar_preview.polarization>=99.5 || x.sugar_preview.product_confirmed!==true))
+      || (x.excise!=null && (!finite(x.excise) || x.excise<0))
       || (x.manual_fx!=null && (!object(x.manual_fx) || !Object.values(x.manual_fx).every(finite)))) {
     throw new Error('Код, параметры или суммы квитанции повреждены.');
   }
@@ -91,6 +92,9 @@ function facts(receipt: Receipt): Record<string,string> {
     fields['Количество для ставки'] = number(x.sugar_preview.net_kg) + ' кг нетто';
     fields['Поляризация сухого вещества'] = number(x.sugar_preview.polarization) + '°';
     fields['Состав и назначение по документам'] = x.sugar_preview.product_confirmed ? 'Подтверждены' : 'Требуют подтверждения';
+  }
+  if (x.excise != null || ['2009611007','2204219800'].includes(x.hs_code)) {
+    fields['Ручная сумма акциза'] = x.excise == null ? 'Не указана' : money(x.excise);
   }
   if (x.country) fields['Страна']=String(x.country);
   if (x.quantity!=null) fields['Иное количество товара']=number(x.quantity);
