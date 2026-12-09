@@ -246,9 +246,14 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
         previous = current.get("edition_review") or (current.get("previous_selection") if not current["selected_code"] else None)
         split = index.split_candidates(previous["previous_code"], previous.get("previous_source"), item["description"]) if index and previous else []
         if split:
+            limited, notice = False, None
+            composition = index.invoice_composition(item["description"], body.clarification)
+            if composition is not None:
+                allowed, notice = composition
+                allowed_codes = {row["code"] for row in allowed}
+                split = [row for row in split if row["code"] in allowed_codes]
             matches = index.require_intended_use([{**row, "needs_branch": True} for row in split],
                                                  item["description"], body.clarification)
-            limited, notice = False, None
         elif previous:
             # An unavailable historical article is not a new, unclassified line.
             # Ordinary keyword hits cannot establish continuity across editions.

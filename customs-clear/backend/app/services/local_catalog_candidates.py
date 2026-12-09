@@ -573,6 +573,12 @@ class CatalogCandidateIndex:
         index.index_intended_use(siblings.values())
         return index
 
+    def invoice_composition(self, description, clarification):
+        fields = re.split(r"\s*[;\n]\s*состав\s*:\s*", description, maxsplit=1, flags=re.I)
+        if len(fields) == 2:
+            return self.composition_candidates(fields[0], fields[1], clarification)
+        return None
+
     def composition_candidates(self, subject, statement, clarification=""):
         """Resolve a documented mass fraction only against complementary source branches."""
         title = _specific_title(subject)

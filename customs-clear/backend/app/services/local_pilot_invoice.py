@@ -223,12 +223,10 @@ def _needs_book_form(terms: list[str], description_terms: list[str]) -> bool:
 def _find_candidates(store: TnvedRecoveryStore, description: str, clarification: str = "", index=None) -> tuple[list[dict], bool, str | None]:
     if index is not None:
         # Keep a separately documented composition attached to its own article.
-        fields = re.split(r"\s*[;\n]\s*состав\s*:\s*", description, maxsplit=1, flags=re.I)
-        if len(fields) == 2:
-            result = index.composition_candidates(fields[0], fields[1], clarification)
-            if result is not None:
-                matched, question = result
-                return matched, False, question
+        composition = index.invoice_composition(description, clarification)
+        if composition is not None:
+            matched, question = composition
+            return matched, False, question
     beverage = index.beverage_candidates(description, clarification) if index is not None else None
     if beverage is not None:
         matches, notice = beverage
