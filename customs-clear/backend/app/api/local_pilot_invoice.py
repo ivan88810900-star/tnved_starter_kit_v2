@@ -249,6 +249,12 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
             matches = index.require_intended_use([{**row, "needs_branch": True} for row in split],
                                                  item["description"], body.clarification)
             limited, notice = False, None
+        elif previous:
+            # An unavailable historical article is not a new, unclassified line.
+            # Ordinary keyword hits cannot establish continuity across editions.
+            matches, limited = [], False
+            notice = ("Соответствие прежней позиции действующему справочнику не установлено. "
+                      "Сверьте название и путь в двух редакциях по первоисточникам.")
         else:
             matches, limited, notice = find_candidates(store, item["description"], body.clarification, index)
         scope = _proof(["tariff.invoice.intended-use.v1", owner, draft_id, item["line"], item["description"], body.clarification])

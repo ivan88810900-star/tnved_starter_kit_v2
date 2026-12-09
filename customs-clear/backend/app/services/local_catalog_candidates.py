@@ -588,7 +588,7 @@ class CatalogCandidateIndex:
         else:
             # Old drafts without a source can offer a question on the current
             # edition only if the original description names this exact product.
-            title = _specific_title(self.positive_label(parent[-1]))
+            title = _specific_title(self.positive_label(parent[-1]).rstrip(" ,;:"))
             if not title or _normalize_title(description) not in {title, _normalize_title(parent[-1])}:
                 return []
         return rows

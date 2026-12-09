@@ -214,6 +214,10 @@ class LocalInvoiceTests(unittest.TestCase):
                           self.client.post(url+"/candidates").json()["lines"][0]):
                 self.assertIsNone(reply["selected_code"])
                 self.assertEqual(reply["edition_review"]["previous_code"],code)
+                self.assertEqual(reply["candidates"], [])
+                self.assertIn("Соответствие", reply["notice"])
+            for other in SmallCatalog.rows:
+                self.assertEqual(self.client.put(line+"/choice", json={"code":other["code"]}).status_code, 422)
             self.assertEqual(self.client.get(line+"/handoff",params={"code":code}).status_code,409)
             self.assertEqual(self.client.post(line+"/quote-binding",json={**quote,"proof":prior["proof"]}).status_code,409)
             sheet = load_workbook(io.BytesIO(self.client.get(url+"/export.xlsx").content),read_only=True)

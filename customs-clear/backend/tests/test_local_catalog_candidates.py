@@ -300,11 +300,11 @@ class CatalogCandidatesTests(unittest.TestCase):
         self.assertIn("ремнем → ремень", results[0]["evidence"])
 
     def test_edition_split_requires_physical_parent_and_either_saved_path_or_exact_subject(self):
-        parent = ["Группа", "Полотна промышленные:"]
+        parent = ["Группа", "Полотна промышленные, кроме сеток:"]
         children = [("1234567891", "для упаковки"), ("1234567899", "прочие")]
         index = CatalogCandidateIndex([(c, label, [*parent, label]) for c, label in children], _positive_label)
         index.terminal_children["123456789"] = [c for c, _ in children]
-        found = index.split_candidates("1234567890", {"path": ["Группа", "Полотна промышленные"]}, "Сырьё")
+        found = index.split_candidates("1234567890", {"path": ["Группа", "Полотна промышленные, кроме сеток"]}, "Сырьё")
         self.assertEqual([r["code"] for r in found], [c for c, _ in children])
         self.assertEqual(index.split_candidates("1234567890", None, "полотна промышленные"), found)
         self.assertFalse(index.split_candidates("1234567890", None, "части для полотна"))
