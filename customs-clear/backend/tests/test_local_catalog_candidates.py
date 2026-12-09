@@ -16,6 +16,49 @@ from tests.support_auth import login_admin, login_declarant
 
 
 class CatalogCandidatesTests(unittest.TestCase):
+    def test_rubber_thread_core_section_and_otherwise_identical_leaves(self):
+        name = "Вулканизованные резиновые нити и корд"
+        coat = "резиновые нить и шнур, с текстильным покрытием"
+        group = ["Группа 40", "Пластины, листы, полосы или ленты, прутки и профили:"]
+        index = CatalogCandidateIndex([
+            ("4007000000", name, ["Группа 40", name]),
+            ("4008190000", "прочие", group + ["из пористой резины:", "прочие"]),
+            ("4008290000", "прочие", group + ["из непористой резины:", "прочие"]),
+            ("4008219000", "прочие", group + ["из непористой резины:", "пластины:", "прочие"]),
+            ("5604100000", coat, ["Группа 56", "Нити с покрытием", coat]),
+        ], _positive_label)
+        solid = "целиком из вулканизованной резины, "
+        for product, detail, expected in [
+            ("Резиновая нить", solid + "диаметр 0,5 см", "4007000000"),
+            ("Резиновая нить", solid + "диаметр 5,01 мм, пруток круглого сечения из непористой мягкой резины", "4008290000"),
+            ("Резиновая нить", solid + "диаметр 6 мм, пруток круглого сечения из пористой мягкой резины", "4008190000"),
+            ("Резиновый корд", "резиновый сердечник, текстильная оплетка", "5604100000"),
+        ]:
+            with self.subTest(product=product, detail=detail):
+                rows, _, _ = find_candidates(None, product, detail, index)
+                self.assertEqual([r["code"] for r in rows], [expected])
+                choices, question = narrow_candidates(rows, [])
+                self.assertTrue(choices[0]["needs_branch"])
+                self.assertIsNotNone(question)
+                chosen, remaining = narrow_candidates(rows, [question["options"][0]["value"]])
+                self.assertFalse(chosen[0]["needs_branch"])
+                self.assertIsNone(remaining)
+        for product, detail in [
+            ("Резиновая нить", ""), ("Резиновый корд", ""),
+            ("Резиновый корд", solid + "диаметр 6 мм, пруток круглого сечения из непористой мягкой резины"),
+            ("Резиновая нить", solid + "диаметр 5.01 мм"), ("Резиновая нить", solid + "длина 4 мм"),
+            ("Резиновая нить", solid + "диаметр 3 мм, оплетка из хлопка"),
+            ("Резиновая нить, диаметр 3 мм", solid + "диаметр 6 мм"),
+            ("Резиновая нить", solid + "диаметр от 2 до 3 мм"),
+            ("Резиновая нить", solid + "диаметр 0 мм"),
+            ("Резиновый корд", "текстильный сердечник, покрытие из резины"),
+            ("Резиновая нить", "невулканизованная резина"),
+        ]:
+            with self.subTest(product=product, detail=detail):
+                rows, _, notice = find_candidates(None, product, detail, index)
+                self.assertEqual(rows, [])
+                self.assertIn("сердечник", notice)
+
     def test_confirmed_category_keeps_conditions_and_rejects_an_accessory(self):
         category = "Светильники настольные"
         rows = [

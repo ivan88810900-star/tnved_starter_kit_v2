@@ -278,6 +278,77 @@ _TEXTILE_NOTES = {
 }
 
 
+_RUBBER_THREAD_QUESTION = (
+    "Уточните, из чего состоят сердечник и покрытие. Для цельной нити укажите "
+    "вулканизацию и размер поперечного сечения. Свыше 5 мм важны форма и пористость резины."
+)
+_RUBBER_NOTE_SOURCES = {
+    "57bced8470cc8bbd88d79038374015bdba68c35d5592166002c5ac9115eddbb1",
+    "e93095d798b00ce4d98abd6e977c028259bfca2cc2386d53e4c20547cf57a1f5",
+}
+_RUBBER_THREAD_SUBJECT = re.compile(
+    r"^(?:(?:вулканизованн[а-я]*|резинов[а-я]*)\s+){0,2}(нить|нити|корд|шнур)\b")
+_SECTION_NAME = r"\b(?:диаметр|размер поперечного сечения)\b"
+_CROSS_SECTION = re.compile(_SECTION_NAME + r"(?: нити| шнура| корда)?"
+                            r"\s*[:=–—]?\s*(\d+(?:[.,]\d+)?)\s*(мм|см)\b")
+
+
+def _thread_size_mm(text):
+    sizes = _CROSS_SECTION.findall(text)
+    if not sizes or len(sizes) != len(re.findall(_SECTION_NAME, text)):
+        return None
+    measures = {Decimal(n.replace(",", ".")) * (10 if u == "см" else 1) for n, u in sizes}
+    return measures.pop() if len(measures) == 1 else None
+
+
+def _rubber_thread_rows(index, description, clarification):
+    subject = _normalize_title(description)
+    match = _RUBBER_THREAD_SUBJECT.match(subject)
+    text = _normalize_title(description + " " + clarification)
+    if not match or not re.search(r"\b(?:резин|каучук)", text):
+        return None
+    pending = ([], _RUBBER_THREAD_QUESTION)
+    if (re.search(r"\b(?:не|без|нет|около|более|менее|или)\b|"
+                  r"\b(?:невулканиз|отсутств|неизвест|предполож|примерн|бобин|упаковк)|"
+                  r"\bот\s+\d|\d\s*[-–—]\s*\d|\bдо\s+\d", text)
+            or re.search(r"\b(?:нить|нити|корд|шнур) для резинов", subject)):
+        return pending
+    homogeneous = re.search(r"\b(?:целиком|полностью) (?:состоящ[а-я]* )?из вулканизованной резины\b", text)
+    covered = re.search(r"\b(?:текстильн[а-я]* (?:покрыти|оплетк)|"
+                        r"(?:покрыти[а-я]*|оплетк[а-я]*) из (?:хлопка|полиэфира|текстиля))", text)
+    core = re.search(r"\b(?:сердечник из (?:вулканизованной )?резины|резиновый сердечник)\b", text)
+    if re.search(r"текстильный сердечник|покрыти[а-я]* из резины|покрыт[а-я]* резиной", text):
+        return pending
+    if covered and core and not homogeneous:
+        rows = [r for r in index.thread_paths if r["code"].startswith("5604")
+                and "с текстильным покрытием" in r["label"].casefold()]
+    elif homogeneous and match[1] in ("нить", "нити"):
+        if re.search(r"покрыти|оплетк|оболочк|армир|текстильн|плетен|кручен|тверд", text):
+            return pending
+        size = _thread_size_mm(text)
+        if size is None or size <= 0:
+            return pending
+        if index.sources and _RUBBER_THREAD_QUESTION not in index.note_sources:
+            return [], "Сверьте размер поперечного сечения с примечанием 7 к группе 40 в редакции этого справочника."
+        if size <= 5:
+            rows = [r for r in index.thread_paths if r["code"].startswith("4007")
+                    and "вулканизованные резиновые нити" in r["label"].casefold()]
+        else:
+            pores = set(re.findall(r"\b(непористой|пористой)\b", text))
+            if (len(pores) != 1 or "пруток круглого сечения" not in text or "мягкой резины" not in text
+                    or re.search(r"\b(?:пластин|лист|лент|полос|вырез|сверлен|перфор)", text)):
+                return pending
+            parent = "из " + pores.pop() + " резины:"
+            rows = [r for r in index.thread_paths if r["code"].startswith("4008")
+                    and r["label"].casefold() == "прочие" and r["path"][-2:-1] == [parent]]
+    else:
+        return pending
+    if len(rows) != 1:
+        return pending
+    evidence = [description, clarification] if clarification else [description]
+    return [{**rows[0], "needs_branch": True, "evidence": evidence}], None
+
+
 def _cloth_subject(description):
     # The article shipped is distinct from the fabric used in it or the
     # article to be sewn from a roll. Ignore governed material/use mentions.
@@ -517,6 +588,7 @@ class CatalogCandidateIndex:
                     and "в порошке" in r["path"][2].lower()],
             "frozen": [r for r in self.rows if r["code"].startswith("2105")],
         }
+        self.thread_paths = [r for r in self.rows if r["code"].startswith(("4007", "4008", "5604"))]
         self.textile_paths = {
             heading: [r for r in self.rows if r["code"].startswith(heading)]
             for heading in ("6303", "5407", "5903")
@@ -560,6 +632,11 @@ class CatalogCandidateIndex:
                          for code, _, _, page, url, digest, *_ in records if page and url and digest}
         index.food_notes_source = next((v["url"] + "#page=2" for code, v in index.sources.items()
                                         if code.startswith("2008") and v["sha256"] == _FOOD_NOTE_SHA), None)
+        rubber_source = next((v for c, v in index.sources.items()
+                              if c.startswith("4007") and v["sha256"] in _RUBBER_NOTE_SOURCES), None)
+        if rubber_source:
+            index.note_sources[_RUBBER_THREAD_QUESTION] = (rubber_source["url"] + "#page=2",
+                                                          "Группа 40 · примечание 7, стр. 2")
         for question, (chapter, checksum, page, title) in {**_TEXTILE_NOTES, **_BEVERAGE_NOTES}.items():
             original = next((s for c, s in index.sources.items() if c.startswith(chapter) and s["sha256"] == checksum), None)
             if original:
@@ -795,6 +872,9 @@ class CatalogCandidateIndex:
         return [{**matches[0], "needs_branch": True, "evidence": [description, *([clarification] if clarification else [])]}], None
 
     def textile_candidates(self, description, clarification):
+        thread = _rubber_thread_rows(self, description, clarification)
+        if thread is not None:
+            return thread
         original = _normalize_title(description)
         text = _normalize_title(description + " " + clarification)
         subject = _cloth_subject(original)
