@@ -519,6 +519,7 @@ def archive_normative_block(
     vehicle_kind: str | None = None, vehicle_context: str | None = None,
     fruit_form: str | None = None, fruit_consignment: str | None = None, fruit_origin: str | None = None,
     beverage_form: str | None = None, beverage_route: str | None = None,
+    toothbrush_use: str | None = None, toothbrush_supply: str | None = None, toothbrush_age_years: int | None = None,
     dairy_form: str | None = None, dairy_consignment: str | None = None, dairy_route: str | None = None, dairy_animal_share: str | None = None,
 ) -> dict:
     # The catalog prefixes are lookup hints. Only cards present in the pinned
@@ -550,6 +551,7 @@ def archive_normative_block(
         textile_use=textile_use, textile_stage=textile_stage,
         fruit_form=fruit_form, fruit_consignment=fruit_consignment, fruit_origin=fruit_origin, country=country,
         beverage_form=beverage_form, beverage_route=beverage_route,
+        toothbrush_use=toothbrush_use, toothbrush_supply=toothbrush_supply, toothbrush_age_years=toothbrush_age_years,
         dairy_form=dairy_form, dairy_consignment=dairy_consignment, dairy_route=dairy_route, dairy_animal_share=dairy_animal_share,
         apparel_age_months=apparel_age_months, document_count=_unverified_submitted_documents(permits)["submitted_count"],
     )

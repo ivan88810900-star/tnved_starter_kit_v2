@@ -865,6 +865,64 @@ def _beverage_review(code, direction, operation, form, route, country):
     return review
 
 
+_TOOTHBRUSH_REGULATION = "https://docs.eaeunion.org/upload/iblock/9ab/p22voidwny9icgqbd3z3ealmrpl2bnd0/cuc_30092011_797_att.pdf"
+_TOOTHBRUSH_LIST = "https://docs.eaeunion.org/upload/iblock/cd9/201c78c92y9srtcb85n9159dx800pma6/clcd_06032013_28_att.pdf"
+_TOOTHBRUSH_LIST_AMENDMENT = "https://docs.eaeunion.org/documents/335/4893/"
+
+
+def _toothbrush_review(code, direction, operation, use, supply, age):
+    if code != "9603210000":
+        return None
+    questions, routes, limits = [], [], [
+        "Срез сохранённых актов на 09.12.2026. Оригинал ТР ТС 007/2011 действует с 01.07.2012. "
+        "Для щёток возрастной предел в ст. 12 снят решением № 51 с 25.09.2018, в перечне № 28 — решением № 235 с 26.01.2020.",
+        "Уточнённые требования приложения 7 действуют по решению № 147 с 26.03.2023. "
+        "Актуальность записи, срок конкретного документа и его связь с поставкой проверяются отдельно.",
+    ]
+    sources = [
+        {"label": "ТР ТС 007/2011, ст. 1, 2, 4 и 12, с. 3–4, 8, 17–19", "url": _TOOTHBRUSH_REGULATION},
+        {"label": "Решение Совета ЕЭК № 51, приложение, пп. 5 и 6", "url": "https://docs.eaeunion.org/documents/317/3175/"},
+        {"label": "Решение Совета ЕЭК № 147, приложение, п. 9", "url": "https://docs.eaeunion.org/documents/401/6944/"},
+        {"label": "Решение Коллегии ЕЭК № 235, приложение, п. 2 подп. д", "url": _TOOTHBRUSH_LIST_AMENDMENT},
+    ]
+    review = {"status": "NEEDS_FACTS", "questions": questions, "routes": routes, "limitations": limits, "sources": sources}
+    if direction != "import" or operation != "2026-12-09":
+        questions.append("Подтвердите ввоз на территорию ЕАЭС и редакцию документов на дату операции. Проверена дата 09.12.2026.")
+    if use != "child_manual":
+        questions.append("По маркировке изготовителя уточните, новая ли это обычная ручная зубная щётка для детей "
+                         "или подростков. Код включает и щётки для протезов. Для взрослого, медицинского изделия, "
+                         "индивидуального заказа либо другого применения требуется отдельная проверка.")
+    if not isinstance(age, int) or isinstance(age, bool) or not 0 <= age < 18:
+        questions.append("Какой детский возраст указал изготовитель? ТР охватывает детей до 14 лет и подростков от 14 до 18 лет.")
+    if questions:
+        return review
+    if age == 12:
+        questions.append("Для ровно 12 лет формулировки ст. 4 п. 7 «до 12 лет» и «старше 12 лет» "
+                         "не дают однозначной категории жёсткости. Уточните применяемое основание.")
+    else:
+        stiffness = "мягкая" if age < 12 else "средней жёсткости"
+        questions.append(f"Проверьте жёсткость по возрасту: {stiffness} щётка. Для синтетической щетины степень "
+                         "жёсткости должна быть в маркировке (ст. 9 п. 13 в редакции № 51).")
+    if supply == "series":
+        scheme = ("Для серийного выпуска схема 3д предусматривает испытания в аккредитованной лаборатории "
+                  "и производственный контроль изготовителя. Проверьте полномочия изготовителя или его представителя. "
+                  "Срок декларации по 3д — не более 5 лет.")
+    elif supply == "batch":
+        scheme = ("Для партии или единичного изделия схема 4д предусматривает испытания в аккредитованной лаборатории. "
+                  "Проверьте полномочия изготовителя, продавца или лица, выполняющего функции иностранного изготовителя. "
+                  "Срок декларации партии устанавливает заявитель с учётом срока годности (хранения), но не более 1 года.")
+    else:
+        scheme = "Уточните, выпускается ли изделие серийно или проверяется конкретная партия либо единичное изделие."
+    routes.append({"rule_id": "child-manual-toothbrush", "label": "Государственная регистрация, затем декларация о соответствии",
+                   "condition": "Сверьте свидетельство и протоколы испытаний, в том числе для государственной регистрации. " + scheme,
+                   "locator": "Перечень № 28, раздел V, позиция 7 «из 9603 21 000 0», с. 4",
+                   "source_url": _TOOTHBRUSH_LIST, "amendment_url": _TOOTHBRUSH_LIST_AMENDMENT,
+                   "amendment_locator": "Решение № 235, п. 2 подп. д, назначение для детей и подростков",
+                   "regulation_url": _TOOTHBRUSH_REGULATION, "regulation_locator": "ТР ТС 007/2011, ст. 12 п. 2, с. 17–19"})
+    review["status"] = "CONDITIONAL_ROUTE"
+    return review
+
+
 def evaluate_local_rules(code: str, description: str = "", *, direction: str | None = None, operation_date=None,
                          document_count: int = 0, apparel_audience=None, apparel_kind=None, apparel_layer=None,
                          apparel_age_months=None, tableware_use=None, tableware_age=None,
@@ -872,7 +930,8 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                          furniture_use=None, furniture_state=None, vehicle_kind=None, vehicle_context=None,
                          fruit_form=None, fruit_consignment=None, fruit_origin=None, country=None,
                          dairy_form=None, dairy_consignment=None, dairy_route=None, dairy_animal_share=None,
-                         textile_use=None, textile_stage=None, beverage_form=None, beverage_route=None):
+                         textile_use=None, textile_stage=None, beverage_form=None, beverage_route=None,
+                         toothbrush_use=None, toothbrush_supply=None, toothbrush_age_years=None):
     data = _corpus()
     operation = _iso_date(operation_date)
     matches = []
@@ -880,6 +939,10 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
     if len(code) == 10 and code.isascii() and code.isdigit():
         for rule in data["rules"]:
             if not _in_scope(code, rule["included"]) or _in_scope(code, rule["excluded"]):
+                continue
+            if (code == "9603210000" and "поз. 7," in rule["locator"] and rule["family"] == "tr"
+                    and (toothbrush_use in {"adult", "denture", "medical", "used", "custom", "electric"}
+                         or toothbrush_age_years == 18)):
                 continue
             if not _curtain_row_agrees(code, rule, textile_use, textile_stage):
                 continue
@@ -928,6 +991,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
         "apparel_review": _apparel_review(code, matches, direction, operation, apparel_audience, apparel_kind,
                                           apparel_layer, apparel_age_months, data["observed_on"]),
         "curtain_review": _curtain_review(code, matches, direction, operation, textile_use, textile_stage),
+        "toothbrush_review": _toothbrush_review(code, direction, operation, toothbrush_use, toothbrush_supply, toothbrush_age_years),
         "beverage_review": _beverage_review(code, direction, operation, beverage_form, beverage_route, country),
         "dairy_review": _dairy_review(code, direction, operation, dairy_form, dairy_consignment, dairy_route, dairy_animal_share, country),
         "fruit_review": _fruit_review(code, direction, operation, fruit_form, fruit_consignment, fruit_origin, country),

@@ -5,6 +5,49 @@ from app.services.local_ntm_rules import _corpus, _in_scope, beverage_excise_che
 
 
 class LocalRuleCorpusTests(unittest.TestCase):
+    def test_amended_manual_child_toothbrush_age_supply_and_real_scope(self):
+        defaults = dict(direction="import", operation_date="2026-12-09", toothbrush_use="child_manual",
+                        toothbrush_age_years=5, toothbrush_supply="series")
+
+        def review(code="9603210000", **overrides):
+            return evaluate_local_rules(code, **(defaults | overrides))
+
+        for age, text in [(2, "мягкая"), (3, "мягкая"), (12, "не дают однозначной"),
+                          (13, "средней жёсткости"), (17, "средней жёсткости")]:
+            with self.subTest(age=age):
+                case = review(toothbrush_age_years=age)
+                item = case["toothbrush_review"]
+                route, = item["routes"]
+                self.assertIn("затем декларация", route["label"])
+                self.assertIn("3д", route["condition"])
+                self.assertIn("5 лет", route["condition"])
+                self.assertIn(text, " ".join(item["questions"]))
+                match, = [m for m in case["matches"] if "поз. 7," in m["locator"] and m["family"] == "tr"]
+                self.assertEqual(match["valid_from"], "2020-01-26")
+                self.assertIn("для детей и подростков", match["description"])
+        batch, = review(toothbrush_supply="batch")["toothbrush_review"]["routes"]
+        self.assertIn("4д", batch["condition"])
+        self.assertIn("1 года", batch["condition"])
+        self.assertNotIn("5 лет", batch["condition"])
+        unspecified, = review(toothbrush_supply=None)["toothbrush_review"]["routes"]
+        self.assertNotIn("года", unspecified["condition"])
+        self.assertIn("Уточните", unspecified["condition"])
+        for key, values in (("toothbrush_use", ["medical", "denture", "adult", "used", "custom", "electric", None]),
+                            ("toothbrush_age_years", [None, True, 18]), ("direction", ["export", None]),
+                            ("operation_date", [None, "2026-12-08"])):
+            for value in values:
+                with self.subTest(key=key, value=value):
+                    case = review(**{key:value})
+                    self.assertFalse(case["toothbrush_review"]["routes"])
+                    if key == "toothbrush_use" and value:
+                        self.assertFalse(any("поз. 7," in x["locator"] and x["family"] == "tr" for x in case["matches"]))
+        historical = review(operation_date="2020-01-25", toothbrush_age_years=2)
+        row, = [m for m in historical["matches"] if "поз. 7," in m["locator"] and m["family"] == "tr"]
+        self.assertIn("до 3 лет", row["description"])
+        self.assertEqual(row["valid_to"], "2020-01-25")
+        self.assertIsNone(review("9603293000")["toothbrush_review"])
+        self.assertIsNone(review("8509800000")["toothbrush_review"])
+
     def test_beverage_document_checks_distinguish_sources_from_shipment_evidence(self):
         common = dict(direction="import", country="Чили", operation_date="2026-12-09",
                       beverage_route="commercial_chile_to_ru")

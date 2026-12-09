@@ -210,6 +210,19 @@ class CorpusBuilder:
         with zipfile.ZipFile(io.BytesIO(patch)) as archive:
             root = ET.fromstring(archive.read("word/document.xml"))
         self.child_tableware_amendment(root)
+        paragraphs = [clean("".join(t.text or "" for t in par.findall(".//w:t", WORD)))
+                      for par in root.findall("./w:body/w:p", WORD)]
+        replacement = "д) в позиции 7 в графе 1 слова «до 3 лет» заменить словами «и подростков»;"
+        if replacement not in paragraphs:
+            raise ValueError("Не подтверждена редакция позиции 7 по решению № 235.")
+        brush = next(r for r in self.rules if r["edition_id"] == "child28.pdf" and "поз. 7," in r["locator"])
+        if not brush["description"].endswith("для детей до 3 лет"):
+            raise ValueError("Не подтверждена исходная возрастная граница позиции 7.")
+        brush["valid_to"] = "2020-01-25"
+        self.add("235-rus.zip", "tr", "Перечень № 28, раздел V, поз. 7, с. 4; № 235 п. 2 подп. д",
+                 brush["description"].removesuffix("до 3 лет") + "и подростков", brush["code_expression"],
+                 documents=brush["document_types"], document_expression=brush["document_expression"],
+                 conditions="Код и форма сохранены из перечня № 28. Назначение указывает изготовитель.")
         descriptions = {}
         for paragraph in root.findall("./w:body/w:p", WORD):
             value = clean("".join(n.text or "" for n in paragraph.findall(".//w:t", WORD))).strip("«»;")
