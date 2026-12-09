@@ -19,6 +19,8 @@ class LocalRuleCorpusTests(unittest.TestCase):
                 item = case["toothbrush_review"]
                 route, = item["routes"]
                 self.assertIn("затем декларация", route["label"])
+                self.assertIn("Для прежнего свидетельства", " ".join(item["limitations"]))
+                self.assertIn("25.03.2028", " ".join(item["limitations"]))
                 self.assertIn("3д", route["condition"])
                 self.assertIn("5 лет", route["condition"])
                 self.assertIn(text, " ".join(item["questions"]))
@@ -33,13 +35,13 @@ class LocalRuleCorpusTests(unittest.TestCase):
         self.assertNotIn("года", unspecified["condition"])
         self.assertIn("Уточните", unspecified["condition"])
         for key, values in (("toothbrush_use", ["medical", "denture", "adult", "used", "custom", "electric", None]),
-                            ("toothbrush_age_years", [None, True, 18]), ("direction", ["export", None]),
+                            ("toothbrush_age_years", [None, True, 18, 19, 21]), ("direction", ["export", None]),
                             ("operation_date", [None, "2026-12-08"])):
             for value in values:
                 with self.subTest(key=key, value=value):
                     case = review(**{key:value})
                     self.assertFalse(case["toothbrush_review"]["routes"])
-                    if key == "toothbrush_use" and value:
+                    if (key == "toothbrush_use" and value) or (key == "toothbrush_age_years" and value in {18, 19, 21}):
                         self.assertFalse(any("поз. 7," in x["locator"] and x["family"] == "tr" for x in case["matches"]))
         historical = review(operation_date="2020-01-25", toothbrush_age_years=2)
         row, = [m for m in historical["matches"] if "поз. 7," in m["locator"] and m["family"] == "tr"]

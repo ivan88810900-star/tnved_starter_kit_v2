@@ -882,6 +882,7 @@ def _toothbrush_review(code, direction, operation, use, supply, age):
     sources = [
         {"label": "ТР ТС 007/2011, ст. 1, 2, 4 и 12, с. 3–4, 8, 17–19", "url": _TOOTHBRUSH_REGULATION},
         {"label": "Решение Совета ЕЭК № 51, приложение, пп. 5 и 6", "url": "https://docs.eaeunion.org/documents/317/3175/"},
+        {"label": "Решение Коллегии ЕЭК № 195, п. 1 подп. а–б", "url": "https://docs.eaeunion.org/documents/399/7129/"},
         {"label": "Решение Совета ЕЭК № 147, приложение, п. 9", "url": "https://docs.eaeunion.org/documents/401/6944/"},
         {"label": "Решение Коллегии ЕЭК № 235, приложение, п. 2 подп. д", "url": _TOOTHBRUSH_LIST_AMENDMENT},
     ]
@@ -896,6 +897,9 @@ def _toothbrush_review(code, direction, operation, use, supply, age):
         questions.append("Какой детский возраст указал изготовитель? ТР охватывает детей до 14 лет и подростков от 14 до 18 лет.")
     if questions:
         return review
+    limits.append("Для продукции, затронутой решением № 147, проверьте дату старого документа: по № 195 "
+                  "документы об оценке, выданные или принятые до 26.03.2023, действуют до истечения их срока. "
+                  "Для прежнего свидетельства о госрегистрации действует также предел 25.03.2028 включительно.")
     if age == 12:
         questions.append("Для ровно 12 лет формулировки ст. 4 п. 7 «до 12 лет» и «старше 12 лет» "
                          "не дают однозначной категории жёсткости. Уточните применяемое основание.")
@@ -942,7 +946,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                 continue
             if (code == "9603210000" and "поз. 7," in rule["locator"] and rule["family"] == "tr"
                     and (toothbrush_use in {"adult", "denture", "medical", "used", "custom", "electric"}
-                         or toothbrush_age_years == 18)):
+                         or (isinstance(toothbrush_age_years, int) and toothbrush_age_years >= 18))):
                 continue
             if not _curtain_row_agrees(code, rule, textile_use, textile_stage):
                 continue
