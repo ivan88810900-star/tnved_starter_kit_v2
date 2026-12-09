@@ -2,7 +2,7 @@ import React from 'react';
 import { api } from '../../api/client';
 import { fetchPaymentQuote, type PaymentQuoteLineItem, type PaymentQuoteRequest, type PaymentQuoteResponse } from '../../api/paymentQuote';
 
-export type InvoiceQuoteContext = { line: number; reference: string; endpoint: string };
+export type InvoiceQuoteContext = { line: number; reference: string; endpoint: string; draftId: string };
 export type MeasureSource = 'invoice' | 'manual' | 'unused';
 type Formula = { kind: string; amount: number; unit: string; currency: string; percent?: number | null };
 export const powertrainLabels = {
@@ -78,6 +78,8 @@ function facts(receipt: Receipt): Record<string,string> {
   const x=receipt.inputs, f=x.formula, source=receipt.measure_source;
   const qty=f?.unit==='kg' ? x.net_weight_kg : x.extra_quantity;
   const fields: Record<string,string> = {
+    'Строка инвойса': receipt.invoice_line == null ? '—' : String(receipt.invoice_line),
+    'Код ТН ВЭД': x.hs_code,
     'Таможенная стоимость': number(x.customs_value)+' '+(x.invoice_currency || 'RUB'),
     'Форма ставки': x.sugar_preview ? 'Свекловичный сахар · ставка за 1000 кг' : x.compare_motorhome_duty ? 'Сравнение двух сумм по ЕТТ для одного автодома' : kinds[f?.kind ?? 'percent'],
     'Ставка, %': number(f?.percent ?? x.duty_rate),
@@ -130,13 +132,14 @@ function normalizedResult(result: unknown) {
 
 function comparison(a: Receipt,b: Receipt) {
   const uA=a.inputs.formula?.unit, uB=b.inputs.formula?.unit;
+  const separateLines = a.invoice_line !== b.invoice_line;
   const basisChange = uA !== uB;
   const feeBasisChange = a.inputs.customs_fee_basis !== b.inputs.customs_fee_basis
     || a.inputs.operation_date !== b.inputs.operation_date;
   const items=[...new Set([...a.result.line_items,...b.result.line_items].map(i=>i.code))].map(code=>{
     const left=a.result.line_items.find(i=>i.code===code), right=b.result.line_items.find(i=>i.code===code);
     const av=valued(left), bv=valued(right);
-    const delta=av!=null && bv!=null && left?.status===right?.status && !(code==='duty' && basisChange) && !(code==='customs_fee' && feeBasisChange)
+    const delta=!separateLines && av!=null && bv!=null && left?.status===right?.status && !(code==='duty' && basisChange) && !(code==='customs_fee' && feeBasisChange)
       ? Math.round((bv-av)*100)/100 : null;
     return {code,label:(left??right)!.label,left_status:left?.status??null,right_status:right?.status??null,left_rub:av,right_rub:bv,delta_rub:delta};
   });
@@ -145,12 +148,25 @@ function comparison(a: Receipt,b: Receipt) {
 
 export function LocalQuoteComparison({context,current}: {context?: InvoiceQuoteContext; current?: Receipt}) {
   const [first,setFirst]=React.useState<Receipt>(),[second,setSecond]=React.useState<Receipt>();
+  const [compareLines,setCompareLines]=React.useState(false);
   const [archive,setArchive]=React.useState<Receipt>(),[busy,setBusy]=React.useState(false),[message,setMessage]=React.useState('');
   const summary=first&&second ? comparison(first,second) : undefined;
   async function validate(receipt: Receipt, replay: boolean) {
-    if (!context || receipt.invoice_ref!==context.reference || receipt.invoice_line!==context.line || !receipt.invoice_proof
-        || !receipt.measure_source || !Object.hasOwn(origins,receipt.measure_source)) throw new Error('Для сравнения нужна квитанция этой выбранной строки инвойса.');
-    await invoiceQuoteProof(context,receipt.inputs,receipt.measure_source,receipt.invoice_proof);
+    const line = receipt.invoice_line;
+    if (!context || !line || !Number.isSafeInteger(line) || line < 1 || !receipt.invoice_ref || !receipt.invoice_proof
+        || !receipt.measure_source || !Object.hasOwn(origins,receipt.measure_source)) {
+      throw new Error('Для сравнения нужна квитанция выбранной строки инвойса.');
+    }
+    let binding = context;
+    if (line !== context.line) {
+      if (!compareLines) throw new Error('Для сравнения нужна квитанция этой выбранной строки инвойса.');
+      // Always bind to the draft open on screen. Imported files never supply a URL or a draft ID.
+      binding = {...context, line, reference: receipt.invoice_ref,
+        endpoint: '/local-invoice/drafts/' + context.draftId + '/lines/' + line + '/quote-binding'};
+    } else if (receipt.invoice_ref !== context.reference) {
+      throw new Error('Квитанция относится к другой строке инвойса.');
+    }
+    await invoiceQuoteProof(binding,receipt.inputs,receipt.measure_source,receipt.invoice_proof);
     if(!replay) return receipt;
     const result=await fetchPaymentQuote(receipt.inputs);
     if(normalizedResult(result)!==normalizedResult(receipt.result)) throw new Error('Суммы или статусы файла расходятся с пересчётом. Файл доступен для чтения.');
@@ -205,7 +221,11 @@ export function LocalQuoteComparison({context,current}: {context?: InvoiceQuoteC
   return <details className="space-y-3 rounded border p-3">
     <summary className="cursor-pointer font-medium">Сравнение и сохранённые расчёты</summary>
     {context && <>
-      <p className="text-sm">Варианты для строки № {context.line}. Зафиксируйте первый расчёт, измените параметры и рассчитайте второй.</p>
+      <label className="block text-sm"><input type="checkbox" checked={compareLines} disabled={busy} onChange={e => {
+        setCompareLines(e.target.checked); setFirst(undefined); setSecond(undefined); setArchive(undefined); setMessage('');
+      }} /> Сопоставить две строки этого инвойса</label>
+      <p className="text-sm">{compareLines ? 'Откройте сохранённые квитанции из этого инвойса. Для каждой строки проверяются выбранный код и исходные данные.'
+        : 'Варианты для строки № ' + context.line + '. Зафиксируйте первый расчёт, измените параметры и рассчитайте второй.'}</p>
       <div className="flex flex-wrap gap-2">{[1,2].map(slot=><button type="button" key={slot} className="cc-btn-secondary"
         disabled={busy||!current?.invoice_proof} onClick={()=>void capture(slot)}>Зафиксировать вариант {slot}</button>)}</div>
     </>}
@@ -225,6 +245,7 @@ export function LocalQuoteComparison({context,current}: {context?: InvoiceQuoteC
       <tbody>{[...new Set([...Object.keys(fa),...Object.keys(fb)])].map(k=><tr key={k}><th>{k}</th><td>{fa[k]??'—'}</td><td>{fb[k]??'—'}</td></tr>)}</tbody>
     </table></div>}
     {summary&&first&&second&&<section aria-label="Результаты сравнения" className="space-y-2">
+      {first.invoice_line !== second.invoice_line && <p>Показаны отдельные товары. Суммы приведены по каждой строке.</p>}
       {summary.fee_basis_change&&<p>Дата операции или условия декларации различаются. Сравните основания таможенного сбора.</p>}
       {summary.basis_change&&<p>Изменилась единица или основа ставки. Разница пошлин не вычислена.</p>}
       <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Платёж</th><th>Вариант 1</th><th>Вариант 2</th><th>Разница 2 − 1</th></tr></thead>

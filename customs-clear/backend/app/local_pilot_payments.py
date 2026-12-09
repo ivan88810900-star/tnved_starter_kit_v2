@@ -16,6 +16,7 @@ from sqlalchemy.schema import CreateTable
 
 from .api.calculator import CalculatorRequest, compute_checked
 from .services.payment_quote_service import build_payment_quote
+from .services.local_ntm_rules import beverage_excise_check
 from .services.customs_fees import calculate_customs_fee
 from .services.payment_engine import _FallbackDutyRule
 from .schemas.payment_quote import PaymentQuoteAssumption, PaymentQuoteLineItem
@@ -168,6 +169,26 @@ _DECLARATION_FEE_ANNEX = (
     "903039000", "9030400000", "903089", "9031200000", "9031410000", "903149", "903180", "903210", "9032200000", "9032810000", "9032890000",  # p. 15
     "9101910000", "9102120000", "9102190000", "9102910000", "910400000", "9106100000", "9106900000", "950450000",  # p. 16
 )
+
+
+def describe_beverage_excise(req: LocalQuoteRequest, result: PaymentQuoteResponse) -> None:
+    if result.status == "EMBARGO":
+        return
+    check = beverage_excise_check(result.hs_code, req.operation_date)
+    if not check or check["status"] != "SOURCE_GAP":
+        return
+    excise = next(item for item in result.line_items if item.code == "excise")
+    if req.excise is None:
+        excise.amount_rub = None
+        excise.rate_label = None
+        excise.status = "manual_review_required"
+        excise.reason = check["basis"]
+    else:
+        excise.reason = "Сумма акциза введена вручную. " + check["basis"]
+    result.sources.append({"component": "beverage_excise", **check, "verified_rate": False})
+    result.total_partial_rub = round(sum(item.amount_rub for item in result.line_items if item.amount_rub is not None), 2)
+    result.total_payable_rub = None
+    result.status = "REVIEW_REQUIRED"
 
 
 def describe_declaration_fee(req: LocalQuoteRequest, result: PaymentQuoteResponse) -> None:
@@ -468,6 +489,7 @@ def pilot_payment_router(catalog: Path, check_snapshot: Callable[[], None], scra
             except ValueError as error:
                 raise HTTPException(422, str(error)) from error
             describe_declaration_fee(req, result)
+            describe_beverage_excise(req, result)
             greater_ice = hybrid_power_condition(store, code) if req.vehicle_powertrain == "other_hybrid" else None
             describe_vehicle_fee(req, result, greater_ice, excludes_m1=bool(req.vehicle_category_m1 and excludes_m1_category(store, code)))
             if f:

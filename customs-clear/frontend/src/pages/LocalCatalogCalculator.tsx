@@ -67,7 +67,7 @@ function ProductPreview({ code, selection }: { code: string; selection?: Selecti
       </section>}
       {detail.code === code && isRecoveredProduct(detail)
         ? <SmartPaymentsBlock hsCode={code} description={detail.name} localPreview invoiceMeasure={invoice} invoiceContext={invoice && selection ? {
-          line:selection.line, reference:invoice.line_ref,
+          line:selection.line, reference:invoice.line_ref, draftId:selection.draftId,
           endpoint:'/local-invoice/drafts/'+selection.draftId+'/lines/'+selection.line+'/quote-binding',
         } : undefined} />
         : <p>Выберите конечную товарную позицию в справочнике.</p>}

@@ -349,6 +349,9 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
                         {item.reason.trim() ? (
                           <p className="mt-1 text-xs leading-relaxed text-slate-700">{item.reason}</p>
                         ) : null}
+                        {localPreview && item.code === 'excise' && (quote.sources ?? []).filter(s => s.component === 'beverage_excise').map(s =>
+                          <details key="beverage-excise" className="mt-1 text-xs"><summary>Что уточнить по товару</summary>
+                            <p>{String(s.next_question)}</p></details>)}
                         {localPreview && item.code === 'recycling_fee' && (quote.sources ?? []).filter(s => s.component === item.code
                           && typeof s.url === 'string' && s.url.startsWith('https://www.nalog.gov.ru/')).map(s =>
                           <div className="text-xs" key={String(s.url)}>

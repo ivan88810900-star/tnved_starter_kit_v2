@@ -58,6 +58,23 @@ class LocalQuoteInputTests(unittest.TestCase):
         self.assertEqual(self.quote(formula={**rate,"kind":"combined_max","percent":7.5}).formula.label(),
                          "7,5 % но не менее 2 RUB/кг")
 
+    def test_beverages_preserve_manual_excise_and_hold_unconfirmed_zero(self):
+        from app.local_pilot_payments import LocalQuoteRequest, describe_beverage_excise
+        from app.schemas.payment_quote import PaymentQuoteLineItem, PaymentQuoteResponse
+        for code in ("2009611007", "2204219800"):
+            for amount in (None, 0, 150):
+                with self.subTest(code=code, amount=amount):
+                    req = LocalQuoteRequest(hs_code=code, customs_value=10000, excise=amount)
+                    item = PaymentQuoteLineItem(code="excise", label="Акциз", amount_rub=amount or 0,
+                        status="not_applicable" if amount is None else "manual_override")
+                    res = PaymentQuoteResponse(status="OK", hs_code=code, customs_value_rub=10000,
+                        invoice_currency="RUB", line_items=[item], total_payable_rub=100)
+                    describe_beverage_excise(req, res)
+                    self.assertEqual(res.line_items[0].amount_rub, amount)
+                    self.assertEqual(res.line_items[0].status, "manual_review_required" if amount is None else "manual_override")
+                    self.assertIsNone(res.total_payable_rub)
+                    self.assertEqual(res.sources[0]["status"], "SOURCE_GAP")
+
     def test_documented_pure_alcohol_volume_is_a_distinct_operand(self):
         from pydantic import ValidationError
         form = {"kind": "specific", "amount": 2, "currency": "RUB", "unit": "l_pure"}

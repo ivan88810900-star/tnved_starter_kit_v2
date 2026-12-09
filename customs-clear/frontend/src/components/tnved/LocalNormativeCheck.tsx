@@ -10,7 +10,10 @@ type SourceEntry = { id: string; title: string; jurisdiction: string; published?
   adopted?: string | null; effective_from?: string | null; effective_rule?: string | null; locator: string; source_url: string;
   operation_date_status: string; observed_on?: string; public_record?: {registry_id: string; designation: string; nice_class: string; protection_until: string} };
 type ApparelReview = {status: string; questions: string[]; limitations: string[]; routes: {rule_id: string; label: string; condition: string; source_url: string; locator: string; regulation_url: string; regulation_locator: string}[]};
-type ProductRoutes = { status: string; sources?: {label: string; url: string}[]; questions: string[]; limitations: string[];
+type DocumentCheck = {key: string; label: string; status: 'SOURCE_CONFIRMED' | 'NEEDS_FACTS' | 'SOURCE_GAP';
+  basis: string; next_question: string; source_url?: string};
+const checkLabels = {SOURCE_CONFIRMED: 'Основание найдено в источнике', NEEDS_FACTS: 'Нужны сведения о поставке', SOURCE_GAP: 'Требуется исходный акт'};
+type ProductRoutes = { status: string; document_checks?: DocumentCheck[]; sources?: {label: string; url: string}[]; questions: string[]; limitations: string[];
   routes: {rule_id: string; label: string; condition: string; locator: string; source_url: string; amendment_url?: string; amendment_locator?: string; regulation_url?: string; regulation_locator?: string}[] };
 const dairyFields = {
   dairy_form: ['Продукт по составу и обработке', ['pasteurized_milk', 'Пастеризованное питьевое коровье молоко'], ['milk_powder', 'Сухое молоко'], ['dairy_ice_cream', 'Мороженое с молочными ингредиентами'], ['fruit_ice', 'Фруктовый лёд без ингредиентов животного происхождения'], ['other', 'Другой продукт']],
@@ -47,6 +50,13 @@ function ReviewRoutes({label, review}: {label: string; review: ProductRoutes}) {
     </div>)}
     {review.sources?.filter(source => source.url.startsWith('https://') && !review.routes.some(r => r.source_url === source.url || r.regulation_url === source.url))
       .map(source => <p key={source.url}><a className="underline" href={source.url} target="_blank" rel="noreferrer">{source.label}</a></p>)}
+    {review.document_checks?.length ? <details className="text-sm"><summary>Основания и недостающие документы</summary>
+      <dl className="mt-2 space-y-2">{review.document_checks.map(check => <div key={check.key}>
+        <dt className="font-medium">{check.label} · {checkLabels[check.status]}</dt>
+        <dd>{check.basis} {check.next_question}</dd>
+        {check.source_url?.startsWith('https://') && <dd><a href={check.source_url} target="_blank" rel="noreferrer" className="underline">Открыть источник</a></dd>}
+      </div>)}</dl>
+    </details> : null}
     {review.limitations.map(t => <p className="text-sm" key={t}>{t}</p>)}
   </section>;
 }
