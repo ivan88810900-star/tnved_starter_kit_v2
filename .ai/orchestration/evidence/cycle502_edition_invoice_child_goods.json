@@ -1,0 +1,159 @@
+{
+  "cycle": 502,
+  "thread": "01a1b044-0f10-7941-b8a5-999cf67f41cc",
+  "native_turn_id": "01a25a45-eb8a-71c3-b47a-2d28be0eca5a",
+  "check_in": "2026-12-09T10:07:41.445Z",
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "trigger_subtype": "UNKNOWN",
+  "acquisition": "c0142819b63442cbec0e4dce62a79d120833bf4f",
+  "preceding_checkpoint": "e398de8d49238e6e0a24b1e2d35391fe8d8ebaf8",
+  "product": "a4e61da697ec85350d98e7a2d4ee8988d1b63641",
+  "tree": "7e1024c661882720968db3a76ec7d6a1a9a3bb41",
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7548121716",
+  "previous_product": "2bdea0ac5bc21aa13c9a7325108eeab925eaa9e4",
+  "workers": [
+    {
+      "id": "/root/ett",
+      "branch": "agent/mac-paired-chapter25-502",
+      "task": "Реальная историческая навигация для главы 25 и независимая проверка инвойса"
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-child-product-sources-502",
+      "task": "Источники по предметному детскому товару и независимая проверка пары редакций"
+    },
+    {
+      "id": "/root/invoice",
+      "branch": "agent/mac-invoice-edition-choice-502",
+      "task": "Явная повторная классификация строк при смене редакции, проверка нетарифного сценария"
+    }
+  ],
+  "qa": {
+    "ci": {
+      "id": 48283454923,
+      "head": "a4e61da697ec85350d98e7a2d4ee8988d1b63641",
+      "url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/48283454923",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 148231829209,
+          "name": "offline-safety",
+          "conclusion": "success"
+        },
+        {
+          "id": 148231829735,
+          "name": "payment-regression",
+          "conclusion": "success"
+        }
+      ],
+      "tests": [
+        "612 passed, 2 warnings, 229 subtests passed in 23.80s",
+        "74 passed, 1 warning, 278 subtests passed in 4.07s"
+      ]
+    },
+    "assets": {
+      "index.html": "7b1decce0d7e6b94674a17acacb3da86779310d5d04964942d3dedc3513671ec",
+      "assets/index-nar1ml7E.js": "b9ba07ddcefdd7904d3eebc51c5a9d06497271adeb8a1f54a05289bd5d8d5b73",
+      "assets/index-Bz8ER0wb.css": "36fa18249133672a500f53f4b47ecee2991257458d7ab9486771288519961c3d"
+    },
+    "independent_invoice_head": "d3983bd0df57599bd9deb63520b9aeae1c20c17b",
+    "independent_ntm_head": "a4e61da697ec85350d98e7a2d4ee8988d1b63641",
+    "old_catalog": "58a903f4b76858bcb3558e1d5d5a67d9ee8739fea9d1f9c721f142d48ae31e57",
+    "active_manifest": "6aea69429396a3f764993dd9c825fe869bff7bccc909abf9de33d91e5d82d411",
+    "archive_ch25_manifest": "af72780f59dc0b2e28d8a01640acce4a357c62b70d8413005fe5ffc254bb998c",
+    "pairings": {
+      "new-tree-new-rates.json": {
+        "started": true,
+        "http_requests": 164,
+        "error": null
+      },
+      "new-tree-old-rates.json": {
+        "started": false,
+        "http_requests": 0,
+        "error": "Коды ЕТТ главы 25 расходятся со справочником: вне справочника 1, без ставки 2"
+      },
+      "old-tree-new-rates.json": {
+        "started": false,
+        "http_requests": 0,
+        "error": "Коды ЕТТ главы 25 расходятся со справочником: вне справочника 2, без ставки 1"
+      },
+      "old-tree-old-rates.json": {
+        "started": true,
+        "http_requests": 164,
+        "error": null
+      }
+    },
+    "source_glyph_rows": 639,
+    "full_leaf_cards": 161,
+    "structural_nodes": 234,
+    "old_draft_issue_caught": true,
+    "denied_unrelated_codes": 4,
+    "three_xlsx": true,
+    "localized_tests": 159,
+    "skips": 6,
+    "browser_conditions": 10,
+    "independent_brush_cases": 16,
+    "final_dated_cases": 5,
+    "brush_rules": 597,
+    "confirmed_legal_rates": 0,
+    "confirmed_payable": null,
+    "chapter34_preflight": "two distinct parents and two successor pairs, exact stored sources"
+  },
+  "coverage": {
+    "catalog_codes": 13294,
+    "active_codes": 13294,
+    "active_chapters": 96,
+    "added": 0,
+    "added_by_chapter": {},
+    "remaining": 0,
+    "remaining_chapters": 0,
+    "remaining_by_chapter": {},
+    "next_chapters": [],
+    "next_rows": 0,
+    "admitted": 0,
+    "active_codes_sha256": "881cb999b4f96a51fd22016afb5a2eab3d58339d8bcf0db236963cf674df60a3"
+  },
+  "staging_sha256": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+  "minimal_sql_sha256": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def",
+  "commands": [
+    "python -m unittest tests.test_local_pilot_profile tests.test_local_pilot_payments tests.test_local_pilot_ntm tests.test_local_pilot_invoice tests.test_local_ntm_rules tests.test_local_catalog_candidates tests.test_ett_corpus_queue tests.test_payment_quote",
+    "tsc --noEmit; vite build (two separate directories)",
+    "app/brush.cjs, invoice/edition-ui.cjs, ett/review_migration.cjs: Chrome on isolated loopback profiles",
+    "ett/build_profile.py, ntm/review-navigation.py, ett/preflight34/preflight.py: source and structural checks"
+  ],
+  "first_browser_locator_error": "Первый тест не нашёл поле. Исправлен селектор в воспроизводимом сценарии. Все 10 примеров затем успешно проверены на окончательном продукте.",
+  "inputs_outputs": {
+    "README_RU.md": "ceaaf74d8972860c5384359e2e82747aea4ee57e5200905a9f4ff6bbdd159814",
+    "FORECAST_RU.md": "6c482963d82c98d3ee2138a65413f4e6e4aac5056e9ea7fa770da84788daf15b",
+    "next.json": "4cdf9e463026b6211054a97bb8ad4d2603f12ce78b3f3d85055ddd23a681eac9",
+    "ci.json": "b589df64d3f52bcdb8ccc8ac924adfcc91223cba2e00664c494d366862ee2c1e",
+    "ett/preflight34/preflight34.json": "01e19d35f696adf60b003b09f2978943c9d4251a06aecdb46bef4cadff7144eb",
+    "ett/ett-result.json": "d4c1fbb0acfddc48fca85ea6bc9b651b16fe75828d6e46116b38553942c95feb",
+    "ett/historical25/build.json": "505442a8ae80c24fc4a6679e929d8c9cd2ebf2772c7f78658898a489498c3296",
+    "invoice/migration-current.json": "a388da50cc01cb607bed4fc6ae3947bd97bc56a26a3a5c983f71c0f54612a2d7",
+    "invoice/export-check.json": "83a639f870bd2bb64fa4f32f53a665c4a3822cf1c29ab34895167537489da765",
+    "invoice/toothbrush-chrome-a4e61da6.json": "05bfa4129fe0466556856e82c858181fd2572302b9be1eb96948e52c347a9636",
+    "ntm/MANIFEST.json": "e3b598e5f115f38021f3f2e22a911df6c194e5a3a0fde9c94a20a3dfe3a255f0",
+    "ntm/historical-row7.json": "db94d2d1d5ab76effee2fc30b260ce1339e54a04a1082cc883c70a7c63121cf9",
+    "ntm/review-navigation.json": "af4c1175cdffd4dce51512843a2e17f962df3155b6ab9a45bc0f9570c6224140"
+  },
+  "manifest": {
+    "files": 117,
+    "sha256": "6c86810085ee8af77e5ff6f23519964892729344bc36e96a4d911cfaa4d58580",
+    "compact_sha256": "85facaa8471ced0e4f7283b9e6a2de554c8f63cca08221b3370134a32ea2cd4f"
+  },
+  "next": {
+    "primary": "На отдельной копии собрать согласованную историческую навигацию и ставки главы 34 из официального PDF редакции 10.10.2022. По образцу главы 25 прогнать четыре сочетания и сохранить один учебный инвойс с двумя прежними кодами 3403110000 и 3403910000. После смены редакции явно выбрать внутри своей пары в каждой строке, проверить XLSX, неизменность исходных файлов и восстановление рабочей версии.",
+    "ntm": "В сохранённом перечне № 28 и ТР ТС 007/2011 взять следующий отличный от зубной щётки предмет ухода за детьми. Начать с фактической позиции о сосках или пустышках, проверить код, исключения по назначению, даты поправок и документы для партии/серии до соединения с общей карточкой.",
+    "payments": "После двух независимых разделений в главе 34 проверить, что ручные основания и квитанция одной строки не попадают к другому прежнему родителю с одинаковой подписью. Подписанный расчёт изменившейся строки выдавать после явного выбора.",
+    "assistant": "Проверить два одинаковых по названию исторических товара главы 34 при различных родителях и условиях использования. Сохранить ответ «неизвестно» и ссылку на физическую страницу; перепроверить на подлинном фото только при наличии разрешённого материала.",
+    "protected": "Staging 96 глав и минимальный SQL сохранены. Требуются датированные российские первоисточники по НК РФ, 171-ФЗ и маркировке для ранее выявленных вопросов. DB HOLD действует.",
+    "private_invoice": "Для восстановления прежних частных черновиков нужен путь к существующей исходной SQLite или резервной копии. Учебный перенос это ограничение не снимает."
+  },
+  "limits": [
+    "Постоянная БД, слияние, выпуск, enforcement и внешние провайдеры закрыты.",
+    "Правовой допуск ставок 0. Архивная навигация представляет прежнюю редакцию только главы 25.",
+    "Проверялись синтетические инвойсы. Подтверждение документов конкретной поставки и восстановление прежних частных инвойсов открыты."
+  ]
+}
