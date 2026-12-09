@@ -5,6 +5,44 @@ from app.services.local_ntm_rules import _corpus, _in_scope, beverage_excise_che
 
 
 class LocalRuleCorpusTests(unittest.TestCase):
+    def test_rubber_teat_product_route_preserves_import_list_source_gap(self):
+        common = dict(direction="import", operation_date="2026-12-09", care_use="feeding_teat",
+                      care_material="vulcanized_rubber", care_supply="batch", child_care_age_months=4)
+        def result(code="4014900000", **facts):
+            return evaluate_local_rules(code, **(common | facts))
+        for use, question in (("feeding_teat", "после кипячения"), ("soother", "шайбы")):
+            for material in ("vulcanized_rubber", "rubber_latex"):
+                with self.subTest(use=use, material=material):
+                    raw = result(care_use=use, care_material=material)
+                    r = raw["child_care_review"]
+                    self.assertEqual(r["status"], "CONDITIONAL_ROUTE")
+                    route, = r["routes"]
+                    self.assertIn("4д", route["condition"])
+                    self.assertIn("1 года", route["condition"])
+                    self.assertIn(question, " ".join(r["questions"]))
+                    self.assertEqual({c["key"]: c["status"] for c in r["document_checks"]},
+                                     {"import_list":"SOURCE_GAP", "product_regulation":"SOURCE_CONFIRMED", "consignment":"NEEDS_FACTS"})
+                    self.assertIn("4014900001", " ".join(r["limitations"]))
+                    self.assertTrue(any(m["family"] == "sanitary" for m in raw["matches"]))
+                    self.assertFalse(any("поз. 7," in m["locator"] for m in raw["matches"]))
+        self.assertIn("5 лет", result(care_supply="series")["child_care_review"]["routes"][0]["condition"])
+        self.assertIn("Уточните", result(care_supply=None)["child_care_review"]["routes"][0]["condition"])
+        for age in (0, 35, 36, 37, 215):
+            self.assertTrue(result(child_care_age_months=age)["child_care_review"]["routes"])
+        for key, values in (("care_use", ["adult", "medical", "used", "custom", "other", "unknown"]),
+                            ("care_material", ["silicone", "other", "unknown"]),
+                            ("child_care_age_months", [None, 216, -1, True]),
+                            ("direction", ["export",None]), ("operation_date", ["2026-12-08",None])):
+            for value in values:
+                with self.subTest(key=key,value=value):
+                    self.assertFalse(result(**{key:value})["child_care_review"]["routes"])
+        optical=result("3926909707")
+        self.assertFalse(optical["child_care_review"]["routes"])
+        self.assertFalse(any(m["family"]=="tr" and ("поз. 1," in m["locator"] or "поз. 7," in m["locator"]) for m in optical["matches"]))
+        self.assertTrue(any(m["family"]=="vet" for m in optical["matches"]))
+        self.assertIsNone(result("4014100000")["child_care_review"])
+        self.assertIsNone(result("3926909709")["child_care_review"])
+
     def test_amended_manual_child_toothbrush_age_supply_and_real_scope(self):
         defaults = dict(direction="import", operation_date="2026-12-09", toothbrush_use="child_manual",
                         toothbrush_age_years=5, toothbrush_supply="series")

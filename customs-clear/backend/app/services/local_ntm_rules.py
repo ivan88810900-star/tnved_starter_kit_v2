@@ -870,6 +870,81 @@ _TOOTHBRUSH_LIST = "https://docs.eaeunion.org/upload/iblock/cd9/201c78c92y9srtcb
 _TOOTHBRUSH_LIST_AMENDMENT = "https://docs.eaeunion.org/documents/335/4893/"
 
 
+def _child_registration_scheme(supply):
+    if supply == "series":
+        return ("Для серийного выпуска схема 3д предусматривает испытания в аккредитованной лаборатории "
+                  "и производственный контроль изготовителя. Проверьте полномочия изготовителя или его представителя. "
+                  "Срок декларации по 3д — не более 5 лет.")
+    elif supply == "batch":
+        return ("Для партии или единичного изделия схема 4д предусматривает испытания в аккредитованной лаборатории. "
+                  "Проверьте полномочия изготовителя, продавца или лица, выполняющего функции иностранного изготовителя. "
+                  "Срок декларации партии устанавливает заявитель с учётом срока годности (хранения), но не более 1 года.")
+    else:
+        return "Уточните, выпускается ли изделие серийно или проверяется конкретная партия либо единичное изделие."
+
+
+def _child_care_review(code, direction, operation, use, material, supply, age_months):
+    if code not in {"4014900000", "3926909707"}:
+        return None
+    optical = code == "3926909707"
+    limits = ["Проверен локальный срез на 09.12.2026. Архивная позиция 1 перечня № 28, с. 1, содержит «из» "
+              "и требует совпадения кода и описания. Текущая привязка таможенного перечня для сосок требует отдельного источника."]
+    if optical:
+        limits.append("В действующем тарифном справочнике 3926909707 — цилиндры для производства очковых линз.")
+    else:
+        limits.append("В принятой группе 40 код 4014900000 означает прочие гигиенические или фармацевтические изделия "
+                      "из вулканизованной резины, кроме твёрдой. В архивной строке для сосок напечатан другой код 4014900001.")
+    checks = [{"key": "import_list", "label": "Привязка к действующему перечню при ввозе", "status": "SOURCE_GAP",
+               "basis": "Сохранённая строка № 28 и поправка № 149 не устанавливают соответствие описанию и коду "
+                        "этой соски в тарифной редакции 2026 года.",
+               "next_question": "Установите официальную редакцию товарной строки и совпадение изделия на дату ввоза."}]
+    questions, routes = [], []
+    review = {"status": "NEEDS_FACTS", "questions": questions, "routes": routes, "limitations": limits,
+              "document_checks": checks, "sources": [
+                  {"label": "ТР ТС 007/2011, ст. 1, ст. 4 п. 2, ст. 9 п. 5, ст. 12 п. 2", "url": _TOOTHBRUSH_REGULATION},
+                  {"label": "Архивная позиция 1 перечня № 28, физ. с. 1", "url": _TOOTHBRUSH_LIST},
+                  {"label": "Решение Коллегии ЕЭК № 149, изменение графы кода, п. 4 подп. в", "url": "https://docs.eaeunion.org/documents/305/2605/"},
+              ]}
+    if optical:
+        questions.append("По маркировке и конструкции уточните товар и выберите соответствующую позицию. "
+                         "Совпадение цифр с архивной строкой для сосок не устанавливает детское назначение оптической заготовки.")
+        return review
+    if direction != "import" or operation != "2026-12-09":
+        questions.append("Подтвердите ввоз новой продукции в ЕАЭС и редакцию на дату операции. Проверен срез 09.12.2026.")
+    if use not in {"feeding_teat", "soother"}:
+        questions.append("Изготовитель указал новую молочную соску для кормления или детскую соску-пустышку? "
+                         "Уточните назначение. Медицинские изделия, индивидуальные заказы и бывшие в эксплуатации "
+                         "не подпадают под рассмотренный предметный маршрут.")
+    if material not in {"vulcanized_rubber", "rubber_latex"}:
+        questions.append("Подтвердите вулканизованную резину, кроме твёрдой, в том числе латексную резину. "
+                         "Силиконовая соска названа в ТР, но силикон сам по себе не подтверждает эту резиновую товарную позицию.")
+    if not isinstance(age_months, int) or isinstance(age_months, bool) or not 0 <= age_months < 216:
+        questions.append("Какой возраст пользователя указал изготовитель? Подтвердите детское назначение. "
+                         "Отдельного предела до трёх лет для сосок строка и ст. 12 п. 2 не устанавливают.")
+    if questions:
+        return review
+    questions.append("Проверьте маркировку на закрытой упаковке: гарантийный срок службы и инструкцию по использованию, "
+                     "хранению и гигиеническому уходу. Сверьте материал и протоколы химической и механической безопасности.")
+    if use == "soother":
+        questions.append("Проверьте наличие шайбы (щитка) и результат испытания соединения кольца с баллончиком пустышки.")
+    else:
+        questions.append("Проверьте гладкость наружной и внутренней поверхностей молочной соски и их состояние после кипячения.")
+    routes.append({"rule_id": "child-rubber-teat-product", "label": "По виду изделия: государственная регистрация, затем декларация",
+                   "condition": _child_registration_scheme(supply), "locator": "ТР ТС 007/2011, ст. 12 п. 2, физ. с. 17–19",
+                   "source_url": _TOOTHBRUSH_REGULATION})
+    checks.extend([
+        {"key": "product_regulation", "label": "Требование к изделию по назначению и материалу", "status": "SOURCE_CONFIRMED",
+         "basis": "Молочные соски и пустышки из латекса, резины или силикона прямо названы в ст. 12 п. 2 ТР ТС 007/2011.",
+         "next_question": "Сопоставьте маркировку, свидетельство, декларацию и протоколы с вашей продукцией.",
+         "source_url": _TOOTHBRUSH_REGULATION},
+        {"key": "consignment", "label": "Подтверждение документов на партию", "status": "NEEDS_FACTS",
+         "basis": "Фактическое свидетельство и декларация на эту поставку не проверялись.",
+         "next_question": "Установите изготовителя, заявителя, область, дату и срок документов."},
+    ])
+    review["status"] = "CONDITIONAL_ROUTE"
+    return review
+
+
 def _toothbrush_review(code, direction, operation, use, supply, age):
     if code != "9603210000":
         return None
@@ -907,16 +982,7 @@ def _toothbrush_review(code, direction, operation, use, supply, age):
         stiffness = "мягкая" if age < 12 else "средней жёсткости"
         questions.append(f"Проверьте жёсткость по возрасту: {stiffness} щётка. Для синтетической щетины степень "
                          "жёсткости должна быть в маркировке (ст. 9 п. 13 в редакции № 51).")
-    if supply == "series":
-        scheme = ("Для серийного выпуска схема 3д предусматривает испытания в аккредитованной лаборатории "
-                  "и производственный контроль изготовителя. Проверьте полномочия изготовителя или его представителя. "
-                  "Срок декларации по 3д — не более 5 лет.")
-    elif supply == "batch":
-        scheme = ("Для партии или единичного изделия схема 4д предусматривает испытания в аккредитованной лаборатории. "
-                  "Проверьте полномочия изготовителя, продавца или лица, выполняющего функции иностранного изготовителя. "
-                  "Срок декларации партии устанавливает заявитель с учётом срока годности (хранения), но не более 1 года.")
-    else:
-        scheme = "Уточните, выпускается ли изделие серийно или проверяется конкретная партия либо единичное изделие."
+    scheme = _child_registration_scheme(supply)
     routes.append({"rule_id": "child-manual-toothbrush", "label": "Государственная регистрация, затем декларация о соответствии",
                    "condition": "Сверьте свидетельство и протоколы испытаний, в том числе для государственной регистрации. " + scheme,
                    "locator": "Перечень № 28, раздел V, позиция 7 «из 9603 21 000 0», с. 4",
@@ -935,7 +1001,8 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                          fruit_form=None, fruit_consignment=None, fruit_origin=None, country=None,
                          dairy_form=None, dairy_consignment=None, dairy_route=None, dairy_animal_share=None,
                          textile_use=None, textile_stage=None, beverage_form=None, beverage_route=None,
-                         toothbrush_use=None, toothbrush_supply=None, toothbrush_age_years=None):
+                         toothbrush_use=None, toothbrush_supply=None, toothbrush_age_years=None,
+                         care_use=None, care_material=None, care_supply=None, child_care_age_months=None):
     data = _corpus()
     operation = _iso_date(operation_date)
     matches = []
@@ -944,6 +1011,11 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
         for rule in data["rules"]:
             if not _in_scope(code, rule["included"]) or _in_scope(code, rule["excluded"]):
                 continue
+            if rule["family"] == "tr" and ("поз. 1," in rule["locator"] or "поз. 7," in rule["locator"]):
+                if code == "3926909707" and operation == "2026-12-09":
+                    continue
+                if code == "4014900000" and care_use in {"feeding_teat", "soother", "adult", "medical", "used", "custom"}:
+                    continue
             if code == "9603210000" and "поз. 7," in rule["locator"] and rule["family"] == "tr":
                 if toothbrush_use in {"adult", "denture", "medical", "used", "custom", "electric"}:
                     continue
@@ -997,6 +1069,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
         "apparel_review": _apparel_review(code, matches, direction, operation, apparel_audience, apparel_kind,
                                           apparel_layer, apparel_age_months, data["observed_on"]),
         "curtain_review": _curtain_review(code, matches, direction, operation, textile_use, textile_stage),
+        "child_care_review": _child_care_review(code, direction, operation, care_use, care_material, care_supply, child_care_age_months),
         "toothbrush_review": _toothbrush_review(code, direction, operation, toothbrush_use, toothbrush_supply, toothbrush_age_years),
         "beverage_review": _beverage_review(code, direction, operation, beverage_form, beverage_route, country),
         "dairy_review": _dairy_review(code, direction, operation, dairy_form, dairy_consignment, dairy_route, dairy_animal_share, country),
