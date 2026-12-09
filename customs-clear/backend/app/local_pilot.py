@@ -77,6 +77,28 @@ def verified_rate_parts(data):
     return parts
 
 
+def verify_reviewed_chapter(catalog, chapter, intervals):
+    """A complete reviewed chapter must have exactly the selectable codes of this catalog."""
+    expected = {row[0] for row in catalog.execute(
+        """SELECT n.code FROM recovery_navigation n
+           WHERE n.chapter=? AND n.kind='coded' AND length(n.code)=10
+             AND NOT EXISTS (SELECT 1 FROM recovery_navigation c WHERE c.parent_id=n.id)""",
+        (chapter,),
+    )}
+    observed = set()
+    for first, last, path, identity in intervals:
+        require_unchanged(path, identity)
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as part:
+            codes = [row[0] for row in part.execute("SELECT hs_code FROM ett_normalization_results ORDER BY hs_code")]
+        require_unchanged(path, identity)
+        if not codes or (codes[0], codes[-1]) != (first, last) or len(codes) != len(set(codes)) or observed.intersection(codes):
+            raise ValueError(f"Несогласованные границы или повторы кодов ЕТТ в главе {chapter}")
+        observed.update(codes)
+    if observed != expected:
+        raise ValueError(f"Коды ЕТТ главы {chapter} расходятся со справочником: "
+                         f"вне справочника {len(observed - expected)}, без ставки {len(expected - observed)}")
+
+
 def create_app():
     data = Path(os.environ["TARIFF_PILOT_DATA"]).resolve(strict=True)
     catalog_path = data / "catalog.sqlite"
@@ -94,13 +116,17 @@ def create_app():
         chapters = load_reviewed_packages(manifest, fingerprint, directory)
         displays = load_display_manifest(manifest, fingerprint)
         recipient_notes = load_recipient_notes(manifest, fingerprint)
-        for chapter, item in chapters.items():
-            if chapter in rate_parts:
-                raise ValueError("duplicate chapter in reviewed manifest")
-            rate_parts[chapter] = [
-                (part["first"], part["last"], directory / part["file"], verify(directory / part["file"], part["sha256"]))
-                for part in item["parts"]
-            ]
+        with closing(sqlite3.connect(catalog_path.as_uri() + "?mode=ro&immutable=1", uri=True)) as catalog_db:
+            for chapter, item in chapters.items():
+                if chapter in rate_parts:
+                    raise ValueError("duplicate chapter in reviewed manifest")
+                intervals = [
+                    (part["first"], part["last"], directory / part["file"], verify(directory / part["file"], part["sha256"]))
+                    for part in item["parts"]
+                ]
+                verify_reviewed_chapter(catalog_db, chapter, intervals)
+                rate_parts[chapter] = intervals
+        require_unchanged(catalog_path, catalog_identity)
     # The production reader sets SQLite WAL pragmas. Give it its own disposable
     # copy of the public registry table, without job tables, users or client data.
     registry = data / "public-acts.sqlite"

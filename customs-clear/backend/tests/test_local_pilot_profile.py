@@ -9,6 +9,31 @@ import unittest
 from app.local_pilot_profile import read_auth_file, restore_local_drafts
 
 
+class ReviewedChapterEditionTests(unittest.TestCase):
+    def test_detects_retired_missing_and_duplicate_codes(self):
+        from app.local_pilot import file_identity, verify_reviewed_chapter
+
+        with TemporaryDirectory() as temp, closing(sqlite3.connect(":memory:")) as catalog:
+            catalog.execute("create table recovery_navigation(id, code, parent_id, kind, chapter)")
+            current = ["2519901001", "2519901009"]
+            catalog.executemany("insert into recovery_navigation values(?,?,null,'coded','25')",
+                                [(code, code) for code in current])
+            path = Path(temp) / "rates.sqlite"
+            with closing(sqlite3.connect(path)) as part:
+                part.execute("create table ett_normalization_results(hs_code)")
+                for codes in (current, ["2519901000"], current[:1], current + current[1:]):
+                    with self.subTest(codes=codes):
+                        part.execute("delete from ett_normalization_results")
+                        part.executemany("insert into ett_normalization_results values(?)", [(c,) for c in codes])
+                        part.commit()
+                        interval = [(codes[0], codes[-1], path, file_identity(path))]
+                        if codes == current:
+                            verify_reviewed_chapter(catalog, "25", interval)
+                        else:
+                            with self.assertRaises(ValueError):
+                                verify_reviewed_chapter(catalog, "25", interval)
+
+
 class LocalProfileTests(unittest.TestCase):
     def test_upgrade_keeps_old_drafts_and_new_clarifications(self):
         from app.services.local_pilot_invoice import PilotDrafts
