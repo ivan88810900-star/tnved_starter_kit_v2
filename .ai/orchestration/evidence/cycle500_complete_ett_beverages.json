@@ -1,0 +1,133 @@
+{
+  "cycle": 500,
+  "automation_id": "tariff",
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "native_turn_id": "01a259d6-58ce-73c2-b8b0-4530930f4473",
+  "check_in": "2026-12-09T08:05:49.383Z",
+  "host": "local Mac",
+  "trigger_subtype": "UNKNOWN",
+  "lease_generation": 500,
+  "acquire": "6c1fe19733911ee5d166ed1ec60de05c6944cd0f",
+  "renew": "6029838d45576336532b728d0a5d990624c9805a",
+  "prior_checkpoint": "4fa81aa56782545057393cd496eb1675ce913507",
+  "product": "436b84eeac60637ff9f73bdc598a4cd541790a0e",
+  "tree": "684b58aa00bf19323402ca333f867e26e4b6f25c",
+  "catalog": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+  "coverage": {
+    "catalog_codes": 13294,
+    "active_codes": 13294,
+    "active_chapters": 96,
+    "added": 1476,
+    "added_by_chapter": {
+      "22": 266,
+      "23": 66,
+      "24": 33,
+      "25": 81,
+      "26": 50,
+      "27": 151,
+      "28": 266,
+      "29": 539,
+      "93": 24
+    },
+    "remaining": 0,
+    "remaining_chapters": 0,
+    "remaining_by_chapter": {},
+    "next_chapters": [],
+    "next_rows": 0,
+    "admitted": 0,
+    "active_codes_sha256": "881cb999b4f96a51fd22016afb5a2eab3d58339d8bcf0db236963cf674df60a3"
+  },
+  "source_data": {
+    "new_parts": 22,
+    "new_pdf": 9,
+    "manifest": "6aea69429396a3f764993dd9c825fe869bff7bccc909abf9de33d91e5d82d411",
+    "display": "aeafafd97dbc470b76b1aa89fdf9b5bf136c9e7527ca1fca634c9524d1e92da0",
+    "recipient": "f606058db82988c459d3652f0c3dd941d42ba0ccc283ca9fb0cab46ea60bcd95",
+    "global_staging_sha256": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+    "minimal_read_only_sql_sha256": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def"
+  },
+  "build": {
+    "index.html": "e0365ea45606a22a0c74d19344a2b8314c5013c61ace68af72c26f5a7f50ad80",
+    "assets/index-DQGAaT7R.js": "e9d4e98c22a2a98b6ac3f10b2378ac678cd1e56179133e2018c3c99ef3e28d9c",
+    "assets/index-B33VLStQ.css": "dc9096d8c3b070ab7a725b3d0afcde64e0908194aaecfd9370f8d84572a054a2"
+  },
+  "ci": {
+    "id": 48266225819,
+    "head": "436b84eeac60637ff9f73bdc598a4cd541790a0e",
+    "url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/48266225819",
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "id": 148172269289,
+        "name": "payment-regression",
+        "conclusion": "success"
+      },
+      {
+        "id": 148172269739,
+        "name": "offline-safety",
+        "conclusion": "success"
+      }
+    ],
+    "tests": [
+      "612 passed, 2 warnings, 229 subtests passed in 24.70s",
+      "70 passed, 1 warning, 268 subtests passed in 3.37s"
+    ]
+  },
+  "workers": [
+    {
+      "id": "/root/ett",
+      "branch": "agent/mac-ett-minerals-beverages-500",
+      "task": "Подключить 1452 строки 22–29; независимая проверка инвойса и весовой либо объёмной единицы.",
+      "commits": [
+        "a33c8cc23d58f6c05907769f7080e62fc27ae940",
+        "58dd9c7b1c1fc78620c96a601827ae73982f0885",
+        "3b4573684b598e4e97a7f06c51799c4788e23151"
+      ]
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-ntm-beverage-documents-500",
+      "task": "Условия документов для сока и ферментированного напитка; независимая сверка новых глав.",
+      "commits": [
+        "b6f0884d8f0290f5799d98cb569757665e749caf",
+        "a49d1bb8b79707bc890b42ce80f2da2b48517055"
+      ]
+    },
+    {
+      "id": "/root/invoice",
+      "branch": "agent/mac-invoice-beverage-selection-500",
+      "task": "Классификация сока и напитков на принятом дереве; проверка документальных условий.",
+      "commits": [
+        "6abfe57d7c0377c61beedf018f8e03cc34e329eb",
+        "5e792f9ca9fa46784a6b743bb856d7f8c42659f7"
+      ]
+    }
+  ],
+  "runtime": {
+    "real_rows_per_port": 13294,
+    "sha256": "66472e7cfc51a57628477322702c5a5fe2f7d8e56b2bedc84b8336bf97774e42",
+    "new_rates": 1476,
+    "manual_duty_example_rub": 675,
+    "payable": null,
+    "independent_browser_cards": 39,
+    "source_checks": "8 chapters by A2; all 24 rows of remaining chapter by A3; salts rechecked on corrected source and exact final bytes"
+  },
+  "evidence": {
+    "local_manifest_sha256": "619a9407255e50b06fb7c57d3551f6a995b3fe8acf0b261be2b551a63bc2b49b",
+    "local_manifest_files": 990,
+    "local_compact_sha256": "31e5f669f005f91857983243fc1c0c1716ba28e086c11cc9001e2b61f3d8796a",
+    "path": "evidence/2026-12-09-parallel/r500/MANIFEST.json"
+  },
+  "next": {
+    "primary": "По двум синтетическим строкам напитков 2009611007 и 2204219800 найти в локальных сохранённых официальных источниках РФ основания и исключения по акцизу, лицензии и маркировке на дату операции. Начать с инвентаризации редакций и страниц. Для неподтверждённой редакции оставить пробел и вопрос в карточке.",
+    "ett": "Первое испытание смены редакции: выбрать одну пару реально сохранённых редакций одного источника. В изолированной копии сравнить затронутые коды, ставки и адресатов сносок и воспроизвести восстановление предыдущего манифеста. Если второй официальной редакции нет, зафиксировать этот пробел; модельный отказ подписывать как синтетический.",
+    "invoice_payments": "В том же локальном инвойсе провести две строки до отдельных расчётных квитанций и сравнить документированные базы, даты и ручной курс. Проверить удержание итоговой суммы при отсутствии оснований по акцизу и исключения для специализированного сока. Сохранить явный выбор при повторном открытии.",
+    "assistant": "На этой же синтетической паре связать уточнения с проверяемым источником. Для фото сначала установить наличие разрешённых локальных изображений этикетки; неизвестные признаки остаются вопросами. Внешние вызовы закрыты.",
+    "protected": "Общий архив ЕТТ и отдельный read-only SQL готовы к рассмотрению. Обращение к постоянной БД требует отдельного решения владельца. Разрешённые локальные работы продолжаются независимо.",
+    "private_invoice": "Для восстановления прежних частных черновиков нужен путь к их исходной локальной SQLite или резервной копии."
+  },
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7544926706",
+  "legal_admitted": 0,
+  "db_hold": true
+}
