@@ -299,6 +299,29 @@ class CatalogCandidatesTests(unittest.TestCase):
         self.assertFalse(limited)
         self.assertIn("ремнем → ремень", results[0]["evidence"])
 
+    def test_same_product_under_complementary_composition_parents_requires_its_own_answer(self):
+        title = "Средства технические"
+        material = "компонент полимерный"
+        root = ["Группа", "Составы, кроме смесей с долей 70 мас.% или более"]
+        codes = ["1000000001", "1000000002"]
+        rows = [(c, title, [*root, name, title]) for c, name in zip(codes, ["содержащие " + material, "прочие"])]
+        index = CatalogCandidateIndex(rows, _positive_label)
+        for pct, expected in (("0", codes[1:]), ("69,9", codes[:1]), ("70", []), ("101", [])):
+            query = f"{title}; состав: {material} — {pct} мас.%"
+            result, _, _ = find_candidates(None, query, "", index)
+            self.assertEqual([x["code"] for x in result], expected)
+            if result:
+                _, q = narrow_candidates(result, [], purpose_scope="first")
+                self.assertTrue(result[0]["needs_branch"])
+                with self.assertRaisesRegex(Exception, "Ответ не соответствует"):
+                    narrow_candidates(result, [q["options"][0]["value"]], purpose_scope="second")
+                conflicting = material + (" — 15 мас.%" if pct == "0" else " — 0 мас.%")
+                self.assertFalse(find_candidates(None, query, conflicting, index)[0])
+        self.assertFalse(find_candidates(None, title + "; состав: доля неизвестна", "", index)[0])
+        ambiguous, _, _ = find_candidates(None, title, "", index)
+        self.assertEqual({x["code"] for x in ambiguous}, set(codes))
+        self.assertTrue(all(x["needs_branch"] for x in ambiguous))
+
     def test_edition_split_requires_physical_parent_and_either_saved_path_or_exact_subject(self):
         parent = ["Группа", "Полотна промышленные, кроме сеток:"]
         children = [("1234567891", "для упаковки"), ("1234567899", "прочие")]

@@ -221,6 +221,18 @@ def _needs_book_form(terms: list[str], description_terms: list[str]) -> bool:
 
 
 def _find_candidates(store: TnvedRecoveryStore, description: str, clarification: str = "", index=None) -> tuple[list[dict], bool, str | None]:
+    if index is not None:
+        # Keep a separately documented composition attached to its own article.
+        fields = re.split(r"\s*[;\n]\s*состав\s*:\s*", description, maxsplit=1, flags=re.I)
+        if len(fields) == 2:
+            original = index.composition_candidates(fields[0], fields[1])
+            result = index.composition_candidates(fields[0], clarification) if clarification else original
+            if original and original[0] and clarification:
+                if result is None or {c["code"] for c in result[0]} != {c["code"] for c in original[0]}:
+                    return [], False, "Уточнение расходится с исходной строкой состава. Сверьте спецификацию изготовителя."
+            if result is not None:
+                matched, question = result
+                return matched, False, question
     beverage = index.beverage_candidates(description, clarification) if index is not None else None
     if beverage is not None:
         matches, notice = beverage
@@ -358,6 +370,19 @@ def _find_candidates(store: TnvedRecoveryStore, description: str, clarification:
 def find_candidates(store: TnvedRecoveryStore, description: str, clarification: str = "", index=None):
     matches, limited, notice = _find_candidates(store, description, clarification, index)
     if index is not None:
+        # Homonymous leaves in separate physical branches require an answer
+        # about the parent even when the trade name is a verbatim leaf label.
+        homonyms = {}
+        for row in matches:
+            name = row["label"].strip(" :").casefold()
+            if name not in {"прочие", "прочий", "прочая", "прочее"}:
+                homonyms.setdefault(name, set()).add(tuple(row["path"][:-1]))
+        ambiguous = {name for name, parents in homonyms.items() if len(parents) > 1}
+        if ambiguous:
+            title = description.casefold().strip(" :")
+            if title in ambiguous:
+                matches = [row for row in matches if row["label"].casefold().strip(" :") == title]
+            matches = [{**row, "needs_branch": True} for row in matches]
         matches = index.require_intended_use(matches, description, clarification)
     return matches, limited, notice
 
@@ -400,9 +425,9 @@ def _groups(candidates: list[dict]) -> dict[str, list[dict]]:
     return {}
 
 
-def _option(label: str, codes: list[dict]) -> str:
+def _option(label: str, codes: list[dict], scope: str) -> str:
     # Include the branch membership so an answer from a different question fails.
-    signature = json.dumps([label, [c["code"] for c in codes]], ensure_ascii=False)
+    signature = json.dumps([scope, label, [c["code"] for c in codes]], ensure_ascii=False)
     return hashlib.sha256(signature.encode()).hexdigest()[:24]
 
 
@@ -421,7 +446,7 @@ def narrow_candidates(candidates: list[dict], answers: list[str], *, purpose_sco
                             "options": [], "intended_use": recorded}
             picked = next(row for row in candidates if row["code"] == choice["code"])
             return [{**picked, "needs_branch": False, "intended_use": recorded}], None
-        chosen = next((group for label, group in groups.items() if _option(label, group) == answer), None)
+        chosen = next((group for label, group in groups.items() if _option(label, group, purpose_scope) == answer), None)
         if chosen is None:
             raise HTTPException(422, "Ответ не соответствует текущей развилке справочника.")
         if len(candidates) == 1 and candidates[0].get("needs_branch"):
@@ -446,7 +471,7 @@ def narrow_candidates(candidates: list[dict], answers: list[str], *, purpose_sco
         question = {
             "text": ("Соответствует ли товар всем признакам этой позиции по сведениям изготовителя?"
                      if len(candidates) == 1 else prompt),
-            "options": [{"value": _option(label, codes), "label": label} for label, codes in groups.items()],
+            "options": [{"value": _option(label, codes, purpose_scope), "label": label} for label, codes in groups.items()],
         }
     return candidates, question
 

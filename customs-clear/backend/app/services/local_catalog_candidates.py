@@ -565,6 +565,50 @@ class CatalogCandidateIndex:
         index.index_intended_use(siblings.values())
         return index
 
+    def composition_candidates(self, subject, statement):
+        """Resolve a documented mass fraction only against complementary source branches."""
+        title = _specific_title(subject)
+        docs = set(self.categories.get(title, ())) | set(self.titles.get(title, ()))
+        rows = [self.rows[i] for i in sorted(docs)]
+        if not rows:
+            rows, truncated = self.search(subject)
+            if truncated:
+                return None
+        if len(rows) < 2:
+            return None
+        # Require the same named product below exactly two distinct physical
+        # branches, one of which explicitly names the substance in the invoice.
+        for depth, labels in enumerate(zip(*(row["path"] for row in rows))):
+            if len(set(labels)) == 1:
+                continue
+            names = {_normalize_title(label) for label in labels}
+            ingredient = next((n for n in names if n.startswith("содержащие ")), None)
+            if len(names) != 2 or "прочие" not in names or not ingredient:
+                return None
+            subjects = {tuple(_normalize_title(s) for s in row["path"][depth+1:depth+2]) for row in rows}
+            if len(subjects) != 1 or not all(subjects) or not _specific_title(next(iter(subjects))[0]):
+                return None
+            source_name = ingredient.removeprefix("содержащие ")
+            question = (f"Укажите документированную массовую долю по признаку «{source_name}». "
+                        "Сверьте исключения в полном пути официальной позиции.")
+            match = re.fullmatch(r"(.+?)\s*[—:=]\s*(\d{1,3}(?:[.,]\d+)?)\s*мас\.?\s*%", _normalize_title(statement))
+            if not match or match[1].strip() != source_name:
+                return [], question
+            fraction = Decimal(match[2].replace(",", "."))
+            if fraction > 100:
+                return [], question
+            # If the containing heading excludes a percentage or higher,
+            # do not resolve a borderline product without its component roles.
+            for heading in rows[0]["path"][:depth]:
+                _, exclusion, tail = heading.casefold().partition("кроме")
+                if exclusion and "%" in tail:
+                    limit = re.search(r"(\d+(?:[.,]\d+)?)\s*мас\.?\s*%\s*или более", tail)
+                    if not limit or fraction >= Decimal(limit[1].replace(",", ".")):
+                        return [], question
+            return [{**row, "needs_branch": True} for row in rows
+                    if (_normalize_title(row["path"][depth]) == ingredient) == (fraction > 0)], None
+        return None
+
     def split_candidates(self, former_code, former_source, description):
         """Narrow to current children of the selected article, never by number alone."""
         # A heading code padded with zeroes can be the full code of a former
