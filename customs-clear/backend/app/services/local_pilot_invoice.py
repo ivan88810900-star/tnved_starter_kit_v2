@@ -227,8 +227,14 @@ def _find_candidates(store: TnvedRecoveryStore, description: str, clarification:
         if len(fields) == 2:
             original = index.composition_candidates(fields[0], fields[1])
             result = index.composition_candidates(fields[0], clarification) if clarification else original
-            if original and original[0] and clarification:
-                if result is None or {c["code"] for c in result[0]} != {c["code"] for c in original[0]}:
+            if original is not None and clarification:
+                # A known percentage remains a fact even when its value excludes
+                # this heading. Equal branches (e.g. 10% and 15%) are not equal facts.
+                first = _search_text(fields[1]).strip(" .")
+                supplied = _search_text(clarification).strip(" .")
+                unknown = {"", "неизвестен", "неизвестно", "неизвестна", "не указан", "не указана",
+                           "доля неизвестна", "не установлена", "не установлен"}
+                if first not in unknown and first != supplied:
                     return [], False, "Уточнение расходится с исходной строкой состава. Сверьте спецификацию изготовителя."
             if result is not None:
                 matched, question = result

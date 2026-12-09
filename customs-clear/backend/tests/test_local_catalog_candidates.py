@@ -318,6 +318,11 @@ class CatalogCandidatesTests(unittest.TestCase):
                 conflicting = material + (" — 15 мас.%" if pct == "0" else " — 0 мас.%")
                 self.assertFalse(find_candidates(None, query, conflicting, index)[0])
         self.assertFalse(find_candidates(None, title + "; состав: доля неизвестна", "", index)[0])
+        for value in ("70", "101", "10"):
+            doc = title + "; состав: " + material + " — " + value + " мас.%"
+            self.assertFalse(find_candidates(None, doc, material + " — 15 мас.%", index)[0])
+        unknown = title + "; состав: доля неизвестна"
+        self.assertEqual([row["code"] for row in find_candidates(None, unknown, material + " — 15 мас.%", index)[0]], codes[:1])
         ambiguous, _, _ = find_candidates(None, title, "", index)
         self.assertEqual({x["code"] for x in ambiguous}, set(codes))
         self.assertTrue(all(x["needs_branch"] for x in ambiguous))
