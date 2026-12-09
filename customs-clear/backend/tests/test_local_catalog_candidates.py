@@ -299,6 +299,40 @@ class CatalogCandidatesTests(unittest.TestCase):
         self.assertFalse(limited)
         self.assertIn("ремнем → ремень", results[0]["evidence"])
 
+    def test_grape_juice_requires_measured_alcohol_and_net_mass_value(self):
+        heading = ["Группа", "Соки", "виноградный сок:", "с числом Брикса не более 30:"]
+        paths = [("2009617771", heading + ["стоимостью, не превышающей 18 евро за 100 кг нетто-массы"]),
+                 ("2009617772", heading + ["стоимостью, превышающей 18 евро за 100 кг нетто-массы:", "в упаковках объемом не более 0,35 л, для детского питания"]),
+                 ("2009617773", heading + ["стоимостью, превышающей 18 евро за 100 кг нетто-массы:", "прочий:", "прочий"])]
+        index = CatalogCandidateIndex([(code, path[-1], path) for code, path in paths], _positive_label)
+        facts = ("Несброженный сок прямого отжима без добавки спирта, для детского питания. "
+                 "Спирт 0,5 об.% при 20 °C, Брикс 30 при 20 °C, стоимость 18,01 евро за 100 кг нетто, бутылка 350 мл")
+        for old, new, expected in [("350 мл", "350 мл", ["2009617772"]), ("350 мл", "351 мл", ["2009617773"]),
+                                   ("18,01 евро","18 евро",["2009617771"]), ("0,5 об.%", "0,51 об.%", []),
+                                   ("за 100 кг нетто","за поставку",[]), ("при 20 °C", "при 21 °C", [])]:
+            matches, _, _ = find_candidates(None, "Виноградный сок", facts.replace(old, new), index)
+            self.assertEqual([r["code"] for r in matches],expected)
+            if matches:
+                self.assertTrue(narrow_candidates(matches, [])[1])
+
+    def test_still_wine_uses_primary_container_and_measured_branch_properties(self):
+        root = ["Группа", "Вина виноградные", "вина прочие:"]
+        rows = []
+        for code, size in [("2204217771","2 л или менее"), ("2204227771","более 2 л, но не более 10 л")]:
+            path = root + ["в сосудах емкостью " + size + ":", "прочие:", "прочие:", "прочие:", "белые"]
+            rows.append((code,path[-1],path))
+        index = CatalogCandidateIndex(rows, _positive_label)
+        name = "Белое купажное вино из свежего винограда, без сортового обозначения и PDO/PGI. Производство вне ЕС"
+        facts = ("Брожение завершено, без добавки спирта, спирт 12 об.% при 20 °C, общий сухой экстракт 25 г/л. "
+                 "Винтовая крышка, избыточное давление CO₂ 0,9 бар при 20 °C, бутылка 2 л")
+        for old,new,expected in [("2 л","2 л",["2204217771"]), ("2 л","2,01 л",["2204227771"]), ("2 л","11 л",[]),
+                                 ("0,9 бар","1 бар",[]),("25 г/л","91 г/л",[]),("бутылка","коробка",[]),
+                                 ("Винтовая крышка","Грибовидная пробка",[])]:
+            matches, _, _ = find_candidates(None, name, facts.replace(old,new),index)
+            self.assertEqual([r["code"] for r in matches],expected)
+        self.assertFalse(find_candidates(None, "Виноградный напиток", "", index)[0])
+        self.assertIsNone(index.beverage_candidates("Конфеты с виноградным соком",facts))
+
     def test_fabric_for_curtains_is_not_a_finished_article(self):
         curtain = ["Группа", "Готовые изделия", "Занавеси и шторы", "прочие:", "из синтетических нитей:", "прочие"]
         roll = ["Группа", "Ткани", "содержащие 85 мас.% или более нетекстурированных полиэфирных нитей:", "напечатанные"]

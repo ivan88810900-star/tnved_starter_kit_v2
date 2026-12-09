@@ -17,7 +17,7 @@ from fastapi import HTTPException
 
 from .tnved_recovery_store import TnvedRecoveryStore
 from .local_catalog_candidates import (_FOOD_PROCESS, _FOOD_PREPARATION, _FOOD_SUBJECT,
-                                      _DAIRY_FORM, _DAIRY_COMPOSITION, _DAIRY_FAT, _DAIRY_SIZE, _TEXTILE_FORM, _TEXTILE_ROLL, _TEXTILE_COAT)
+                                      _DAIRY_FORM, _DAIRY_COMPOSITION, _DAIRY_FAT, _DAIRY_SIZE, _TEXTILE_FORM, _TEXTILE_ROLL, _TEXTILE_COAT, _BEVERAGE_FORM, _JUICE_FACTS, _WINE_FACTS)
 
 
 def _description_notice(description: str) -> str | None:
@@ -167,7 +167,7 @@ def _cotton_candidates(store: TnvedRecoveryStore, text: str) -> tuple[list[dict]
     return matches, False, None if matches else COTTON_SCOPE
 
 
-PRODUCT_QUESTIONS = {_TEXTILE_FORM, _TEXTILE_ROLL, _TEXTILE_COAT, _DAIRY_FORM, _DAIRY_COMPOSITION, _DAIRY_FAT, _DAIRY_SIZE, _FOOD_PROCESS, _FOOD_PREPARATION, _FOOD_SUBJECT, PRODUCT_KIND_QUESTION, BOOK_FORM_QUESTION, NOTEBOOK_FORM_QUESTION, COTTON_QUESTION, COTTON_SCOPE}
+PRODUCT_QUESTIONS = {_BEVERAGE_FORM, _JUICE_FACTS, _WINE_FACTS, _TEXTILE_FORM, _TEXTILE_ROLL, _TEXTILE_COAT, _DAIRY_FORM, _DAIRY_COMPOSITION, _DAIRY_FAT, _DAIRY_SIZE, _FOOD_PROCESS, _FOOD_PREPARATION, _FOOD_SUBJECT, PRODUCT_KIND_QUESTION, BOOK_FORM_QUESTION, NOTEBOOK_FORM_QUESTION, COTTON_QUESTION, COTTON_SCOPE}
 _NOTEBOOK_NOUN = re.compile(r"\bтетрад(?:ь|и|ка|ки)\b")
 # In a phrase such as "обложка для школьной тетради", the noun names the
 # intended use of another item. A leading "для занятий" describes context
@@ -221,6 +221,10 @@ def _needs_book_form(terms: list[str], description_terms: list[str]) -> bool:
 
 
 def _find_candidates(store: TnvedRecoveryStore, description: str, clarification: str = "", index=None) -> tuple[list[dict], bool, str | None]:
+    beverage = index.beverage_candidates(description, clarification) if index is not None else None
+    if beverage is not None:
+        matches, notice = beverage
+        return matches, False, notice
     textile = index.textile_candidates(description, clarification) if index is not None else None
     if textile is not None:
         matches, notice = textile

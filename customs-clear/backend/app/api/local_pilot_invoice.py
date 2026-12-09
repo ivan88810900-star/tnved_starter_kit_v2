@@ -208,8 +208,8 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
         notes = index.food_notes_source if index and (notice == _FOOD_PREPARATION or any(
             row["code"].startswith("2008") for row in candidates)) else None
         note_label = "Группа 20 · примечания 2 и 3, стр. 2–3" if notes else None
-        if index and notice in index.textile_sources:
-            notes, note_label = index.textile_sources[notice]
+        if index and notice in index.note_sources:
+            notes, note_label = index.note_sources[notice]
         return {"chapter_notes_label": note_label, "candidates": page, "chapter_notes_url": notes, "question": question, "limited": limited or len(candidates) > page_size,
                 "selected_code": item["selected_code"], "product_question": notice if notice in PRODUCT_QUESTIONS else None,
                 "notice": None if notice in PRODUCT_QUESTIONS else notice}

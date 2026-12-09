@@ -355,6 +355,90 @@ def _coated_rows(rows, text):
 
 
 
+_BEVERAGE_FORM = "Что поставляется: однокомпонентный сок без добавленного спирта или вино из свежего винограда? Уточните сырьё, завершённость брожения и фактическую концентрацию спирта при 20 °C."
+_JUICE_FACTS = "Для сока прямого отжима укажите число Брикса при 20 °C, стоимость в евро за 100 кг нетто, назначение и объём одной первичной упаковки."
+_WINE_FACTS = "Укажите страну производства, цвет, сортовое и защищённое обозначения, сухой экстракт, укупорку, избыточное давление CO₂ при 20 °C и ёмкость одного сосуда."
+_BEVERAGE_NOTES = {
+    _BEVERAGE_FORM: ("20", _FOOD_NOTE_SHA, 1, "Группа 20 · примечание 6 о соках"),
+    _JUICE_FACTS: ("20", _FOOD_NOTE_SHA, 3, "Группа 20 · число Брикса и добавленный сахар"),
+    _WINE_FACTS: ("22", "d36ff91756bda80cf54895843e8c5fca75897b26d6e77596f29a885f06b375d7", 2, "Группа 22 · сухой экстракт и концентрация спирта"),
+}
+_BEVERAGE_NOUN = re.compile(r"\b(?:сок(?:и)?|вин[оа]|напит(?:ок|ки))\b")
+_NUMBER = r"(?P<number>\d+(?:[,.]\d+)?)"
+_AT_TWENTY = r"\s+при\s+20\s*°\s*[сc]\b"
+_ALCOHOL = re.compile(r"\b(?:спирт|фактическая концентрация спирта)\s+" + _NUMBER + r"\s*об\.?\s*%" + _AT_TWENTY)
+_BRIX = re.compile(r"\b(?:число\s+)?брикса?\s+" + _NUMBER + _AT_TWENTY)
+_JUICE_VALUE = re.compile(r"\bстоимость(?:ю)?\s+" + _NUMBER + r"\s*(?:евро|eur|€)\s+(?:за|/)\s*100\s*кг\s+нетто(?:-массы)?\b")
+_VOLUME = re.compile(r"\b(?:бутылк[аи]|сосуд|первичная упаковка|пакет|канистра)\s+(?:(?:емкостью|объемом)\s+)?" + _NUMBER + r"\s*(?P<unit>мл|л)\b")
+_EXTRACT = re.compile(r"\bобщий сухой экстракт\s+" + _NUMBER + r"\s*г\s*/\s*л\b")
+_CO2 = re.compile(r"\b(?:избыточное|изб\.) давление (?:co2|со2|co₂|со₂)\s+" + _NUMBER + r"\s*бар" + _AT_TWENTY)
+_JUICE_LANGUAGE = re.compile(r"\b(?:несброженн[а-я]*|виноградн[а-я]*|сок[иа]?|напиток|прямого отжима|"
+                            r"без добав(?:ки|ок|ления) спирта|для взрослых|для детского питания)\b")
+_WINE_LANGUAGE = re.compile(r"\b(?:вин[ао]|виноградн[а-я]*|напиток|из свежего винограда|брожение завершено|"
+                            r"без добав(?:ки|ок|ления) спирта|сух[а-я]*|красн[а-я]*|бел[а-я]*|купажн[а-я]*|"
+                            r"без сортового обозначения и pdo/pgi|произведено в чили|производство вне ес|"
+                            r"обычн[а-я]* пробк[аи]|винтов[а-я]* (?:крышк[аи]|пробк[аи]))\b")
+
+
+def _beverage_measure(text, pattern):
+    matches = list(pattern.finditer(text))
+    if len(matches) != 1:
+        return None, text
+    match = matches[0]
+    value = Decimal(match["number"].replace(",", "."))
+    if match.groupdict().get("unit") == "мл":
+        value /= 1000
+    return value, text[:match.start()] + " " + text[match.end():]
+
+
+def _grape_juice(rows, text):
+    brix, tail = _beverage_measure(text, _BRIX)
+    price, tail = _beverage_measure(tail, _JUICE_VALUE)
+    volume, tail = _beverage_measure(tail, _VOLUME)
+    child, adult = "для детского питания" in tail, "для взрослых" in tail
+    if (brix is None or not 0 < brix <= 30 or price is None or price <= 0 or volume is None or volume <= 0
+            or adult == child or "прямого отжима" not in tail or "несброженн" not in tail):
+        return []
+    if _JUICE_LANGUAGE.sub("", tail).strip(" ,;:."):
+        return []
+    selected = []
+    for row in rows:
+        path = row["path"]
+        if len(path) < 5 or "виноградный сок" not in path[2].lower() or "не более 30" not in path[3]:
+            continue
+        if price <= 18:
+            matches = "не превышающей 18 евро" in row["label"]
+        elif child and volume <= Decimal("0.35"):
+            matches = "превышающей 18 евро" in path[4] and "для детского питания" in row["label"]
+        else:
+            matches = "превышающей 18 евро" in path[4] and [s.strip(":") for s in path[5:]] == ["прочий", "прочий"]
+        if matches:
+            selected.append(row)
+    return selected
+
+
+def _grape_wine(rows, text, alcohol):
+    volume, tail = _beverage_measure(text, _VOLUME)
+    pressure, tail = _beverage_measure(tail, _CO2)
+    extract, tail = _beverage_measure(tail, _EXTRACT)
+    white, red = "бел" in tail, "красн" in tail
+    # The ordinary still-wine path excludes the secured mushroom stopper
+    # and the pressure ranges described separately in the heading.
+    required = ("из свежего винограда", "брожение завершено", "без сортового обозначения и pdo/pgi", "купажн")
+    if (not all(token in tail for token in required) or not re.search(r"\b(?:произведено в чили|производство вне ес)\b", tail)
+            or not re.search(r"\b(?:обычн[а-я]* пробк|винтов[а-я]* (?:крышк|пробк))", tail)
+            or white == red or volume is None or not 0 < volume <= 10 or pressure is None or not 0 <= pressure < 1
+            or not Decimal("0.5") < alcohol <= 13 or extract is None or not 0 < extract <= 90):
+        return []
+    if _WINE_LANGUAGE.sub("", tail).strip(" ,;:."):
+        return []
+    container = "в сосудах емкостью 2 л или менее" if volume <= 2 else "в сосудах емкостью более 2 л, но не более 10 л"
+    return [row for row in rows if len(row["path"]) == 8 and row["path"][3].strip(":") == container
+            and [s.strip(":") for s in row["path"][4:7]] == ["прочие"] * 3
+            and row["label"] == ("белые" if white else "прочие")]
+
+
+
 class CatalogCandidateIndex:
     """A process-local posting list derived solely from terminal nodes of the pinned SQLite."""
 
@@ -426,7 +510,11 @@ class CatalogCandidateIndex:
             heading: [r for r in self.rows if r["code"].startswith(heading)]
             for heading in ("6303", "5407", "5903")
         }
-        self.textile_sources = {}
+        self.beverage_paths = {
+            name: [r for r in self.rows if r["code"].startswith(heading)]
+            for name, heading in (("juice", "2009"), ("wine", "2204"))
+        }
+        self.note_sources = {}
         self._index_fruit()
         self.vocabulary = sorted(self.postings)
         self.aliases = {}
@@ -461,10 +549,10 @@ class CatalogCandidateIndex:
                          for code, _, _, page, url, digest, *_ in records if page and url and digest}
         index.food_notes_source = next((v["url"] + "#page=2" for code, v in index.sources.items()
                                         if code.startswith("2008") and v["sha256"] == _FOOD_NOTE_SHA), None)
-        for question, (chapter, checksum, page, title) in _TEXTILE_NOTES.items():
+        for question, (chapter, checksum, page, title) in {**_TEXTILE_NOTES, **_BEVERAGE_NOTES}.items():
             original = next((s for c, s in index.sources.items() if c.startswith(chapter) and s["sha256"] == checksum), None)
             if original:
-                index.textile_sources[question] = (original["url"] + f"#page={page}", title)
+                index.note_sources[question] = (original["url"] + f"#page={page}", title)
         siblings = defaultdict(list)
         for code, label, _, _, _, _, parent_id, child_count in records:
             if child_count == 2:
@@ -580,6 +668,32 @@ class CatalogCandidateIndex:
                     self.fruit_families[name].add("цитрусов")
             if names and states:
                 self.fruit_paths.append((row, names, states))
+
+    def beverage_candidates(self, description, clarification):
+        original = _normalize_title(description)
+        # A fruit or wine mentioned as filling, flavour or raw material
+        # does not change the article on this line.
+        subject = re.split(r"\b(?:для|из|с)\s+", original, maxsplit=1)[0]
+        noun = _BEVERAGE_NOUN.search(subject)
+        if not noun:
+            return None
+        text = _normalize_title(description + " " + clarification)
+        if "виноград" not in text and not re.fullmatch(r"(?:красн[а-я]* |бел[а-я]* )?вино(?: красн[а-я]*| бел[а-я]*)?", original):
+            return None
+        juice = bool(re.search(r"\bсок(?:и)?\b",text))
+        wine = bool(re.search(r"\bвин[ао]\b",text))
+        alcohol, remaining = _beverage_measure(text, _ALCOHOL)
+        if juice == wine or alcohol is None or not re.search(r"\bбез добав(?:ки|ок|ления) спирта\b", text):
+            return [], _BEVERAGE_FORM
+        if juice and alcohol <= Decimal("0.5"):
+            matches, question = _grape_juice(self.beverage_paths["juice"], remaining), _JUICE_FACTS
+        elif wine:
+            matches, question = _grape_wine(self.beverage_paths["wine"], remaining, alcohol), _WINE_FACTS
+        else:
+            return [], _BEVERAGE_FORM
+        if len(matches) != 1:
+            return [], question
+        return [{**matches[0], "needs_branch": True, "evidence": [description, *([clarification] if clarification else [])]}], None
 
     def textile_candidates(self, description, clarification):
         original = _normalize_title(description)
