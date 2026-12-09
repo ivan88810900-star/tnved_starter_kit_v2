@@ -101,10 +101,14 @@ def verify_reviewed_chapter(catalog, chapter, intervals):
 
 def create_app():
     data = Path(os.environ["TARIFF_PILOT_DATA"]).resolve(strict=True)
-    catalog_path = data / "catalog.sqlite"
+    return _create_pinned_app(data, data / "catalog.sqlite", PINS["catalog"], verified_rate_parts(data))
+
+
+def _create_pinned_app(data, catalog_path, catalog_sha256, rate_parts):
+    """Assemble the local service from a selected, pinned structural snapshot and rate parts."""
     catalog_identity = file_identity(catalog_path)
-    catalog = create_recovery_app(catalog_path, PINS["catalog"], Path(os.environ["TNVED_RECOVERY_FRONTEND"]))
-    rate_parts = verified_rate_parts(data)
+    catalog = create_recovery_app(catalog_path, catalog_sha256, Path(os.environ["TNVED_RECOVERY_FRONTEND"]))
+    require_unchanged(catalog_path, catalog_identity)
     displays = {}
     recipient_notes = {}
     if any(os.environ.get("TARIFF_PILOT_REVIEWED_" + key) for key in ("MANIFEST", "SHA256", "DIRECTORY")):
@@ -250,6 +254,9 @@ def create_app():
                                   "coarse_felt_footwear", "bed_linen", "special", "other"] = "unknown"
             apparel_layer: Literal["unknown", "first", "second", "third"] = "unknown"
             apparel_age_months: Annotated[int, Field(strict=True, ge=0, le=215)] | None = None
+            toothbrush_use: Literal["unknown", "child_manual", "adult", "denture", "medical", "used", "custom", "electric"] = "unknown"
+            toothbrush_supply: Literal["unknown", "series", "batch"] = "unknown"
+            toothbrush_age_years: Annotated[int, Field(strict=True, ge=0, le=18)] | None = None
             beverage_form: Literal["unknown", "ordinary_grape_juice", "still_grape_wine", "specialized_juice"] = "unknown"
             beverage_route: Literal["unknown", "commercial_chile_to_ru", "personal", "other"] = "unknown"
             dairy_form: Literal["unknown", "pasteurized_milk", "milk_powder", "dairy_ice_cream", "fruit_ice", "other"] = "unknown"
@@ -305,6 +312,8 @@ def create_app():
                     publication_kind=item.publication_kind, reader_age_years=item.reader_age_years,
                     textile_use=item.textile_use, textile_stage=item.textile_stage,
                     textile_release_date=item.textile_release_date,
+                    toothbrush_use=item.toothbrush_use, toothbrush_supply=item.toothbrush_supply,
+                    toothbrush_age_years=item.toothbrush_age_years,
                     beverage_form=item.beverage_form, beverage_route=item.beverage_route,
                     dairy_form=item.dairy_form, dairy_consignment=item.dairy_consignment,
                     dairy_route=item.dairy_route, dairy_animal_share=item.dairy_animal_share,
