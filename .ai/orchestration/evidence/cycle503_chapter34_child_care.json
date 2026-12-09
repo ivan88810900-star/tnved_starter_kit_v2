@@ -1,0 +1,146 @@
+{
+  "cycle": 503,
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "automation_id": "tariff",
+  "check_in": "2026-12-09T11:09:55.406Z",
+  "native_turn_id": "01a25a7e-e554-7113-8174-9adcae699542",
+  "thread_id": "01a1b044-0f10-7941-b8a5-999cf67f41cc",
+  "trigger_subtype": "UNKNOWN",
+  "main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+  "product": "2ce8b677c601616cb2774306dbe0c2a253f4dc0b",
+  "tree": "f3cc2f777a592ed43c4b64a43aa23a4a30fd297c",
+  "acquire": "84b04b60a33d21b30c6c295b828ed00be868e174",
+  "prior_checkpoint": "577e96855d5a32bb8195057b7c07125474702961",
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7549143097",
+  "qa": {
+    "ci": {
+      "id": 48292947347,
+      "head": "2ce8b677c601616cb2774306dbe0c2a253f4dc0b",
+      "url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/48292947347",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 148264868030,
+          "name": "payment-regression",
+          "conclusion": "success"
+        },
+        {
+          "id": 148264868153,
+          "name": "offline-safety",
+          "conclusion": "success"
+        }
+      ],
+      "tests": [
+        "612 passed, 2 warnings, 229 subtests passed in 26.64s",
+        "74 passed, 1 warning, 278 subtests passed in 5.68s"
+      ]
+    },
+    "asset_sha256": {
+      "index.html": "47985aee62aef83e016a7821559479dcf04916cf640301b76cd35d23cc1430f8",
+      "assets/index-CQe9JKQb.js": "cd08ad05376d4d7c75a64202541f53afef35a56fff800eb9434a39b86c46e4f6",
+      "assets/index-Bz8ER0wb.css": "36fa18249133672a500f53f4b47ecee2991257458d7ab9486771288519961c3d"
+    },
+    "matched_invoices_on": "da7afdbb543f5603180942ecde4b2294a51f87f4",
+    "local_tests": 162,
+    "skips": 6,
+    "archived_code_count": 34,
+    "current_code_count": 36,
+    "archive_pdf": "d363c07b9d7c5c534b5aff2a8fb04a9fd62fe3331cb590b37c33a795e8c6e90d",
+    "current_pdf": "d055b4b41bf8f72b131d08b77982a61f9231843b2e896fa61170f3f75c71532b",
+    "archive_sqlite": "239df9bf7f28f30bafc5567f7a54652b39a267cded198bd196796dfdc7147793",
+    "archive_catalog": "e098314278efdf371a60b0d1ed06c4bac51a0588a13228084738fff45a0fab4e",
+    "retained_manifest": "6aea69429396a3f764993dd9c825fe869bff7bccc909abf9de33d91e5d82d411",
+    "matched_pairs": 2,
+    "refused_pairs": 2,
+    "rollbacks": 2,
+    "normalized_repeat_dml": 0,
+    "raw_repeat_dml": 0,
+    "manual_quotes_rub": [
+      135,
+      129.6
+    ],
+    "confirmed_payable": null,
+    "synthetic_edition_worksheet_files": 3,
+    "source_rows_old": 169,
+    "source_rows_current": 175,
+    "legal_admitted": 0,
+    "extended": {
+      "ntm_rules": 617,
+      "tr_rows": 134,
+      "dated_product_segments": 23,
+      "ntm_corpus_sha256": "04a2fcfb0df25cba154351f2438821b3a99df3127751d22387134c8bd49f9076",
+      "identical_builds": 2,
+      "independent_browser_cases": 41,
+      "independent_source_files": 12,
+      "unmodified_codes_compared": 1430,
+      "chapter87_multiline": 131,
+      "footnotes_only_in_five_chapters": 60
+    }
+  },
+  "coverage": {
+    "catalog_codes": 13294,
+    "active_codes": 13294,
+    "active_chapters": 96,
+    "added": 0,
+    "added_by_chapter": {},
+    "remaining": 0,
+    "remaining_chapters": 0,
+    "remaining_by_chapter": {},
+    "next_chapters": [],
+    "next_rows": 0,
+    "admitted": 0,
+    "active_codes_sha256": "881cb999b4f96a51fd22016afb5a2eab3d58339d8bcf0db236963cf674df60a3"
+  },
+  "next": {
+    "primary": "Для кода 4007000000 собрать целевой локальный экземпляр прежней редакции главы 40 из сохранённого PDF. На одном и том же учебном инвойсе и при том же коде проверить, что переход от «5 %» со сноской 71С) к «5 %» без этой ссылки показывает смену основания и сохраняет старую квитанцию. Зафиксировать, что именно пересчитывается при явно ручной пошлине и что остаётся справочной ставкой, включая отдельные статусы. Сначала использовать уже сохранённые две страницы 6 и SHA в r503/ett/next-rate-change/same-rate-example.json.",
+    "ntm": "После ребёнка-соски проверить в исторической цепочке перечня №28 отдельное гигиеническое изделие из соседней позиции 2: физический предмет, назначение, материал, все сохраняющиеся и изменяемые коды, документ, даты исторических редакций и документы партии. Использовать уже извлечённый п.4 №109, не повторяя проверку сосок или двух целых глав.",
+    "payments": "На том же коде 4007000000 сохранить предварительную квитанцию до и после смены справочного источника. Проверить неизменность ручных сумм, отображение редакции и прежней сноски, отсутствие автоматического допуска. Для разных оснований и единиц не показывать неподтверждённую разницу как сумму к уплате.",
+    "assistant": "Перенести оценку с двух позиций главы 34 на другое родительское различие принятого дерева. На размеченной выборке фиксировать правильные варианты, неподходящие ответы, нулевое/неизвестное значение и восстановление строки без автоматического выбора.",
+    "protected": "Решение о постоянной записи staging или исполнении минимального SQL не получено. Для ранее открытых российских акциза, лицензий и маркировки требуются датированные первоисточники. Юридический допуск ставок остаётся нулевым.",
+    "private_invoice": "Для восстановления старых частных инвойсов требуется путь к исходной разрешённой локальной SQLite или резервной копии; учебные тесты выполнены на отдельных данных."
+  },
+  "inputs_outputs": {
+    "README_RU.md": "33c755eefc993726d55f0ad2ccdc0e4fcee756e02f65f672766845fb1b90609d",
+    "FORECAST_RU.md": "debdc06b39a42a00f350f14708057c5aa91076e2c96bffbe8fed8baa57d3921a",
+    "next.json": "da98521a79307f0acf96b049d992e954684312c17c66c8362abc1c241c51548e",
+    "ci.json": "74c1653eb9586826e51323194574abcf21b964a198de552b4d90bb0dc8e6343d",
+    "extended-checks.json": "1bd5dbca3b5524ece4ba397f1c28a38bec7698f58bbd835a83c67add08cb985c",
+    "ett/ett-result.json": "1e5245eaa067976ba6f6045a485803a8dc80aff4cf5bb7086b745cad0bbc0ed7",
+    "ett/db-rollback.json": "6759ab4eba19e6ec2c0f2f73ccddfe6959d222a6c5c5f62decc607877128b93d",
+    "invoice/MANIFEST.json": "f8b604f55b9dc9e4471c892174469c29fe7ed154eaa3d124a86276ff819bb399",
+    "ntm/MANIFEST.json": "e2127b96548530f337e255d7f46e4d5b6778211909e05de62524875b8eb884e5",
+    "invoice/migration-current.json": "a23b78a9967834fb98811d187c20a1ea1848f88e2523f5e3b9c7464202498b72",
+    "app/care-tariff-editions.json": "7ab4fa52d738e3716c7c9e4f0aac1f6d368ad66fbd08a039d9e95121caed97d1"
+  },
+  "limits": [
+    "Локальная техническая проверка. Для 13 294 ставок юридический допуск отсутствует. Действительность документов и связь с партией требуют отдельной проверки.",
+    "Не установлено начало раннего периода для кода 3926909709. Плоское представление степени в примечании 3 главы 34 ограничено.",
+    "Восстановление относится к учебному инвойсу. Частные черновики и продуктивные расчёты не проверялись.",
+    "DB HOLD. Постоянная загрузка, исполнение SQL, merge, deploy, enforcement и внешние вызовы исключены из этого цикла."
+  ],
+  "workers": [
+    {
+      "id": "/root/ett",
+      "branch": "agent/mac-paired-chapter34-503",
+      "task": "Архивная пара главы 34, полная сверка физического источника, независимый тест инвойса"
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-child-care-sources-503",
+      "task": "Новая предметная позиция №28 для сосок и пустышек, независимо проверить ставки и исторические пути главы 34"
+    },
+    {
+      "id": "/root/invoice",
+      "branch": "agent/mac-invoice-two-splits-503",
+      "task": "Один синтетический инвойс с двумя различными прежними родителями, восстановление, расчёты и XLSX; независимая проверка новой позиции №28"
+    }
+  ],
+  "manifest": {
+    "files": 235,
+    "sha": "e211d042e24633ae4ab575b69f776ba7d19501a77d8ea5d690bc84ca1bd4d1db",
+    "compact": "887cc2c965f79fea11fa9e2faf8adfbe7428618817ae97bf0f84203464abeecf"
+  },
+  "retained_staging_sha256": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+  "retained_sql_sha256": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def"
+}
