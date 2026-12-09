@@ -323,6 +323,13 @@ class CatalogCandidatesTests(unittest.TestCase):
             self.assertFalse(find_candidates(None, doc, material + " — 15 мас.%", index)[0])
         unknown = title + "; состав: доля неизвестна"
         self.assertEqual([row["code"] for row in find_candidates(None, unknown, material + " — 15 мас.%", index)[0]], codes[:1])
+        known = title + "; состав: " + material + " — 15 мас.%"
+        for equivalent in (material + ": 15,0 мас.%", material.upper() + "  =  15.00 мас %", material + " – 15 мас.%"):
+            self.assertEqual([r["code"] for r in find_candidates(None, known, equivalent, index)[0]], codes[:1])
+        for contrary in (material + ": 16 мас.%", "другой компонент: 15 мас.%", "наверное 15%"):
+            self.assertFalse(find_candidates(None, known, contrary, index)[0])
+        self.assertEqual([r["code"] for r in find_candidates(None, title + "; состав: не установлено",
+                                                              material + ": 15 мас.%", index)[0]], codes[:1])
         ambiguous, _, _ = find_candidates(None, title, "", index)
         self.assertEqual({x["code"] for x in ambiguous}, set(codes))
         self.assertTrue(all(x["needs_branch"] for x in ambiguous))

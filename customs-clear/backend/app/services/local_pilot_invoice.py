@@ -225,17 +225,7 @@ def _find_candidates(store: TnvedRecoveryStore, description: str, clarification:
         # Keep a separately documented composition attached to its own article.
         fields = re.split(r"\s*[;\n]\s*состав\s*:\s*", description, maxsplit=1, flags=re.I)
         if len(fields) == 2:
-            original = index.composition_candidates(fields[0], fields[1])
-            result = index.composition_candidates(fields[0], clarification) if clarification else original
-            if original is not None and clarification:
-                # A known percentage remains a fact even when its value excludes
-                # this heading. Equal branches (e.g. 10% and 15%) are not equal facts.
-                first = _search_text(fields[1]).strip(" .")
-                supplied = _search_text(clarification).strip(" .")
-                unknown = {"", "неизвестен", "неизвестно", "неизвестна", "не указан", "не указана",
-                           "доля неизвестна", "не установлена", "не установлен"}
-                if first not in unknown and first != supplied:
-                    return [], False, "Уточнение расходится с исходной строкой состава. Сверьте спецификацию изготовителя."
+            result = index.composition_candidates(fields[0], fields[1], clarification)
             if result is not None:
                 matched, question = result
                 return matched, False, question

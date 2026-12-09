@@ -35,6 +35,14 @@ def _normalize_title(text: str) -> str:
     return " ".join(text.casefold().replace("ё", "е").split()).strip(" :")
 
 
+def _composition_fact(text):
+    normalized = _normalize_title(text.strip(" ."))
+    parsed = re.fullmatch(r"(.+?)\s*[—–:=]\s*(\d{1,3}(?:[.,]\d+)?)\s*мас\.?\s*%", normalized)
+    if parsed:
+        return parsed[1].strip(), Decimal(parsed[2].replace(",", "."))
+    return None
+
+
 def _qualifier(normalized: str) -> bool:
     words = _words(normalized)
     return bool(
@@ -565,7 +573,7 @@ class CatalogCandidateIndex:
         index.index_intended_use(siblings.values())
         return index
 
-    def composition_candidates(self, subject, statement):
+    def composition_candidates(self, subject, statement, clarification=""):
         """Resolve a documented mass fraction only against complementary source branches."""
         title = _specific_title(subject)
         docs = set(self.categories.get(title, ())) | set(self.titles.get(title, ()))
@@ -591,10 +599,16 @@ class CatalogCandidateIndex:
             source_name = ingredient.removeprefix("содержащие ")
             question = (f"Укажите документированную массовую долю по признаку «{source_name}». "
                         "Сверьте исключения в полном пути официальной позиции.")
-            match = re.fullmatch(r"(.+?)\s*[—:=]\s*(\d{1,3}(?:[.,]\d+)?)\s*мас\.?\s*%", _normalize_title(statement))
-            if not match or match[1].strip() != source_name:
+            original = _composition_fact(statement)
+            fact = _composition_fact(clarification) if clarification else original
+            if clarification:
+                unknown = re.fullmatch(r"(?:(?:доля|состав) )?(?:неизвест(?:ен|на|но)|не (?:установлен|указан)[ао]?)",
+                                       _normalize_title(statement.strip(" .")))
+                if original != fact and not (unknown or not statement.strip()):
+                    return [], "Уточнение расходится с исходной строкой состава. Сверьте спецификацию изготовителя."
+            if not fact or fact[0] != source_name:
                 return [], question
-            fraction = Decimal(match[2].replace(",", "."))
+            _, fraction = fact
             if fraction > 100:
                 return [], question
             # If the containing heading excludes a percentage or higher,
