@@ -32,6 +32,14 @@ class ReviewedChapterEditionTests(unittest.TestCase):
                         else:
                             with self.assertRaises(ValueError):
                                 verify_reviewed_chapter(catalog, "25", interval)
+                        whole = [("2500000000", "2599999999", path, file_identity(path))]
+                        if codes == current:
+                            verify_reviewed_chapter(catalog, "25", whole, whole_chapter=True)
+                            with self.assertRaises(ValueError):
+                                verify_reviewed_chapter(catalog, "25", whole)
+                        else:
+                            with self.assertRaises(ValueError):
+                                verify_reviewed_chapter(catalog, "25", whole, whole_chapter=True)
 
 
 class LocalProfileTests(unittest.TestCase):

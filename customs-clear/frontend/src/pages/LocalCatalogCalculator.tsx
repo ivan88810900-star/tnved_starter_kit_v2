@@ -57,7 +57,10 @@ function ProductPreview({ code, selection }: { code: string; selection?: Selecti
       <h2 className="font-semibold">{formatCode(detail.code)} · {detail.name}</h2>
       {selection && <section aria-label="Исходная строка инвойса" className="rounded border p-3 text-sm">
         <h3 className="font-medium">Строка инвойса № {selection.line}</h3>
-        {invoiceError ? <p role="alert">Строка недоступна или выбранный код изменился. Откройте инвойс и проверьте выбор.</p>
+        {invoiceError ? <>
+          <p role="alert">Строка недоступна или выбранный код изменился. Откройте инвойс и проверьте выбор.</p>
+          <Link className="underline" to="/invoice">Открыть инвойс</Link>
+        </>
           : invoice ? <>
             <p>Количество · {invoice.quantity == null ? 'не указано' : invoice.quantity + ' ' + invoice.unit}</p>
             {invoice.unit_price != null && <p>Цена за единицу · {invoice.unit_price} {invoice.currency}</p>}
@@ -66,7 +69,7 @@ function ProductPreview({ code, selection }: { code: string; selection?: Selecti
           </> : <p role="status">Загрузка строки…</p>}
       </section>}
       {detail.code === code && isRecoveredProduct(detail)
-        ? <SmartPaymentsBlock hsCode={code} description={detail.name} localPreview invoiceMeasure={invoice} invoiceContext={invoice && selection ? {
+        ? (!selection || invoice) && <SmartPaymentsBlock hsCode={code} description={detail.name} localPreview invoiceMeasure={invoice} invoiceContext={invoice && selection ? {
           line:selection.line, reference:invoice.line_ref, draftId:selection.draftId,
           endpoint:'/local-invoice/drafts/'+selection.draftId+'/lines/'+selection.line+'/quote-binding',
         } : undefined} />

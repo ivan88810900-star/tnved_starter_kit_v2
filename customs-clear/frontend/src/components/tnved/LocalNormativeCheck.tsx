@@ -30,7 +30,7 @@ const electricalFields = {
   electrical_scope: ['Состояние и назначение', ['new_finished', 'Новое готовое изделие'], ['used', 'Бывшее в употреблении'], ['component', 'Компонент'], ['special', 'Специальное назначение']],
 } as const;
 type ElectricalField = keyof typeof electricalFields;
-type RuleCorpus = { toothbrush_review?: ProductRoutes | null; beverage_review?: ProductRoutes | null; curtain_review?: ProductRoutes | null; dairy_review?: ProductRoutes | null; fruit_review?: ProductRoutes | null; vehicle_review?: ProductRoutes | null; furniture_review?: ProductRoutes | null; electrical_review?: ProductRoutes | null; apparel_review?: ApparelReview | null; match_count: number; matches: RuleMatch[]; families?: { id: string; source_journal?: {scope: string; limitation: string; entries: SourceEntry[]} }[] };
+type RuleCorpus = { child_care_review?: ProductRoutes | null; toothbrush_review?: ProductRoutes | null; beverage_review?: ProductRoutes | null; curtain_review?: ProductRoutes | null; dairy_review?: ProductRoutes | null; fruit_review?: ProductRoutes | null; vehicle_review?: ProductRoutes | null; furniture_review?: ProductRoutes | null; electrical_review?: ProductRoutes | null; apparel_review?: ApparelReview | null; match_count: number; matches: RuleMatch[]; families?: { id: string; source_journal?: {scope: string; limitation: string; entries: SourceEntry[]} }[] };
 const sourceDateLabels: Record<string, string> = {
   DATE_UNKNOWN: 'дата не установлена', BEFORE_PUBLICATION: 'до публикации', PENDING_EFFECT: 'до вступления в силу',
   BOUNDARY_REQUIRES_CONFIRMATION: 'границу действия нужно подтвердить', WITHIN_SOURCE_WINDOW: 'в пределах дат источника',
@@ -87,6 +87,13 @@ export function LocalNormativeCheck({ code }: { code: string }) {
   const [publication, setPublication] = useState('unknown');
   const [readerAge, setReaderAge] = useState('');
   const ageValid = readerAge === '' || (/^\d{1,2}$/.test(readerAge) && Number(readerAge) <= 18);
+  const careCode = code === '4014900000';
+  const [careUse, setCareUse] = useState('unknown');
+  const [careMaterial, setCareMaterial] = useState('unknown');
+  const [careSupply, setCareSupply] = useState('unknown');
+  const [careAge, setCareAge] = useState('');
+  const childCare = careCode && ['feeding_teat', 'soother'].includes(careUse);
+  const careAgeValid = !childCare || careAge === '' || (/^\d{1,3}$/.test(careAge) && Number(careAge) <= 216);
   const toothbrushCode = code === '9603210000';
   const [brushUse, setBrushUse] = useState('unknown');
   const [brushSupply, setBrushSupply] = useState('unknown');
@@ -129,6 +136,8 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     setMessage('');
     try {
       const { data } = await api.post<Reply>('/non_tariff/normative-block', { items: [{ hs_code: code, description: description.trim(), operation_direction: direction, operation_date: operationDate || null,
+        ...(careCode && {care_use: careUse, care_material: childCare ? careMaterial : 'unknown',
+          care_supply: childCare ? careSupply : 'unknown', child_care_age_months: childCare && careAge !== '' ? Number(careAge) : null}),
         ...(toothbrushCode && {toothbrush_use: brushUse,
           toothbrush_supply: childBrush ? brushSupply : 'unknown',
           toothbrush_age_years: childBrush && brushAge !== '' ? Number(brushAge) : null}),
@@ -158,7 +167,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     } finally {
       setBusy(false);
     }
-  }, [code, toothbrushCode, brushUse, childBrush, brushSupply, brushAge, beverageCode, beverageForm, beverageRoute, dairyCode, dairy, showAnimalShare, fruitCode, fruitForm, fruitConsignment, fruitOrigin, vehicleCode, vehicleKind, vehicleContext, furnitureCode, furnitureUse, furnitureState, electricalCode, electrical, description, direction, operationDate, country, documentType, documentNumber, tablewareCode, tablewareUse, age, apparelCode, audience, kind, showLayer, layer, months, curtainCode, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
+  }, [code, careCode, careUse, childCare, careMaterial, careSupply, careAge, toothbrushCode, brushUse, childBrush, brushSupply, brushAge, beverageCode, beverageForm, beverageRoute, dairyCode, dairy, showAnimalShare, fruitCode, fruitForm, fruitConsignment, fruitOrigin, vehicleCode, vehicleKind, vehicleContext, furnitureCode, furnitureUse, furnitureState, electricalCode, electrical, description, direction, operationDate, country, documentType, documentNumber, tablewareCode, tablewareUse, age, apparelCode, audience, kind, showLayer, layer, months, curtainCode, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
 
   useEffect(() => {
     if (!needsLogin) return;
@@ -178,6 +187,38 @@ export function LocalNormativeCheck({ code }: { code: string }) {
       <input className="cc-input mt-1 w-full" value={description} maxLength={1000} disabled={busy}
         onChange={e => { setDescription(e.target.value); clearAssessment(); }} />
     </label>
+    {careCode && <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy}>
+      <legend>Предмет ухода за ребёнком</legend>
+      <label>Назначение изделия по маркировке
+        <select className="cc-input mt-1 block" value={careUse}
+          onChange={e => {setCareUse(e.target.value); clearAssessment();}}>
+          <option value="unknown">Не установлено</option><option value="feeding_teat">Новая соска для кормления</option>
+          <option value="soother">Новая соска-пустышка</option><option value="adult">Изделие для взрослых</option>
+          <option value="medical">Медицинское изделие</option><option value="used">Бывшее в употреблении</option>
+          <option value="custom">Индивидуальный заказ</option><option value="other">Другое изделие</option>
+        </select>
+      </label>
+      {childCare && <>
+        <label>Материал изделия
+          <select className="cc-input mt-1 block" value={careMaterial} onChange={e => {setCareMaterial(e.target.value); clearAssessment();}}>
+            <option value="unknown">Не установлен</option><option value="vulcanized_rubber">Вулканизованная резина, кроме твёрдой</option>
+            <option value="rubber_latex">Резиновый латекс</option><option value="silicone">Силикон</option>
+            <option value="other">Другой материал</option>
+          </select>
+        </label>
+        <label>Возраст ребёнка по маркировке, месяцев
+          <input className="cc-input mt-1 block" inputMode="numeric" maxLength={3} value={careAge}
+            aria-invalid={!careAgeValid} onChange={e => {setCareAge(e.target.value); clearAssessment();}} />
+          {!careAgeValid && <span role="alert">Укажите целое число от 0 до 216.</span>}
+        </label>
+        <label>Выпуск изделия
+          <select className="cc-input mt-1 block" value={careSupply} onChange={e => {setCareSupply(e.target.value); clearAssessment();}}>
+            <option value="unknown">Не установлен</option><option value="series">Серийный выпуск</option>
+            <option value="batch">Отдельная партия</option>
+          </select>
+        </label>
+      </>}
+    </fieldset>}
     {toothbrushCode && <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy}>
       <legend>Зубная щётка</legend>
       <label>Назначение по маркировке
@@ -440,13 +481,14 @@ export function LocalNormativeCheck({ code }: { code: string }) {
         </label>
       </div>
     </details>
-    <button type="button" disabled={busy || !ageValid || !ageMonthsValid || !brushAgeValid} onClick={check} className="rounded border px-3 py-1">
+    <button type="button" disabled={busy || !ageValid || !ageMonthsValid || !brushAgeValid || !careAgeValid} onClick={check} className="rounded border px-3 py-1">
       {busy ? 'Идёт проверка…' : 'Проверить требования к товару'}
     </button>
     <div role="status" className="space-y-1">
       {message && <p>{message}{needsLogin && <> <button type="button" className="underline" onClick={openLoginDialog}>Войти и проверить</button></>}</p>}
       {block && <>
         <p className="font-medium">{block.empty_message}</p>
+        {block.rule_corpus?.child_care_review && <ReviewRoutes label="Основания для проверки детских сосок" review={block.rule_corpus.child_care_review} />}
         {block.rule_corpus?.toothbrush_review && <ReviewRoutes label="Документы для детской зубной щётки" review={block.rule_corpus.toothbrush_review} />}
         {block.rule_corpus?.beverage_review && <ReviewRoutes label="Документы для виноградного сока и вина" review={block.rule_corpus.beverage_review} />}
         {block.rule_corpus?.curtain_review && <ReviewRoutes label="Документы для штор и тканей" review={block.rule_corpus.curtain_review} />}

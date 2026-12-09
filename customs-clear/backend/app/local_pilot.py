@@ -77,7 +77,7 @@ def verified_rate_parts(data):
     return parts
 
 
-def verify_reviewed_chapter(catalog, chapter, intervals):
+def verify_reviewed_chapter(catalog, chapter, intervals, *, whole_chapter=False):
     """A complete reviewed chapter must have exactly the selectable codes of this catalog."""
     expected = {row[0] for row in catalog.execute(
         """SELECT n.code FROM recovery_navigation n
@@ -91,7 +91,8 @@ def verify_reviewed_chapter(catalog, chapter, intervals):
         with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as part:
             codes = [row[0] for row in part.execute("SELECT hs_code FROM ett_normalization_results ORDER BY hs_code")]
         require_unchanged(path, identity)
-        if not codes or (codes[0], codes[-1]) != (first, last) or len(codes) != len(set(codes)) or observed.intersection(codes):
+        if (not codes or len(codes) != len(set(codes)) or observed.intersection(codes)
+                or (not whole_chapter and (codes[0], codes[-1]) != (first, last))):
             raise ValueError(f"Несогласованные границы или повторы кодов ЕТТ в главе {chapter}")
         observed.update(codes)
     if observed != expected:
@@ -109,6 +110,7 @@ def _create_pinned_app(data, catalog_path, catalog_sha256, rate_parts):
     catalog_identity = file_identity(catalog_path)
     catalog = create_recovery_app(catalog_path, catalog_sha256, Path(os.environ["TNVED_RECOVERY_FRONTEND"]))
     require_unchanged(catalog_path, catalog_identity)
+    whole_chapters = rate_parts.keys() & (PINS["chapters"].keys() | PINS["additional_chapters"].keys())
     displays = {}
     recipient_notes = {}
     if any(os.environ.get("TARIFF_PILOT_REVIEWED_" + key) for key in ("MANIFEST", "SHA256", "DIRECTORY")):
@@ -120,17 +122,19 @@ def _create_pinned_app(data, catalog_path, catalog_sha256, rate_parts):
         chapters = load_reviewed_packages(manifest, fingerprint, directory)
         displays = load_display_manifest(manifest, fingerprint)
         recipient_notes = load_recipient_notes(manifest, fingerprint)
-        with closing(sqlite3.connect(catalog_path.as_uri() + "?mode=ro&immutable=1", uri=True)) as catalog_db:
-            for chapter, item in chapters.items():
-                if chapter in rate_parts:
-                    raise ValueError("duplicate chapter in reviewed manifest")
-                intervals = [
-                    (part["first"], part["last"], directory / part["file"], verify(directory / part["file"], part["sha256"]))
-                    for part in item["parts"]
-                ]
-                verify_reviewed_chapter(catalog_db, chapter, intervals)
-                rate_parts[chapter] = intervals
-        require_unchanged(catalog_path, catalog_identity)
+        for chapter, item in chapters.items():
+            if chapter in rate_parts:
+                raise ValueError("duplicate chapter in reviewed manifest")
+            intervals = [
+                (part["first"], part["last"], directory / part["file"], verify(directory / part["file"], part["sha256"]))
+                for part in item["parts"]
+            ]
+            rate_parts[chapter] = intervals
+    with closing(sqlite3.connect(catalog_path.as_uri() + "?mode=ro&immutable=1", uri=True)) as catalog_db:
+        for chapter, intervals in rate_parts.items():
+            # The original single-file chapter reader uses the complete chapter's routing range.
+            verify_reviewed_chapter(catalog_db, chapter, intervals, whole_chapter=chapter in whole_chapters)
+    require_unchanged(catalog_path, catalog_identity)
     # The production reader sets SQLite WAL pragmas. Give it its own disposable
     # copy of the public registry table, without job tables, users or client data.
     registry = data / "public-acts.sqlite"
@@ -254,6 +258,10 @@ def _create_pinned_app(data, catalog_path, catalog_sha256, rate_parts):
                                   "coarse_felt_footwear", "bed_linen", "special", "other"] = "unknown"
             apparel_layer: Literal["unknown", "first", "second", "third"] = "unknown"
             apparel_age_months: Annotated[int, Field(strict=True, ge=0, le=215)] | None = None
+            care_use: Literal["unknown", "feeding_teat", "soother", "adult", "medical", "used", "custom", "other"] = "unknown"
+            care_material: Literal["unknown", "vulcanized_rubber", "rubber_latex", "silicone", "other"] = "unknown"
+            care_supply: Literal["unknown", "series", "batch"] = "unknown"
+            child_care_age_months: Annotated[int, Field(strict=True, ge=0, le=216)] | None = None
             toothbrush_use: Literal["unknown", "child_manual", "adult", "denture", "medical", "used", "custom", "electric"] = "unknown"
             toothbrush_supply: Literal["unknown", "series", "batch"] = "unknown"
             toothbrush_age_years: Annotated[int, Field(strict=True, ge=0, le=18)] | None = None
@@ -312,6 +320,8 @@ def _create_pinned_app(data, catalog_path, catalog_sha256, rate_parts):
                     publication_kind=item.publication_kind, reader_age_years=item.reader_age_years,
                     textile_use=item.textile_use, textile_stage=item.textile_stage,
                     textile_release_date=item.textile_release_date,
+                    care_use=item.care_use, care_material=item.care_material, care_supply=item.care_supply,
+                    child_care_age_months=item.child_care_age_months,
                     toothbrush_use=item.toothbrush_use, toothbrush_supply=item.toothbrush_supply,
                     toothbrush_age_years=item.toothbrush_age_years,
                     beverage_form=item.beverage_form, beverage_route=item.beverage_route,
