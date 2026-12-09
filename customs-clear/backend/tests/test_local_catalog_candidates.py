@@ -11,7 +11,7 @@ from openpyxl import load_workbook
 from app.api.local_pilot_invoice import pilot_invoice_router
 from app.api.auth import router as auth
 from app.services.local_catalog_candidates import CatalogCandidateIndex
-from app.services.local_pilot_invoice import PRODUCT_KIND_QUESTION, _positive_label, find_candidates, narrow_candidates
+from app.services.local_pilot_invoice import PRODUCT_KIND_QUESTION, PRODUCT_QUESTIONS, _positive_label, find_candidates, narrow_candidates
 from tests.support_auth import login_admin, login_declarant
 
 
@@ -58,6 +58,7 @@ class CatalogCandidatesTests(unittest.TestCase):
                 rows, _, notice = find_candidates(None, product, detail, index)
                 self.assertEqual(rows, [])
                 self.assertIn("сердечник", notice)
+                self.assertIn(notice, PRODUCT_QUESTIONS)
 
     def test_confirmed_category_keeps_conditions_and_rejects_an_accessory(self):
         category = "Светильники настольные"
