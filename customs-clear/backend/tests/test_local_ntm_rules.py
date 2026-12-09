@@ -1,10 +1,47 @@
 import unittest
 from datetime import date
 
-from app.services.local_ntm_rules import _corpus, _in_scope, evaluate_local_rules
+from app.services.local_ntm_rules import _corpus, _in_scope, beverage_excise_check, evaluate_local_rules
 
 
 class LocalRuleCorpusTests(unittest.TestCase):
+    def test_beverage_document_checks_distinguish_sources_from_shipment_evidence(self):
+        common = dict(direction="import", country="Чили", operation_date="2026-12-09",
+                      beverage_route="commercial_chile_to_ru")
+
+        def checks(code, form, **overrides):
+            result = evaluate_local_rules(code, beverage_form=form, **(common | overrides))["beverage_review"]
+            return {row["key"]: row for row in result["document_checks"]}
+
+        for code, form in (("2204219800", "still_grape_wine"), ("2009611007", "ordinary_grape_juice"),
+                           ("2009611007", "specialized_juice")):
+            with self.subTest(code=code, form=form):
+                rows = checks(code, form)
+                for key in ("excise", "license", "marking"):
+                    self.assertEqual(rows[key]["status"], "SOURCE_GAP")
+                    self.assertTrue(rows[key]["next_question"])
+                    self.assertNotIn("amount", rows[key])
+                    self.assertNotIn("rate", rows[key])
+                self.assertEqual(rows["excise"], beverage_excise_check(code, common["operation_date"]))
+                self.assertEqual(rows["eaeu_route"]["status"], "SOURCE_CONFIRMED")
+                self.assertEqual(rows["consignment"]["status"], "NEEDS_FACTS")
+                self.assertEqual(checks(code, form, document_count=3)["consignment"]["status"], "NEEDS_FACTS")
+                for changes in ({"country": "Бразилия"}, {"direction": "export"}, {"operation_date": None},
+                                {"beverage_route": "personal"}):
+                    incomplete = checks(code, form, **changes)
+                    self.assertEqual(incomplete["eaeu_route"]["status"], "NEEDS_FACTS")
+                    self.assertEqual(incomplete["excise"]["status"], "SOURCE_GAP")
+                other_date = checks(code, form, operation_date="2027-01-01")
+                self.assertEqual(other_date["eaeu_route"]["status"], "SOURCE_GAP")
+                self.assertIn("указанной даты", other_date["excise"]["basis"])
+        self.assertIn("срок", checks("2204219800", "still_grape_wine")["license"]["next_question"])
+        self.assertIn("специальные марки", checks("2204219800", "still_grape_wine")["marking"]["label"])
+        self.assertIn("специализированного", checks("2009611007", "specialized_juice")["marking"]["next_question"])
+        self.assertNotIn("специализированного", checks("2009611007", "ordinary_grape_juice")["marking"]["next_question"])
+        self.assertEqual(checks("2009611007", "still_grape_wine")["eaeu_route"]["status"], "NEEDS_FACTS")
+        self.assertIsNone(beverage_excise_check("2204219700", common["operation_date"]))
+        self.assertIsNone(beverage_excise_check("2009619000"))
+
     def test_commercial_chilean_grape_drinks_keep_juice_and_wine_requirements_separate(self):
         def outcome(code, form, **overrides):
             facts = dict(direction="import", operation_date="2026-12-09", country="Чили",

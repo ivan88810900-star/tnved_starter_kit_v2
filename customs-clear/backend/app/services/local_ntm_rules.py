@@ -745,6 +745,47 @@ _ALCOHOL_TRANSITION = "https://docs.eaeunion.org/upload/iblock/850/0vy5dw2hppy2x
 _CHILE_WINE = "https://www.sag.gob.cl/ambitos-de-accion/solicitud-para-la-exportacion-de-vinos-y-piscos"
 
 
+def beverage_excise_check(code: str, operation_date=None):
+    """Return evidence for the tax basis for the two reviewed beverage codes."""
+    if code not in _BEVERAGE_FORMS:
+        return None
+    basis = ("В сохранённом комплекте нет официального текста ст. 181 и 193 НК РФ в редакции на 09.12.2026. "
+             "Область налога, исключения и ставка для этого кода требуют проверки.")
+    if operation_date and str(operation_date) != "2026-12-09":
+        basis += " Для указанной даты редакция отдельно не проверялась."
+    question = ("Уточните категорию вина, фактическую крепость и объём готового напитка. "
+                "Сверьте вид продукции, единицу налоговой базы и ставку на дату ввоза."
+                if code == "2204219800" else
+                "Уточните, является ли продукт соком, нектаром или иным напитком. "
+                "Проверьте способ изготовления, подсластители, назначение и исключения в редакции на дату ввоза.")
+    return {"key": "excise", "label": "Акциз РФ", "status": "SOURCE_GAP", "basis": basis, "next_question": question}
+
+
+def _beverage_document_checks(code, operation, form):
+    wine = code == "2204219800"
+    license_question = ("Уточните вид операции и роль организации: ввоз для продажи, закупка, хранение или поставка. "
+                        "Сверьте область и срок лицензии либо основание исключения."
+                        if wine else "Подтвердите отсутствие брожения и добавленного спирта, назначение и категорию продукта. "
+                        "При отличии от заявленного сока заново проверьте область лицензирования.")
+    marking_question = ("Уточните тип продукции, объём потребительской тары, дату и режим ввоза. "
+                        "Проверьте правила федеральных специальных марок и исключения для этой операции."
+                        if wine else "Уточните вид сока, тару, объём, дату выпуска и ввода в оборот. "
+                        "Проверьте товарный перечень и этап введения маркировки средствами идентификации.")
+    if form == "specialized_juice" and not wine:
+        marking_question += " Проверьте назначение специализированного продукта и применимые исключения."
+    return [
+        beverage_excise_check(code, operation),
+        {"key": "license", "label": "Лицензирование в России", "status": "SOURCE_GAP",
+         "basis": "Ссылка на 171-ФЗ в справочнике документов не содержит текста применимой российской редакции.",
+         "next_question": license_question},
+        {"key": "marking", "label": "Федеральные специальные марки" if wine else "Маркировка средствами идентификации",
+         "status": "SOURCE_GAP",
+         "basis": ("Порядок маркировки вин и исключения на дату ввоза в локальном комплекте не подтверждены."
+                   if wine else "Карточка ПП РФ № 515 описывает общую систему. Отраслевой перечень соков, сроки и исключения на дату ввоза не подтверждены."),
+         "next_question": marking_question},
+    ]
+
+
 def _beverage_review(code, direction, operation, form, route, country):
     forms = _BEVERAGE_FORMS.get(code)
     if forms is None:
@@ -760,6 +801,8 @@ def _beverage_review(code, direction, operation, form, route, country):
     limits = ["Сверьте наименование, маркировку, объём, производителя, доказательства состава и идентичность партии "
               "по документам. Регистрационная запись и документы конкретной поставки не проверялись."]
     review = {"status": "NEEDS_FACTS", "questions": questions, "routes": routes, "limitations": limits, "sources": sources}
+    checks = _beverage_document_checks(code, operation, form)
+    review["document_checks"] = checks
     if direction != "import" or route != "commercial_chile_to_ru":
         questions.append("Уточните направление и назначение. Рассмотрен коммерческий ввоз из Чили в Россию для выпуска в обращение.")
     origin = " ".join(re.findall(r"[^\W_]+", (country or "").casefold()))
@@ -772,6 +815,12 @@ def _beverage_review(code, direction, operation, form, route, country):
                          "давлении, таре и категории. Для сока — подтверждение прямого отжима или восстановления, отсутствия "
                          "брожения и добавок спирта, обычного или специального назначения.")
     if questions:
+        dated_gap = bool(operation and operation != "2026-12-09")
+        checks.append({"key": "eaeu_route", "label": "Условия подтверждения соответствия ЕАЭС",
+                       "status": "SOURCE_GAP" if dated_gap else "NEEDS_FACTS",
+                       "basis": ("Редакция для выбранной даты не проверена." if dated_gap else
+                                 "Для сопоставления с официальным перечнем нужны факты об операции и самом напитке."),
+                       "next_question": " ".join(questions)})
         return review
     if wine:
         limits.extend([
@@ -803,6 +852,15 @@ def _beverage_review(code, direction, operation, form, route, country):
                                     "Ст. 8 ч. 6 допускает схемы 1Д, 2Д, 3Д и 4Д. Для партии срок декларации соответствует сроку годности, для серии — до пяти лет.",
                        "locator": "Перечень № 76, первая строка «из 2009», физ. с. 2; ТР ТС 023/2011, ст. 8 ч. 2–8, с. 28–29",
                        "source_url": _JUICE_LIST})
+    source_rule = routes[0]
+    checks.append({"key": "eaeu_route", "label": source_rule["label"], "status": "SOURCE_CONFIRMED",
+                   "basis": source_rule["locator"], "source_url": source_rule["source_url"],
+                   "next_question": "Проверьте совпадение изготовителя, категории и продукции с областью документа."})
+    checks.append({"key": "consignment", "label": "Документы конкретной партии", "status": "NEEDS_FACTS",
+                   "basis": "Товарный пример и сохранённый текст нормы не подтверждают документацию поставки.",
+                   "next_question": ("Сопоставьте категорию, сведения о регистрации и маркировку специализированного сока."
+                                     if form == "specialized_juice" else
+                                     "Сопоставьте идентификацию и срок действия документа с документами партии.")})
     review["status"] = "CONDITIONAL_ROUTE"
     return review
 
