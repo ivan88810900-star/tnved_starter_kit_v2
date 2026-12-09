@@ -14,6 +14,7 @@ class LocalRuleCorpusTests(unittest.TestCase):
         juice = outcome("2009611007", "ordinary_grape_juice")
         self.assertEqual(juice["status"], "CONDITIONAL_ROUTE")
         self.assertIn("сроку годности", juice["routes"][0]["condition"])
+        self.assertIn("1Д, 2Д, 3Д и 4Д", juice["routes"][0]["condition"])
         self.assertIn("из 2009", juice["routes"][0]["locator"])
         special = outcome("2009611007", "specialized_juice")
         self.assertIn("государственной регистрации", special["routes"][0]["label"])
