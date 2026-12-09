@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 
 from app.api.auth import router as auth_router
 from app.api.local_pilot_invoice import pilot_invoice_router
@@ -168,6 +168,29 @@ class LocalInvoiceTests(unittest.TestCase):
         self.assertEqual(self.client.post(paths[0] + "/quote-binding", json={**body, "measure_source": "manual"}).status_code, 409)
         login_admin(self.client)
         self.assertEqual(self.client.post(paths[0] + "/quote-binding", json=body).status_code, 404)
+
+    def test_export_preserves_documented_amounts_by_line_and_does_not_invent_a_total(self):
+        login_declarant(self.client)
+        book = Workbook()
+        book.active.append(["Description", "Quantity", "Unit", "Unit price", "Amount", "Currency"])
+        source_rows = [
+            ["Стулья", 8, "шт", "1.2500", "9.901", "EUR"],
+            ["Столы", 6, "шт", 0, None, "USD"],
+        ]
+        for row in source_rows:
+            book.active.append(row)
+        buffer = io.BytesIO()
+        book.save(buffer)
+        draft = self.client.post(self.base + "/upload", files={"file":("amounts.xlsx",buffer.getvalue())}).json()
+        exported = self.client.get(self.base + "/" + draft["draft_id"] + "/export.xlsx")
+        exported.raise_for_status()
+        sheet = load_workbook(io.BytesIO(exported.content), read_only=True)
+        self.addCleanup(sheet.close)
+        header, first, second = sheet.active.values
+        self.assertEqual(header[-3:], ("Цена за единицу", "Сумма строки", "Валюта"))
+        self.assertEqual(first[-3:], ("1.2500", "9.901", "EUR"))
+        self.assertEqual(second[-3:], ("0", None, "USD"))
+        self.assertEqual([first[0], second[0]], [r[0] for r in source_rows])
 
     def test_ambiguous_source_headers_and_formula_amounts_stay_unknown(self):
         from app.services.local_pilot_invoice import invoice_source_fields

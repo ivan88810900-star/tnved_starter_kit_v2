@@ -315,6 +315,13 @@ class CatalogCandidatesTests(unittest.TestCase):
             if matches:
                 self.assertTrue(narrow_candidates(matches, [])[1])
 
+        from app.services.local_catalog_candidates import _BEVERAGE_NOTES
+        for absent in ("за партию", "за 100 кг брутто", "за всю поставку"):
+            matches, _, notice = find_candidates(None, "Виноградный сок", facts.replace("за 100 кг нетто", absent), index)
+            self.assertEqual(matches, [])
+            self.assertIn("по документам на эту партию", notice)
+            self.assertEqual(_BEVERAGE_NOTES[notice][2], 32)
+
     def test_still_wine_uses_primary_container_and_measured_branch_properties(self):
         root = ["Группа", "Вина виноградные", "вина прочие:"]
         rows = []

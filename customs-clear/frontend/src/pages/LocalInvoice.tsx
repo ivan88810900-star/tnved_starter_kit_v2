@@ -7,7 +7,7 @@ import { loginCompleted, logoutCompleted, openLoginDialog } from '../components/
 type IntendedUse = { decision: 'listed' | 'other' | 'unknown'; source_label: string };
 const purposeText = {listed: 'Подтверждено указанное назначение', other: 'Подтверждено другое назначение', unknown: 'Назначение не установлено'};
 
-type Line = { intended_use?: IntendedUse; clarification?: string; line: number; description: string; quantity?: number | null; unit?: string | null; selected_code: string | null };
+type Line = { unit_price?: string | null; line_total?: string | null; currency?: string | null; intended_use?: IntendedUse; clarification?: string; line: number; description: string; quantity?: number | null; unit?: string | null; selected_code: string | null };
 type Draft = { draft_id: string; lines: Line[] };
 type SavedPage = { items: { draft_id: string; first_description: string; line_count: number }[]; next_offset: number | null };
 type Match = { code: string; label: string; path: string[]; evidence?: string[]; selectable?: boolean;
@@ -69,6 +69,14 @@ function InvoiceLine({ draftId, item, preview, onSaved }: { draftId: string; ite
   return <section className="space-y-3 rounded-lg border border-cargo-border p-4" aria-label={'Строка ' + item.line}>
     <h3 className="font-semibold">{item.description}</h3>
     {item.quantity != null && <p>{item.quantity} {item.unit}</p>}
+    {(item.unit_price != null || item.line_total != null || item.currency) && <details>
+      <summary className="cursor-pointer text-sm">Суммы в исходном инвойсе</summary>
+      <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 text-sm">
+        <dt>Цена за единицу</dt><dd>{item.unit_price ?? 'Не указана'}</dd>
+        <dt>Сумма строки</dt><dd>{item.line_total ?? 'Не указана'}</dd>
+        <dt>Валюта</dt><dd>{item.currency ?? 'Не указана'}</dd>
+      </dl>
+    </details>}
     {item.selected_code ? <div className="space-y-1">
       <p>Выбранный код · <Link className="underline" aria-label={item.selected_code} title="Ставка и требования"
         to={'/tnved?code=' + item.selected_code} state={{ invoiceSelection: { draftId, line: item.line } }}>

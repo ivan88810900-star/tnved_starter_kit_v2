@@ -357,8 +357,10 @@ def _coated_rows(rows, text):
 
 _BEVERAGE_FORM = "Что поставляется: однокомпонентный сок без добавленного спирта или вино из свежего винограда? Уточните сырьё, завершённость брожения и фактическую концентрацию спирта при 20 °C."
 _JUICE_FACTS = "Для сока прямого отжима укажите число Брикса при 20 °C, стоимость в евро за 100 кг нетто, назначение и объём одной первичной упаковки."
+_JUICE_NET_VALUE = "Какова стоимость сока в евро за 100 кг нетто-массы? Сверьте стоимость и массу нетто по документам на эту партию."
 _WINE_FACTS = "Укажите страну производства, цвет, сортовое и защищённое обозначения, сухой экстракт, укупорку, избыточное давление CO₂ при 20 °C и ёмкость одного сосуда."
 _BEVERAGE_NOTES = {
+    _JUICE_NET_VALUE: ("20", _FOOD_NOTE_SHA, 32, "Группа 20 · позиция 2009 61 · стоимость за 100 кг нетто-массы"),
     _BEVERAGE_FORM: ("20", _FOOD_NOTE_SHA, 1, "Группа 20 · примечание 6 о соках"),
     _JUICE_FACTS: ("20", _FOOD_NOTE_SHA, 3, "Группа 20 · число Брикса и добавленный сахар"),
     _WINE_FACTS: ("22", "d36ff91756bda80cf54895843e8c5fca75897b26d6e77596f29a885f06b375d7", 2, "Группа 22 · сухой экстракт и концентрация спирта"),
@@ -686,6 +688,8 @@ class CatalogCandidateIndex:
         if juice == wine or alcohol is None or not re.search(r"\bбез добав(?:ки|ок|ления) спирта\b", text):
             return [], _BEVERAGE_FORM
         if juice and alcohol <= Decimal("0.5"):
+            if _BRIX.search(remaining) and _VOLUME.search(remaining) and not _JUICE_VALUE.search(remaining):
+                return [], _JUICE_NET_VALUE
             matches, question = _grape_juice(self.beverage_paths["juice"], remaining), _JUICE_FACTS
         elif wine:
             matches, question = _grape_wine(self.beverage_paths["wine"], remaining, alcohol), _WINE_FACTS

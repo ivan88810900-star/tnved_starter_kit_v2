@@ -169,7 +169,13 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
         sheet.title = "Инвойс"
         with_purpose = any(line.get("intended_use") for line in draft["lines"])
         headers = ["Описание", "Количество", "Единица", "Подтвержденный код", "Уточнение", "Состояние"]
-        sheet.append(headers + (["Назначение по источнику", "Ответ пользователя"] if with_purpose else []))
+        if with_purpose:
+            headers += ["Назначение по источнику", "Ответ пользователя"]
+        money_keys = ("unit_price", "line_total", "currency")
+        with_money = any(row[key] is not None for row in draft["lines"] for key in money_keys)
+        if with_money:
+            headers += ["Цена за единицу", "Сумма строки", "Валюта"]
+        sheet.append(headers)
         for item in draft["lines"]:
             row = [item["description"], item["quantity"], item["unit"], item["selected_code"],
                    item["clarification"], "Выбран" if item["selected_code"] else "Ожидает выбора"]
@@ -178,12 +184,16 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
                 labels = {"listed": "Подтверждено указанное назначение", "other": "Подтверждено другое назначение",
                           "unknown": "Назначение не установлено"}
                 row += [purpose.get("source_label"), labels.get(purpose.get("decision"))]
+            if with_money:
+                row.extend(item[key] for key in money_keys)
             sheet.append(row)
             for cell in sheet[sheet.max_row]:
                 if isinstance(cell.value, str):
                     cell.data_type = "s"
         for column, width in {"A": 64, "B": 15, "C": 12, "D": 23, "E": 52, "F": 22}.items():
             sheet.column_dimensions[column].width = width
+        for cell in sheet[1][6:]:
+            sheet.column_dimensions[cell.column_letter].width = max(16, len(cell.value) + 5)
         sheet.freeze_panes = "A2"
         data = io.BytesIO()
         book.save(data)
