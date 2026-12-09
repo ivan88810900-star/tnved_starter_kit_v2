@@ -43,7 +43,7 @@ export function saveQuoteFile(object: unknown, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const units: Record<string, string> = {kg: 'кг', pcs: 'шт.', m2: 'м²', m3: 'м³', l: 'л', t: 'т'};
+const units: Record<string, string> = {kg: 'кг', pcs: 'шт.', m2: 'м²', m3: 'м³', l: 'л', l_pure: 'л 100% спирта', t: 'т'};
 const kinds: Record<string, string> = {percent:'Процент от стоимости', specific:'За единицу', combined_max:'Процент, но не менее', combined_min:'Процент, но не более', combined_add:'Процент плюс сумма'};
 const origins: Record<MeasureSource, string> = {invoice:'Подтверждено из инвойса', manual:'Введено вручную', unused:'Количество для ставки не используется'};
 const statuses: Record<string, string> = {applied:'Рассчитано', manual_override:'Вручную', not_applicable:'Не применяется', manual_review_required:'Ручная проверка', unknown:'Не определено', not_configured:'Нет данных', embargo:'Эмбарго'};

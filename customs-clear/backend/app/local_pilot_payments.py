@@ -30,7 +30,7 @@ class LocalDutyFormula(BaseModel):
     kind: Literal["specific", "combined_add", "combined_max", "combined_min"]
     amount: float = Field(ge=0, strict=True)
     currency: Literal["RUB", "USD", "EUR", "CNY"]
-    unit: Literal["kg", "pcs", "l", "m2", "m3", "t"]
+    unit: Literal["kg", "pcs", "l", "l_pure", "m2", "m3", "t"]
     percent: float | None = Field(default=None, ge=0, strict=True)
 
     @model_validator(mode="after")
@@ -40,7 +40,7 @@ class LocalDutyFormula(BaseModel):
         return self
 
     def label(self):
-        unit = {"kg":"кг", "pcs":"шт.", "l":"л", "m2":"м²", "m3":"м³", "t":"т"}[self.unit]
+        unit = {"kg":"кг", "pcs":"шт.", "l":"л", "l_pure":"л 100% спирта", "m2":"м²", "m3":"м³", "t":"т"}[self.unit]
         amount = str(self.amount).removesuffix(".0").replace(".", ",") + f" {self.currency}/{unit}"
         if self.percent is None:
             return amount
@@ -111,6 +111,8 @@ class LocalQuoteRequest(PaymentQuoteRequest):
         required = {self.invoice_currency.strip().upper()}
         if self.formula:
             required.add(self.formula.currency)
+            if self.formula.unit == "l_pure" and (self.extra_quantity is None or self.extra_quantity <= 0):
+                raise ValueError("Укажите документированный объём в литрах 100% спирта")
         if self.sugar_preview:
             half = _BEET_REFINING_HALF.get(self.hs_code.replace(" ", ""))
             if not half or not self.sugar_preview.product_confirmed:
@@ -455,7 +457,12 @@ def pilot_payment_router(catalog: Path, check_snapshot: Callable[[], None], scra
             payload = req.model_dump(exclude={"sugar_preview", "compare_motorhome_duty", "motorhome_configuration_confirmed", "external_charging", "vehicle_powertrain", "electric_motor_30min_kw", "customs_fee_basis", "manual_fx", "fx_date", "formula", "operation_date", "vehicle_category_m1", "engine_power_kw"}, exclude_none=True)
             payload["hs_code"] = code
             f = req.formula
-            rule = _FallbackDutyRule(code, f.kind, f.percent, f.amount, f.currency, f.unit) if f else None
+            rule = None
+            if f:
+                # Both volume bases use the explicitly supplied extra quantity. The engine
+                # accepts a litre operand; preserve the chosen basis in the response label.
+                engine_unit = "l" if f.unit == "l_pure" else f.unit
+                rule = _FallbackDutyRule(code, f.kind, f.percent, f.amount, f.currency, engine_unit)
             try:
                 result = build_payment_quote(payload, preview_rule=rule, preview_rates={"RUB": 1.0, **req.manual_fx})
             except ValueError as error:

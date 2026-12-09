@@ -224,6 +224,8 @@ def create_app():
                                   "coarse_felt_footwear", "bed_linen", "special", "other"] = "unknown"
             apparel_layer: Literal["unknown", "first", "second", "third"] = "unknown"
             apparel_age_months: Annotated[int, Field(strict=True, ge=0, le=215)] | None = None
+            beverage_form: Literal["unknown", "ordinary_grape_juice", "still_grape_wine", "specialized_juice"] = "unknown"
+            beverage_route: Literal["unknown", "commercial_chile_to_ru", "personal", "other"] = "unknown"
             dairy_form: Literal["unknown", "pasteurized_milk", "milk_powder", "dairy_ice_cream", "fruit_ice", "other"] = "unknown"
             dairy_consignment: Literal["unknown", "commercial_food", "personal_luggage", "other"] = "unknown"
             dairy_route: Literal["unknown", "third_country_to_ru", "eaeu", "other"] = "unknown"
@@ -277,6 +279,7 @@ def create_app():
                     publication_kind=item.publication_kind, reader_age_years=item.reader_age_years,
                     textile_use=item.textile_use, textile_stage=item.textile_stage,
                     textile_release_date=item.textile_release_date,
+                    beverage_form=item.beverage_form, beverage_route=item.beverage_route,
                     dairy_form=item.dairy_form, dairy_consignment=item.dairy_consignment,
                     dairy_route=item.dairy_route, dairy_animal_share=item.dairy_animal_share,
                     fruit_form=item.fruit_form, fruit_consignment=item.fruit_consignment, fruit_origin=item.fruit_origin,

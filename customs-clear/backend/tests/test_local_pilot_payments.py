@@ -58,6 +58,15 @@ class LocalQuoteInputTests(unittest.TestCase):
         self.assertEqual(self.quote(formula={**rate,"kind":"combined_max","percent":7.5}).formula.label(),
                          "7,5 % но не менее 2 RUB/кг")
 
+    def test_documented_pure_alcohol_volume_is_a_distinct_operand(self):
+        from pydantic import ValidationError
+        form = {"kind": "specific", "amount": 2, "currency": "RUB", "unit": "l_pure"}
+        for missing in ({}, {"quantity": 5}, {"net_weight_kg": 5}, {"extra_quantity": 0}):
+            with self.subTest(fields=missing), self.assertRaises(ValidationError):
+                self.quote(formula=form, **missing)
+        self.assertEqual(self.quote(formula=form, extra_quantity=5).formula.label(), "2 RUB/л 100% спирта")
+        self.assertEqual(self.quote(formula={**form, "unit": "l"}, extra_quantity=12).formula.label(), "2 RUB/л")
+
     def test_vehicle_fee_date_is_source_context_and_never_zero(self):
         from datetime import date
         from app.local_pilot_payments import LocalQuoteRequest, describe_vehicle_fee
