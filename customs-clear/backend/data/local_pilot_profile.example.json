@@ -21,8 +21,8 @@
   ],
   "frontend": "catalog-payments-worktree/customs-clear/frontend/dist",
   "reviewed_packages": {
-    "manifest": "evidence/2026-12-09-parallel/r500/ett/candidate-v2/reviewed-packages.json",
-    "sha256": "d9e802bfde4d8e33ca6f4c93e20a41148d0b2256ae1705bda9295afae3c7be73",
-    "directory": "evidence/2026-12-09-parallel/r500/ett/candidate-v2/data"
+    "manifest": "evidence/2026-12-09-parallel/r500/ett/extension93/candidate/reviewed-packages.json",
+    "sha256": "6aea69429396a3f764993dd9c825fe869bff7bccc909abf9de33d91e5d82d411",
+    "directory": "evidence/2026-12-09-parallel/r500/ett/extension93/candidate/data"
   }
 }
