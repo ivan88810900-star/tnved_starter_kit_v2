@@ -146,7 +146,7 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
             raise HTTPException(422, "Сверьте источник количества и форму ставки.")
         if body.measure_source == "invoice":
             units = {"шт": "pcs", "шт.": "pcs", "pcs": "pcs", "кг": "kg", "kg": "kg", "т": "t", "t": "t",
-                     "л": "l", "l": "l", "м2": "m2", "м²": "m2", "m2": "m2", "м3": "m3", "м³": "m3", "m3": "m3"}
+                     "л": "l", "l": "l", "л 100% спирта": "l_pure", "м2": "m2", "м²": "m2", "m2": "m2", "м3": "m3", "м³": "m3", "m3": "m3"}
             unit = "kg" if sugar else inputs.formula.unit
             if sugar:
                 quantity = sugar.net_kg

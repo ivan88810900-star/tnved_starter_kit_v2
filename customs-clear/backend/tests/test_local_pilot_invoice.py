@@ -90,6 +90,29 @@ class LocalInvoiceTests(unittest.TestCase):
         login_viewer(self.client)
         self.assertEqual(self.client.get(line + "/handoff", params=params).status_code, 403)
 
+    def test_alcohol_measure_binding_requires_explicit_pure_alcohol_unit_on_the_same_invoice_line(self):
+        login_declarant(self.client)
+        code = "2208308800"
+        self.enterContext(patch.object(SmallCatalog, "rows", [row(code, "coded", ["Виски"])]))
+        book = Workbook()
+        book.active.append(["Описание", "Количество", "Единица"])
+        for amount, unit in [(1.25,"л 100% спирта"), (1.25,"л"), (1.25,"бутылки"), (2,"л 100% спирта")]:
+            book.active.append(["Виски", amount, unit])
+        source = io.BytesIO()
+        book.save(source)
+        draft = self.client.post(self.base + "/upload", files={"file":("spirits.xlsx",source.getvalue())}).json()
+        inputs = {"hs_code":code, "customs_value":500, "extra_quantity":1.25,
+                  "formula":{"kind":"specific", "amount":3, "currency":"RUB", "unit":"l_pure"}}
+        for line in draft["lines"]:
+            path = self.base + "/" + draft["draft_id"] + "/lines/" + str(line["line"])
+            self.client.put(path + "/choice",json={"code":code}).raise_for_status()
+            result = self.client.post(path + "/quote-binding",json={"inputs":inputs,"measure_source":"invoice"})
+            self.assertEqual(result.status_code, 200 if line["line"]==1 else 422, line["line"])
+        # Keeping the same number does not turn pure-alcohol litres into beverage litres.
+        ordinary = {**inputs,"formula":{**inputs["formula"],"unit":"l"}}
+        self.assertEqual(self.client.post(self.base+"/"+draft["draft_id"]+"/lines/1/quote-binding",
+                                        json={"inputs":ordinary,"measure_source":"invoice"}).status_code,422)
+
     def test_sugar_quote_binding_matches_its_own_confirmed_net_kilograms(self):
         login_declarant(self.client)
         code = "1701121009"
