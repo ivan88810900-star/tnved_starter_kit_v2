@@ -1,0 +1,89 @@
+{
+  "cycle": 504,
+  "status": "INTERRUPTED_AFTER_PRODUCT_PUSH",
+  "native_turn_id": "01a25ab9-7fd3-7820-b744-2d44b9316da8",
+  "thread_id": "01a1b044-0f10-7941-b8a5-999cf67f41cc",
+  "automation_id": "tariff",
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "trigger_subtype": "UNKNOWN",
+  "check_in": "2026-12-09T12:13:56.043Z",
+  "start": "2026-12-09T12:13:56.043Z",
+  "host": "local",
+  "hostname": "MacBook-Air-Flint.local",
+  "cwd": "/Users/fl/Documents/ChatGPT/Tariff",
+  "main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+  "prior_checkpoint": "48a4d7320e8c21d0e3341fc0960a5fea79626164",
+  "previous_release": "b037fa8bd1e8d93dc7d3edcbd45989b33824f18c",
+  "lease_generation": 504,
+  "acquire": "7eca9c3ab5f03257241243a3cb3e4f92e665d996",
+  "product": "00b76fde1347569283a875bcd4deb94e7494aebe",
+  "tree": "3cd68f556aef5d5b5384cc15d3c834cd4339d4df",
+  "base": "2ce8b677c601616cb2774306dbe0c2a253f4dc0b",
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7550713006",
+  "workers": [
+    [
+      "/root/ett",
+      "agent/mac-archive40-504",
+      "историческая глава 40"
+    ],
+    [
+      "/root/ntm",
+      "agent/mac-child-hygiene-504",
+      "позиция 2 перечня № 28"
+    ],
+    [
+      "/root/invoice",
+      "agent/mac-invoice-rubber-504",
+      "выбор резиновой нити по составу и сечению"
+    ]
+  ],
+  "qa": {
+    "ci_id": 48300635077,
+    "ci_url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/48300635077",
+    "ci_conclusion": "success",
+    "jobs": [
+      "offline-safety",
+      "payment-regression"
+    ],
+    "archived_chapter_codes": 111,
+    "current_chapter_codes": 112,
+    "archived_parts": [
+      86,
+      25
+    ],
+    "genuine_baseline": {
+      "code": "4007000000",
+      "reference_duty": "5 %",
+      "manual_duty_pct": 7.5,
+      "value_rub": 10000,
+      "calculated_manual_duty_rub": 750,
+      "amount_payable": null,
+      "receipt_before_contains_pdf": false
+    },
+    "local_build": "interrupted; no final dist2 or acceptance result",
+    "receipt_edition_browser": "PENDING",
+    "worker_reports_only": {
+      "selection_before": "8/16",
+      "selection_current": "16/16",
+      "selection_archive": "16/16",
+      "child_hygiene_tests": "43/43"
+    }
+  },
+  "inputs_outputs": {
+    "evidence/2026-12-09-parallel/r504/assignments.json": "3c0d86216dc249d1dfc4187fa5ed66159a9f54ba2ccacf0eccf6dc20269ba513",
+    "evidence/2026-12-09-parallel/r504/app/quote-before.json": "6df13a5f4a096524aefd0ea281286524e23c4b9427231d33af8ef325f6d8b5d9",
+    "evidence/2026-12-09-parallel/r504/ett/combined40/reviewed-packages.json": "fba8a80a2f8dd5334d03ddf39d515e5c3df678e6ebcec14df74ae87cf9e5bb05",
+    "evidence/2026-12-09-parallel/r504/ett/rates40/manifest.json": "926742bbb8b9c4dea335c0071a1b813e6e181d554eeff1f8a70e45a291b62e03",
+    "evidence/2026-12-09-parallel/r504/ett/historical40/catalog.sqlite": "a4b11e2af920cffe13c658b5b9220c3d081936ddfe0172bf4b7bf8dbf113bc8c"
+  },
+  "source_sha256": {
+    "archive_pdf": "e93095d798b00ce4d98abd6e977c028259bfca2cc2386d53e4c20547cf57a1f5",
+    "current_pdf": "57bced8470cc8bbd88d79038374015bdba68c35d5592166002c5ac9115eddbb1"
+  },
+  "next": "На версии 00b76fde собрать frontend в новом каталоге и проверить старую и текущую квитанции одной строки 4007000000 в Chrome на двух готовых наборах. Для синтетического инвойса ввести 10 000 ₽ и 7,5 %. Проверить ручные 750 ₽, справочные 5 %, прежнюю сноску 71С), чтение старого JSON, новый PDF и пустой итог к уплате. После этого проверить в браузере карточки детской ванночки и горшка, дополнить контроль повторного запуска и отката главы 40 по сохранённым доказательствам.",
+  "limits": [
+    "DB HOLD",
+    "Юридический допуск ставок 0",
+    "Локальная приёмка цикла 504 открыта."
+  ]
+}
