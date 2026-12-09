@@ -43,6 +43,40 @@ class LocalRuleCorpusTests(unittest.TestCase):
         self.assertIsNone(result("4014100000")["child_care_review"])
         self.assertIsNone(result("3926909709")["child_care_review"])
 
+    def test_child_import_list_plastic_code_amendments_and_product_text(self):
+        def matched(code, day, **facts):
+            raw = evaluate_local_rules(code, direction="import", operation_date=day, **facts)
+            return {r["child_list_position"]: r for r in raw["matches"] if r.get("child_list_position")}
+
+        old_code, new_code = "3926909707", "3926909709"
+        for day, old, new in [
+            ("2016-12-21", set(), {1, 7}),
+            ("2016-12-22", {1, 3, 7}, set()),
+            ("2017-06-16", {1, 3, 7}, set()),
+            ("2017-06-17", set(), {1, 3, 7}),
+            ("2020-01-25", set(), {1, 3, 7}),
+            ("2020-01-26", set(), {1, 3, 7}),
+            ("2026-12-09", set(), {1, 3, 7}),
+        ]:
+            with self.subTest(date=day):
+                self.assertEqual(set(matched(old_code, day)), old)
+                self.assertEqual(set(matched(new_code, day)), new)
+
+        confirmed = evaluate_local_rules(old_code, direction="import", operation_date="2026-12-09")["child_care_review"]
+        self.assertEqual(confirmed["document_checks"][0]["status"], "SOURCE_CONFIRMED")
+        self.assertTrue(confirmed["document_checks"][0]["source_url"].endswith("#page=13"))
+        self.assertEqual(confirmed["routes"], [])
+        self.assertEqual(evaluate_local_rules(old_code)["child_care_review"]["document_checks"][0]["status"], "NEEDS_FACTS")
+        lines = matched(new_code, "2026-12-09")
+        self.assertEqual(lines[3]["description"], "3. Галантерейные изделия детские из пластмасс")
+        self.assertEqual(lines[3]["document_types"], ["сертификат соответствия"])
+        self.assertTrue(all(r["status"] == "CONDITIONAL_SOURCE_MATCH" for r in lines.values()))
+        self.assertIn("до 3 лет", matched(new_code, "2020-01-25")[7]["description"])
+        self.assertIn("для детей и подростков", lines[7]["description"])
+        for code, rows in [("9615190000", {3}), ("9603210000", {7}), ("4014900001", {1, 7}), ("4014900000", {7})]:
+            self.assertEqual(set(matched(code, "2026-12-09")), rows)
+        self.assertFalse(matched("4014900000", "2026-12-09", care_use="soother"))
+
     def test_amended_manual_child_toothbrush_age_supply_and_real_scope(self):
         defaults = dict(direction="import", operation_date="2026-12-09", toothbrush_use="child_manual",
                         toothbrush_age_years=5, toothbrush_supply="series")

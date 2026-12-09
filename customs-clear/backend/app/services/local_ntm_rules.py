@@ -883,29 +883,41 @@ def _child_registration_scheme(supply):
         return "Уточните, выпускается ли изделие серийно или проверяется конкретная партия либо единичное изделие."
 
 
+_CHILD_CODE_AMENDMENT = "https://docs.eaeunion.org/upload/iblock/7ac/8p4jiqon0np7a732ticbkor6jdwj5epy/clcd_18052017_54_doc.pdf#page=13"
+
+
 def _child_care_review(code, direction, operation, use, material, supply, age_months):
     if code not in {"4014900000", "3926909707"}:
         return None
     optical = code == "3926909707"
     limits = ["Проверен локальный срез на 09.12.2026. Архивная позиция 1 перечня № 28, с. 1, содержит «из» "
-              "и требует совпадения кода и описания. Текущая привязка таможенного перечня для сосок требует отдельного источника."]
+              "и требует совпадения кода и описания."]
     if optical:
         limits.append("В действующем тарифном справочнике 3926909707 — цилиндры для производства очковых линз.")
     else:
         limits.append("В принятой группе 40 код 4014900000 означает прочие гигиенические или фармацевтические изделия "
                       "из вулканизованной резины, кроме твёрдой. В архивной строке для сосок напечатан другой код 4014900001.")
     checks = [{"key": "import_list", "label": "Привязка к действующему перечню при ввозе", "status": "SOURCE_GAP",
-               "basis": "Сохранённая строка № 28 и поправка № 149 не устанавливают соответствие описанию и коду "
-                        "этой соски в тарифной редакции 2026 года.",
+               "basis": "Поправки № 149 и № 54 изменили коды изделий из пластмасс. Переход резиновой соски с 4014900001 на 4014900000 в перечне для ввоза не подтверждён.",
                "next_question": "Установите официальную редакцию товарной строки и совпадение изделия на дату ввоза."}]
     questions, routes = [], []
     review = {"status": "NEEDS_FACTS", "questions": questions, "routes": routes, "limitations": limits,
               "document_checks": checks, "sources": [
                   {"label": "ТР ТС 007/2011, ст. 1, ст. 4 п. 2, ст. 9 п. 5, ст. 12 п. 2", "url": _TOOTHBRUSH_REGULATION},
                   {"label": "Архивная позиция 1 перечня № 28, физ. с. 1", "url": _TOOTHBRUSH_LIST},
+                  {"label": "Решение Коллегии ЕЭК № 54, приложение п. 6, физ. с. 13 (с. 12 приложения)", "url": _CHILD_CODE_AMENDMENT},
                   {"label": "Решение Коллегии ЕЭК № 149, п. 4 подп. в, действует с 22.12.2016", "url": "https://docs.eaeunion.org/documents/305/2605/"},
               ]}
     if optical:
+        confirmed = operation is not None and operation >= "2017-06-17"
+        checks[0] = {
+            "key": "import_list", "status": "SOURCE_CONFIRMED" if confirmed else "NEEDS_FACTS",
+            "label": "Замена кода пластмассовых изделий в строках 1, 3 и 7",
+            "basis": "В приложении к решению № 54, п. 6, с 17.06.2017 в этих строках «из 3926 90 970 7» "
+                     "заменено на «из 3926 90 970 9». Здесь подтверждена эта датированная замена.",
+            "next_question": "Сопоставьте дату, материал и назначение изделия с описанием актуальной товарной строки.",
+            "source_url": _CHILD_CODE_AMENDMENT,
+        }
         questions.append("По маркировке и конструкции уточните товар и выберите соответствующую позицию. "
                          "Совпадение цифр с архивной строкой для сосок не устанавливает детское назначение оптической заготовки.")
         return review
@@ -1011,15 +1023,13 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
         for rule in data["rules"]:
             if not _in_scope(code, rule["included"]) or _in_scope(code, rule["excluded"]):
                 continue
-            if rule["family"] == "tr" and ("поз. 1," in rule["locator"] or "поз. 7," in rule["locator"]):
-                if code == "3926909707" and operation == "2026-12-09":
-                    continue
-                if code == "4014900000" and care_use in {"feeding_teat", "soother", "adult", "medical", "used", "custom"}:
-                    continue
-            if code == "9603210000" and "поз. 7," in rule["locator"] and rule["family"] == "tr":
+            child_position = rule.get("child_list_position")
+            if child_position == 7 and code == "4014900000" and care_use in {"feeding_teat", "soother", "adult", "medical", "used", "custom"}:
+                continue
+            if code == "9603210000" and child_position == 7:
                 if toothbrush_use in {"adult", "denture", "medical", "used", "custom", "electric"}:
                     continue
-                age_limit = 3 if rule["edition_id"] == "child28.pdf" else 18
+                age_limit = rule["child_max_age_years_exclusive"]
                 if isinstance(toothbrush_age_years, int) and toothbrush_age_years >= age_limit:
                     continue
             if not _curtain_row_agrees(code, rule, textile_use, textile_stage):
@@ -1050,7 +1060,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                 **{key: rule[key] for key in ("id", "family", "description", "code_expression", "conditions",
                                                "exceptions", "document_types", "document_expression", "locator", "directions")},
                 **({"apparel": rule["apparel"]} if "apparel" in rule else {}),
-                **{k: rule[k] for k in ("tableware_position", "tableware_age", "source_page", "electrical_kind", "crypto_position", "vehicle_kind") if k in rule},
+                **{k: rule[k] for k in ("child_list_position", "tableware_position", "tableware_age", "source_page", "electrical_kind", "crypto_position", "vehicle_kind") if k in rule},
                 **({"tableware_reviewed_on": "2026-12-01"} if rule.get("tableware_position") else {}),
                 "direction": rule["direction"], "act_title": act["title"], "edition": edition["label"],
                 "act_id": edition["act_id"], "edition_id": rule["edition_id"], "source_url": edition["source_url"],
