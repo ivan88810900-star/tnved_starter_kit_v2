@@ -736,6 +736,77 @@ def _curtain_review(code, matches, direction, operation, use, stage):
     return review
 
 
+_BEVERAGE_FORMS = {"2009611007": {"ordinary_grape_juice", "specialized_juice"}, "2204219800": {"still_grape_wine"}}
+_JUICE_RULE = "https://eec.eaeunion.org/upload/medialibrary/3fb/TR-TS-SokovayaProd.pdf"
+_JUICE_LIST = "https://docs.eaeunion.org/documents/254/8561/"
+_FOOD_RULE = "https://eec.eaeunion.org/upload/medialibrary/6ad/TR-TS-PishevayaProd.pdf"
+_ALCOHOL_DATE = "https://docs.eaeunion.org/documents/461/10761/"
+_ALCOHOL_TRANSITION = "https://docs.eaeunion.org/upload/iblock/850/0vy5dw2hppy2x2193xxcxrizcsfmb56t/err_30052024_52_doc.pdf"
+_CHILE_WINE = "https://www.sag.gob.cl/ambitos-de-accion/solicitud-para-la-exportacion-de-vinos-y-piscos"
+
+
+def _beverage_review(code, direction, operation, form, route, country):
+    forms = _BEVERAGE_FORMS.get(code)
+    if forms is None:
+        return None
+    wine = code == "2204219800"
+    questions, routes = [], []
+    sources = ([{"label": "ТР ТС 021/2011, ст. 4, 21–23", "url": _FOOD_RULE},
+                {"label": "Решение Совета ЕЭК № 62 от 20.05.2026", "url": _ALCOHOL_DATE},
+                {"label": "Решение Совета ЕЭК № 52, п. 3, с. 2", "url": _ALCOHOL_TRANSITION},
+                {"label": "SAG Чили, документы для экспорта вина", "url": _CHILE_WINE}] if wine else
+               [{"label": "ТР ТС 023/2011, ст. 1–2, 4 и 8", "url": _JUICE_RULE},
+                {"label": "Решение Коллегии ЕЭК № 76 от 26.05.2014, приложение, с. 2", "url": _JUICE_LIST}])
+    limits = ["Сверьте наименование, маркировку, объём, производителя, доказательства состава и идентичность партии "
+              "по документам. Регистрационная запись и документы конкретной поставки не проверялись."]
+    review = {"status": "NEEDS_FACTS", "questions": questions, "routes": routes, "limitations": limits, "sources": sources}
+    if direction != "import" or route != "commercial_chile_to_ru":
+        questions.append("Уточните направление и назначение. Рассмотрен коммерческий ввоз из Чили в Россию для выпуска в обращение.")
+    origin = " ".join(re.findall(r"[^\W_]+", (country or "").casefold()))
+    if origin not in {"чили", "республика чили", "chile", "cl", "chl", "152", "чили cl", "chile cl"}:
+        questions.append("Подтвердите чилийское происхождение. Для другой страны условия и документы экспортёра проверяются отдельно.")
+    if operation != "2026-12-09":
+        questions.append("Доступный срез источников датирован 09.12.2026. Уточните редакцию на дату вашей операции.")
+    if form not in forms:
+        questions.append("Уточните способ изготовления, состав и назначение. Для вина нужны данные о брожении, крепости, цвете, "
+                         "давлении, таре и категории. Для сока — подтверждение прямого отжима или восстановления, отсутствия "
+                         "брожения и добавок спирта, обычного или специального назначения.")
+    if questions:
+        return review
+    if wine:
+        limits.extend([
+            "На 09.12.2026 ТР ЕАЭС 047/2018 ещё не вступил в силу. Решение № 62 действует с 10.07.2026 и "
+            "перенесло вступление регламента на 01.01.2027. До этой даты решение № 52 отсылает к законодательству "
+            "государств-членов или актам ЕЭК по п. 3 ст. 53 Договора о ЕАЭС.",
+            "Остаётся отдельная проверка российских условий оборота алкоголя, лицензии импортёра, федеральных специальных "
+            "марок и возможных исключений. По этому комплекту их применимость к конкретной отгрузке не установлена.",
+        ])
+        routes.append({"rule_id": "food021-ordinary-wine", "label": "Декларация на обычную пищевую продукцию",
+                       "condition": "Определение пищевой продукции охватывает алкогольные напитки. При выпуске обычного "
+                                    "промышленного вина для продажи проверьте декларацию и доказательства по общему пищевому "
+                                    "регламенту. Сопоставьте сведения изготовителя, фактическую крепость и состав с партией.",
+                       "locator": "ТР ТС 021/2011, ст. 4, физ. с. 9; ст. 21–23, с. 32–34", "source_url": _FOOD_RULE})
+        questions.append("Для розничной бутылки SAG Чили указывает регистрацию экспортёра и продукта, а также протокол анализа "
+                         "лаборатории SAG или аккредитованной лаборатории. Проверьте документ по стране назначения. Форма VI-1 "
+                         "отнесена к поставкам в ЕС. Доказательства происхождения для специальных обозначений нужны при их использовании.")
+    elif form == "specialized_juice":
+        routes.append({"rule_id": "juice023-specialized", "label": "Проверка сведений о государственной регистрации",
+                       "condition": "Для специализированного сока и сока нового вида перечень предусматривает сведения "
+                                    "соответствующего единого реестра. При их наличии предъявлять декларацию по этой строке не требуется. "
+                                    "Уточните категорию, маркировку и область свидетельства. Детская упаковка до 0,35 л имеет отдельную тарифную ветвь.",
+                       "locator": "Перечень № 76, первая строка, примечание, физ. с. 2; ТР ТС 023/2011, ст. 8 ч. 9–11, с. 29",
+                       "source_url": _JUICE_LIST})
+    else:
+        routes.append({"rule_id": "juice023-ordinary", "label": "Декларация соответствия на обычный виноградный сок",
+                       "condition": "Сок по ст. 2 является несброженным продуктом. Для обычного сока прямого отжима "
+                                    "проверьте доказательства, заявителя и декларацию с идентификацией партии. "
+                                    "Ст. 8 ч. 6 допускает схемы 1д, 2д, 3д и 4д. Для партии срок декларации соответствует сроку годности, для серии — до пяти лет.",
+                       "locator": "Перечень № 76, первая строка «из 2009», физ. с. 2; ТР ТС 023/2011, ст. 8 ч. 2–8, с. 28–29",
+                       "source_url": _JUICE_LIST})
+    review["status"] = "CONDITIONAL_ROUTE"
+    return review
+
+
 def evaluate_local_rules(code: str, description: str = "", *, direction: str | None = None, operation_date=None,
                          document_count: int = 0, apparel_audience=None, apparel_kind=None, apparel_layer=None,
                          apparel_age_months=None, tableware_use=None, tableware_age=None,
@@ -743,7 +814,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                          furniture_use=None, furniture_state=None, vehicle_kind=None, vehicle_context=None,
                          fruit_form=None, fruit_consignment=None, fruit_origin=None, country=None,
                          dairy_form=None, dairy_consignment=None, dairy_route=None, dairy_animal_share=None,
-                         textile_use=None, textile_stage=None):
+                         textile_use=None, textile_stage=None, beverage_form=None, beverage_route=None):
     data = _corpus()
     operation = _iso_date(operation_date)
     matches = []
@@ -799,6 +870,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
         "apparel_review": _apparel_review(code, matches, direction, operation, apparel_audience, apparel_kind,
                                           apparel_layer, apparel_age_months, data["observed_on"]),
         "curtain_review": _curtain_review(code, matches, direction, operation, textile_use, textile_stage),
+        "beverage_review": _beverage_review(code, direction, operation, beverage_form, beverage_route, country),
         "dairy_review": _dairy_review(code, direction, operation, dairy_form, dairy_consignment, dairy_route, dairy_animal_share, country),
         "fruit_review": _fruit_review(code, direction, operation, fruit_form, fruit_consignment, fruit_origin, country),
         "vehicle_review": _vehicle_review(code, matches, direction, operation, vehicle_kind, vehicle_context),

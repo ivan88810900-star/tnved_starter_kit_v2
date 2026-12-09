@@ -5,6 +5,35 @@ from app.services.local_ntm_rules import _corpus, _in_scope, evaluate_local_rule
 
 
 class LocalRuleCorpusTests(unittest.TestCase):
+    def test_commercial_chilean_grape_drinks_keep_juice_and_wine_requirements_separate(self):
+        def outcome(code, form, **overrides):
+            facts = dict(direction="import", operation_date="2026-12-09", country="Чили",
+                         beverage_route="commercial_chile_to_ru", beverage_form=form)
+            return evaluate_local_rules(code, **(facts | overrides))["beverage_review"]
+
+        juice = outcome("2009611007", "ordinary_grape_juice")
+        self.assertEqual(juice["status"], "CONDITIONAL_ROUTE")
+        self.assertIn("сроку годности", juice["routes"][0]["condition"])
+        self.assertIn("из 2009", juice["routes"][0]["locator"])
+        special = outcome("2009611007", "specialized_juice")
+        self.assertIn("государственной регистрации", special["routes"][0]["label"])
+        self.assertIn("при их наличии", special["routes"][0]["condition"].lower())
+        wine = outcome("2204219800", "still_grape_wine")
+        self.assertIn("021/2011", wine["routes"][0]["locator"])
+        self.assertIn("01.01.2027", " ".join(wine["limitations"]))
+        self.assertIn("VI-1", " ".join(wine["questions"]))
+        self.assertNotIn("047/2018", wine["routes"][0]["locator"])
+        for form, code in (("still_grape_wine", "2009611007"), ("ordinary_grape_juice", "2204219800"),
+                           ("unknown", "2204219800")):
+            self.assertEqual(outcome(code, form)["status"], "NEEDS_FACTS")
+        for facts in ({"country": "Аргентина"}, {"country": ""}, {"direction": "export"}, {"operation_date": "2027-01-01"},
+                      {"beverage_route": "personal"}, {"beverage_route": "other"}):
+            self.assertFalse(outcome("2009611007", "ordinary_grape_juice", **facts)["routes"])
+        for country in ("Чили (CL)", "CHL", "Chile", "152"):
+            self.assertTrue(outcome("2204219800", "still_grape_wine", country=country)["routes"])
+        self.assertIsNone(outcome("2204219700", "still_grape_wine"))
+        self.assertIsNone(outcome("2009619000", "ordinary_grape_juice"))
+
     def test_curtains_require_an_imported_finished_good_or_matching_decorative_fabric(self):
         args = dict(direction="import", operation_date="2026-12-07", textile_use="adult_home_furnishing",
                     textile_stage="finished_curtain")
