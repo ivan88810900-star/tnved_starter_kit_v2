@@ -496,12 +496,24 @@ def pilot_payment_router(catalog: Path, check_snapshot: Callable[[], None], scra
                 for item in result.line_items:
                     if item.code == "duty" and item.status == "manual_override":
                         item.rate_label = f.label()
+            # A pinned ETT row documents the reference edition. A manual calculation
+            # must keep its own rate and status when that reference changes.
+            rate = saved_rate(code)["rate"]
+            if rate:
+                result.sources.append({
+                    "component": "ett_reference", "name": "Справочная строка ЕТТ",
+                    **{key: rate[key] for key in ("hs_code", "source_revision", "pdf_sha256", "source_url",
+                                                 "page_number", "line_number", "original_duty_text",
+                                                 "original_supplementary_unit", "legal_status", "syntax_status")},
+                    **({"display": rate["display"]} if "display" in rate else {}),
+                    "verified_rate": False,
+                })
             if req.compare_motorhome_duty and result.status != "EMBARGO":
                 if _MOTORHOME_ROWS[code].external_charging is not None and greater_ice is not True:
                     raise HTTPException(503, "Требуется проверить условие мощности выбранной ветви справочника.")
-                compare_motorhome_alternatives(req, result, saved_rate(code)["rate"])
+                compare_motorhome_alternatives(req, result, rate)
             if req.sugar_preview and result.status != "EMBARGO":
-                describe_beet_sugar(req, result, saved_rate(code)["rate"])
+                describe_beet_sugar(req, result, rate)
             if req.manual_fx:
                 for currency, rate in sorted(req.manual_fx.items()):
                     result.assumptions.append(PaymentQuoteAssumption(key=f"manual_fx_{currency}",

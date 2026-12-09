@@ -258,8 +258,8 @@ def _create_pinned_app(data, catalog_path, catalog_sha256, rate_parts):
                                   "coarse_felt_footwear", "bed_linen", "special", "other"] = "unknown"
             apparel_layer: Literal["unknown", "first", "second", "third"] = "unknown"
             apparel_age_months: Annotated[int, Field(strict=True, ge=0, le=215)] | None = None
-            care_use: Literal["unknown", "feeding_teat", "soother", "adult", "medical", "used", "custom", "other"] = "unknown"
-            care_material: Literal["unknown", "vulcanized_rubber", "rubber_latex", "silicone", "other"] = "unknown"
+            care_use: Literal["unknown", "feeding_teat", "soother", "child_bath", "child_potty", "adult", "medical", "used", "custom", "other"] = "unknown"
+            care_material: Literal["unknown", "vulcanized_rubber", "rubber_latex", "silicone", "polypropylene", "metal", "other"] = "unknown"
             care_supply: Literal["unknown", "series", "batch"] = "unknown"
             child_care_age_months: Annotated[int, Field(strict=True, ge=0, le=216)] | None = None
             toothbrush_use: Literal["unknown", "child_manual", "adult", "denture", "medical", "used", "custom", "electric"] = "unknown"

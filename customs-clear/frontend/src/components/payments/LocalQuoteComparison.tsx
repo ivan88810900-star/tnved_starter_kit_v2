@@ -1,4 +1,5 @@
 import React from 'react';
+import { localDutyDisplay } from '../tnved/localDutyDisplay';
 import { api } from '../../api/client';
 import { fetchPaymentQuote, type PaymentQuoteLineItem, type PaymentQuoteRequest, type PaymentQuoteResponse } from '../../api/paymentQuote';
 
@@ -52,11 +53,32 @@ const object = (v: unknown): v is Record<string, unknown> => v !== null && typeo
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const optionalMoney = (v: unknown) => v === null || finite(v);
 
+function ettReference(result: PaymentQuoteResponse) {
+  return result.sources?.find(source => source.component === 'ett_reference');
+}
+
+function referenceLabel(result: PaymentQuoteResponse) {
+  const row = ettReference(result);
+  if (!row) return 'Редакция ЕТТ в квитанции не указана';
+  const duty = object(row.display) ? row.display : localDutyDisplay(String(row.original_duty_text), String(row.pdf_sha256));
+  const mark = duty.note ? ' · сноска ' + String(duty.note) : '';
+  const unit = String(row.original_supplementary_unit ?? '').trim();
+  const quantity = unit && !/^[-–—]$/.test(unit) ? ' · доп. единица ' + unit : '';
+  return String(duty.text) + mark + quantity + ' · ' + String(row.source_revision) + ', стр. ' + String(row.page_number);
+}
+
+export function QuoteTariffReference({result}: {result: PaymentQuoteResponse}) {
+  if (!ettReference(result)) return null;
+  return <details className="mt-1 text-xs"><summary>Справочная ставка ЕТТ</summary>
+    <p>{referenceLabel(result)}</p><p>Применимость ставки требует проверки.</p></details>;
+}
+
 function parseReceipt(value: unknown): Receipt {
   if (!object(value) || value.format !== 'tariff.local-quote.v1' || value.status !== 'Предварительный расчёт'
       || !object(value.inputs) || !object(value.result)) throw new Error('Не удалось прочитать квитанцию Tariff.');
   const x=value.inputs, r=value.result;
   if (typeof x.hs_code!=='string' || !/^\d{10}$/.test(x.hs_code) || r.hs_code!==x.hs_code || !finite(x.customs_value)
+      || (r.sources != null && (!Array.isArray(r.sources) || !r.sources.every(object)))
       || !Array.isArray(r.line_items) || r.line_items.length>60 || !optionalMoney(r.total_payable_rub) || !optionalMoney(r.total_partial_rub)
       || typeof r.status!=='string' || (value.invoice_line!==null && !(Number.isSafeInteger(value.invoice_line) && Number(value.invoice_line)>0))
       || !r.line_items.every(i=>object(i) && typeof i.code==='string' && typeof i.label==='string'
@@ -82,6 +104,7 @@ function facts(receipt: Receipt): Record<string,string> {
     'Строка инвойса': receipt.invoice_line == null ? '—' : String(receipt.invoice_line),
     'Код ТН ВЭД': x.hs_code,
     'Таможенная стоимость': number(x.customs_value)+' '+(x.invoice_currency || 'RUB'),
+    'Справочная строка ЕТТ': referenceLabel(receipt.result),
     'Форма ставки': x.sugar_preview ? 'Свекловичный сахар · ставка за 1000 кг' : x.compare_motorhome_duty ? 'Сравнение двух сумм по ЕТТ для одного автодома' : kinds[f?.kind ?? 'percent'],
     'Ставка, %': number(f?.percent ?? x.duty_rate),
     'Сумма за единицу': f ? number(f.amount)+' '+f.currency+'/'+units[f.unit] : '—',
@@ -137,7 +160,10 @@ function normalizedResult(result: unknown) {
 function comparison(a: Receipt,b: Receipt) {
   const uA=a.inputs.formula?.unit, uB=b.inputs.formula?.unit;
   const separateLines = a.invoice_line !== b.invoice_line;
-  const basisChange = uA !== uB;
+  const basisChange = uA !== uB
+    || a.inputs.formula?.kind !== b.inputs.formula?.kind
+    || !!a.inputs.sugar_preview !== !!b.inputs.sugar_preview
+    || !!a.inputs.compare_motorhome_duty !== !!b.inputs.compare_motorhome_duty;
   const feeBasisChange = a.inputs.customs_fee_basis !== b.inputs.customs_fee_basis
     || a.inputs.operation_date !== b.inputs.operation_date;
   const items=[...new Set([...a.result.line_items,...b.result.line_items].map(i=>i.code))].map(code=>{
@@ -152,6 +178,7 @@ function comparison(a: Receipt,b: Receipt) {
 
 export function LocalQuoteComparison({context,current}: {context?: InvoiceQuoteContext; current?: Receipt}) {
   const [first,setFirst]=React.useState<Receipt>(),[second,setSecond]=React.useState<Receipt>();
+  const [replayed,setReplayed]=React.useState<PaymentQuoteResponse>();
   const [compareLines,setCompareLines]=React.useState(false);
   const [archive,setArchive]=React.useState<Receipt>(),[busy,setBusy]=React.useState(false),[message,setMessage]=React.useState('');
   const summary=first&&second ? comparison(first,second) : undefined;
@@ -173,6 +200,10 @@ export function LocalQuoteComparison({context,current}: {context?: InvoiceQuoteC
     await invoiceQuoteProof(binding,receipt.inputs,receipt.measure_source,receipt.invoice_proof);
     if(!replay) return receipt;
     const result=await fetchPaymentQuote(receipt.inputs);
+    if (normalizedResult(ettReference(result)) !== normalizedResult(ettReference(receipt.result))) {
+      setReplayed(result);
+      throw new Error('Справочная строка ЕТТ в файле отличается от текущей. Сохранённая квитанция доступна для чтения.');
+    }
     if(normalizedResult(result)!==normalizedResult(receipt.result)) throw new Error('Суммы или статусы файла расходятся с пересчётом. Файл доступен для чтения.');
     return {...receipt,result};
   }
@@ -184,7 +215,7 @@ export function LocalQuoteComparison({context,current}: {context?: InvoiceQuoteC
     finally {setBusy(false);}
   }
   async function load(file: File) {
-    setMessage('');setArchive(undefined);setBusy(true);
+    setMessage('');setArchive(undefined);setReplayed(undefined);setBusy(true);
     try {
       if(file.size>1024*1024) throw new Error('Максимальный размер файла — 1 МБ.');
       const raw:unknown=JSON.parse(await file.text());
@@ -243,6 +274,11 @@ export function LocalQuoteComparison({context,current}: {context?: InvoiceQuoteC
       {Object.entries(facts(archive)).map(([k,v])=><p key={k}>{k} · {v}</p>)}
       {archive.result.line_items.map(i=><p key={i.code}>{i.label} · {statuses[i.status]} · {money(valued(i))}</p>)}
       <p>Итого к уплате · {money(archive.result.total_payable_rub)}</p>
+      {replayed && <div aria-label="Пересчёт на текущей редакции">
+        <p>Текущая справочная строка ЕТТ · {referenceLabel(replayed)}</p>
+        {replayed.line_items.filter(i=>i.code==='duty').map(i=><p key={i.code}>Пошлина по введённым данным · {statuses[i.status]} · {money(valued(i))}</p>)}
+        <p>Итого к уплате при пересчёте · {money(replayed.total_payable_rub)}</p>
+      </div>}
     </section>}
     {(first||second)&&<div className="overflow-x-auto"><table className="w-full text-left text-sm">
       <thead><tr><th>Исходные данные</th><th>Вариант 1</th><th>Вариант 2</th></tr></thead>

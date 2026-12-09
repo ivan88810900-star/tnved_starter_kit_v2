@@ -2,7 +2,7 @@ import { parseManualDutyPercent } from '../../utils/dutyRate';
 import React from 'react';
 import { initialLocalInputs, LocalQuoteInputs, localQuoteFields, type InvoiceMeasure } from './LocalQuoteInputs';
 import { Calculator } from 'lucide-react';
-import { LocalQuoteComparison, feeBasisLabels, powertrainLabels, type FeeBasis, type VehiclePowertrain, invoiceQuoteProof, saveQuoteFile, type InvoiceQuoteContext, type MeasureSource, type Receipt } from './LocalQuoteComparison';
+import { QuoteTariffReference, LocalQuoteComparison, feeBasisLabels, powertrainLabels, type FeeBasis, type VehiclePowertrain, invoiceQuoteProof, saveQuoteFile, type InvoiceQuoteContext, type MeasureSource, type Receipt } from './LocalQuoteComparison';
 import {
   fetchPaymentQuote,
   type PaymentLineStatus,
@@ -362,6 +362,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
                         {item.reason.trim() ? (
                           <p className="mt-1 text-xs leading-relaxed text-slate-700">{item.reason}</p>
                         ) : null}
+                        {localPreview && item.code === 'duty' && <QuoteTariffReference result={quote}/>}
                         {localPreview && item.code === 'excise' && (quote.sources ?? []).filter(s => s.component === 'beverage_excise').map(s =>
                           <details key="beverage-excise" className="mt-1 text-xs"><summary>Что уточнить по товару</summary>
                             <p>{String(s.next_question)}</p></details>)}
