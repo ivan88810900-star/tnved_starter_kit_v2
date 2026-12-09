@@ -883,6 +883,7 @@ def _child_registration_scheme(supply):
         return "Уточните, выпускается ли изделие серийно или проверяется конкретная партия либо единичное изделие."
 
 
+_CHILD_RUBBER_AMENDMENT = "https://docs.eaeunion.org/upload/iblock/890/kuyd86f0jkcpqu45c9277fmhoeiiu7qt/clcd_02092015_109_doc.pdf#page=5"
 _CHILD_CODE_AMENDMENT = "https://docs.eaeunion.org/upload/iblock/7ac/8p4jiqon0np7a732ticbkor6jdwj5epy/clcd_18052017_54_doc.pdf#page=13"
 
 
@@ -896,15 +897,18 @@ def _child_care_review(code, direction, operation, use, material, supply, age_mo
         limits.append("В действующем тарифном справочнике 3926909707 — цилиндры для производства очковых линз.")
     else:
         limits.append("В принятой группе 40 код 4014900000 означает прочие гигиенические или фармацевтические изделия "
-                      "из вулканизованной резины, кроме твёрдой. В архивной строке для сосок напечатан другой код 4014900001.")
-    checks = [{"key": "import_list", "label": "Привязка к действующему перечню при ввозе", "status": "SOURCE_GAP",
-               "basis": "Поправки № 149 и № 54 изменили коды изделий из пластмасс. Переход резиновой соски с 4014900001 на 4014900000 в перечне для ввоза не подтверждён.",
-               "next_question": "Установите официальную редакцию товарной строки и совпадение изделия на дату ввоза."}]
+                      "из вулканизованной резины, кроме твёрдой. В строке 1 первоначально напечатан 4014900001. Решение № 109 с 02.10.2015 заменило его на «из 4014 90 000 0».")
+    checks = [{"key": "import_list", "label": "Строка 1 перечня при ввозе", "status": "NEEDS_FACTS",
+               "basis": "С 02.10.2015 в строке для детских сосок действует замена на «из 4014 90 000 0» "
+                        "по № 109, приложение 1 п. 4а. Требуется совпадение изделия с описанием строки.",
+               "source_url": _CHILD_RUBBER_AMENDMENT,
+               "next_question": "Сопоставьте дату и направление ввоза, маркировку, назначение и материал изделия."}]
     questions, routes = [], []
     review = {"status": "NEEDS_FACTS", "questions": questions, "routes": routes, "limitations": limits,
               "document_checks": checks, "sources": [
                   {"label": "ТР ТС 007/2011, ст. 1, ст. 4 п. 2, ст. 9 п. 5, ст. 12 п. 2", "url": _TOOTHBRUSH_REGULATION},
                   {"label": "Архивная позиция 1 перечня № 28, физ. с. 1", "url": _TOOTHBRUSH_LIST},
+                  {"label": "Решение Коллегии ЕЭК № 109, приложение 1 п. 4а, физ. с. 5, действует с 02.10.2015", "url": _CHILD_RUBBER_AMENDMENT},
                   {"label": "Решение Коллегии ЕЭК № 54, приложение п. 6, физ. с. 13 (с. 12 приложения)", "url": _CHILD_CODE_AMENDMENT},
                   {"label": "Решение Коллегии ЕЭК № 149, п. 4 подп. в, действует с 22.12.2016", "url": "https://docs.eaeunion.org/documents/305/2605/"},
               ]}
@@ -934,7 +938,12 @@ def _child_care_review(code, direction, operation, use, material, supply, age_mo
         questions.append("Какой возраст пользователя указал изготовитель? Подтвердите детское назначение. "
                          "Отдельного предела до трёх лет для сосок строка и ст. 12 п. 2 не устанавливают.")
     if questions:
+        if operation and operation != "2026-12-09":
+            checks[0]["status"] = "SOURCE_GAP"
+            checks[0]["next_question"] = "Сопоставьте редакцию полного перечня и описание продукции на выбранную дату."
         return review
+    checks[0]["status"] = "SOURCE_CONFIRMED"
+    checks[0]["next_question"] = "Сопоставьте сведения о регистрации и декларации с этой продукцией и поставкой."
     questions.append("Проверьте маркировку на закрытой упаковке: гарантийный срок службы и инструкцию по использованию, "
                      "хранению и гигиеническому уходу. Сверьте материал и протоколы химической и механической безопасности.")
     if use == "soother":
@@ -1024,8 +1033,13 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
             if not _in_scope(code, rule["included"]) or _in_scope(code, rule["excluded"]):
                 continue
             child_position = rule.get("child_list_position")
-            if child_position == 7 and code == "4014900000" and care_use in {"feeding_teat", "soother", "adult", "medical", "used", "custom"}:
-                continue
+            if code == "4014900000" and child_position in {1, 2, 7}:
+                if care_use in {"adult", "medical", "used", "custom"}:
+                    continue
+                if care_use in {"feeding_teat", "soother"} and (child_position != 1 or care_material in {"silicone", "other"}):
+                    continue
+                if child_position == 1 and type(child_care_age_months) is int and child_care_age_months >= 216:
+                    continue
             if code == "9603210000" and child_position == 7:
                 if toothbrush_use in {"adult", "denture", "medical", "used", "custom", "electric"}:
                     continue

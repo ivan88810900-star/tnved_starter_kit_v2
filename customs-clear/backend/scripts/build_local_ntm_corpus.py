@@ -321,8 +321,8 @@ class CorpusBuilder:
 
     def child_goods(self):
         # Only complete, single-form rows bounded by a heading or the end of the physical page.
-        pages = {1: [1], 3: [5, 6], 4: [7, 8, 9], 5: [10, 11], 6: [12], 7: [17],
-                 8: [21, 22, 23], 9: [24, 25, 26, 27], 10: [28, 29], 11: [35], 12: [36], 13: [40, 41]}
+        pages = {1: [1], 2: [3], 3: [5, 6], 4: [7, 8, 9], 5: [10, 11], 6: [12], 7: [17],
+                 8: [21, 22, 23], 9: [24, 25, 26, 27], 10: [28, 29], 11: [35], 12: [36, 37], 13: [40, 41]}
         with pdfplumber.open(self.inputs / "child28.pdf") as pdf:
             for page_no, positions in pages.items():
                 pg = pdf.pages[page_no - 1]
@@ -355,6 +355,107 @@ class CorpusBuilder:
                         raise ValueError((page_no, pos, fields))
                     self.add("child28.pdf", "tr", f"Перечень № 28, поз. {pos}, PDF с. {page_no}" + ("–5" if pos == 9 else ""), desc, expr,
                              documents=types, document_expression=doc, exceptions=note)
+
+    def child_import_code_history(self, path):
+        """Reconstruct the independently sourced date windows for rows 1, 2, 3, 7 and 37."""
+        source_defs = [
+            ("109.pdf", "2015-09-01", "2015-10-02", "481cc81f991481c4e6660cd6797fde611db71e09e350e0110a48fe00eb213faa",
+             "https://docs.eaeunion.org/upload/iblock/890/kuyd86f0jkcpqu45c9277fmhoeiiu7qt/clcd_02092015_109_doc.pdf#page=5"),
+            ("149.zip", "2016-11-15", "2016-12-22", "c492c92bb9d64b9634abcefc1fdfbfc7f736d6d7d079a653cd8b80844477cbb5",
+             "https://docs.eaeunion.org/upload/iblock/c1c/hr8zzkzdr06bz94i2fwtrya09ikrh3o6/clcd_22112016_149_att.zip"),
+            ("54.pdf", "2017-05-16", "2017-06-17", "9b7d4ada012cffad69b3896638054de2ef98c35cb43f3595e3ef7bc1b4654a84",
+             "https://docs.eaeunion.org/upload/iblock/7ac/8p4jiqon0np7a732ticbkor6jdwj5epy/clcd_18052017_54_doc.pdf#page=13"),
+        ]
+        for name, adopted, effect, sha, url in source_defs:
+            if hashlib.sha256((path / name).read_bytes()).hexdigest() != sha:
+                raise ValueError(f"Изменился исходник детского перечня {name}")
+            number = name.split(".")[0]
+            act = f"eec{number}_child_list"
+            title = f"Решение Коллегии ЕЭК № {number} об изменении перечня детской продукции"
+            self.acts[act] = {"title": title, "adopted": adopted}
+            self.editions["child-list-" + name] = {"act_id": act, "label": title, "source_url": url,
+                                                  "sha256": sha, "effective_from": effect}
+
+        # The stored merged annex already contains some later replacements. Do not apply
+        # its printed column backwards through the separately dated primary amendments.
+        positions = {1, 3, 7, 37}
+        source_rows = {}
+        keep = []
+        for row in self.rules:
+            name = row["description"].split(".", 1)[0]
+            if row["edition_id"] in {"child28.pdf", "235-rus.zip"} and name.isascii() and name.isdigit() and int(name) in positions:
+                source_rows[int(name), row["edition_id"]] = row
+            else:
+                keep.append(row)
+        self.rules = keep
+        originals = {i: source_rows[i, "child28.pdf"] for i in positions}
+        adult_brush = source_rows[7, "235-rus.zip"]
+        old, a109, a149, a54 = "child28.pdf", "child-list-109.pdf", "child-list-149.zip", "child-list-54.pdf"
+        day109, day149, day54, day235 = "2015-10-02", "2016-12-22", "2017-06-17", "2020-01-26"
+        pre109, pre149, pre54, pre235 = "2015-10-01", "2016-12-21", "2017-06-16", "2020-01-25"
+        locator109 = "№ 109, приложение 1 п. 4, физ. с. 5–6"
+        locator149 = "№ 149, приложение п. 4"
+        locator54 = "№ 54, приложение п. 6, физ. с. 13"
+        condition = "Слово «из» ограничивает строку указанным видом изделия. Сверьте назначение и характеристики изготовителя, документы конкретной партии и редакцию на дату операции."
+
+        def version(pos, edition, first, last, codes, locator, *, template=None, description=None):
+            ref = template if template is not None else originals[pos]
+            page = {1: "1", 2: "1–2", 3: "2", 7: "4", 37: "12"}[pos]
+            self.add(edition, "tr", f"Перечень № 28, поз. {pos}, PDF с. {page}; {locator}",
+                     description or ref["description"], " ".join("из " + c for c in codes),
+                     documents=ref["document_types"], document_expression=ref["document_expression"],
+                     exceptions=ref["exceptions"], conditions=condition, since=first)
+            record = self.rules[-1]
+            record.update(valid_to=last, child_list_position=pos)
+            if pos == 7:
+                record["child_max_age_years_exclusive"] = 18 if first == day235 else 3
+
+        plastic7, plastic9 = "3926 90 970 7", "3926 90 970 9"
+        rubber_old, rubber_new, rubber_prefix = "4014 90 000 1", "4014 90 000 0", "4014 90 000"
+        plastic0, plastic1, plastic09, plastic_prefix = "3924 90 000 0", "3924 90 000 1", "3924 90 000 9", "3924 90 000"
+        brushes = ["8509 80 000 0", "9603 21 000 0"]
+        for pos, initial, changed, revised in (
+            (1, [rubber_old], [rubber_new], [rubber_new]),
+            (7, [rubber_prefix, plastic09, *brushes], [rubber_new, plastic0, *brushes], [rubber_new, plastic09, *brushes]),
+        ):
+            version(pos, old, None, pre109, initial, "исходные номера до " + locator109)
+            version(pos, a109, day109, pre149, changed, locator109)
+            # №149 explicitly identifies the previous .9709 but does not date its start.
+            version(pos, old, pre149, pre149, [plastic9], locator149 + ", прежний номер накануне замены; начало редакции не установлено")
+            version(pos, a149, day149, pre54, [plastic7, *revised], locator149 + "; " + locator109)
+            version(pos, a54, day54, pre235 if pos == 7 else None, [plastic9, *revised], locator54 + "; " + locator109)
+            if pos == 7:
+                version(7, "235-rus.zip", day235, None, [plastic9, *revised],
+                        "№ 235 п. 2 подп. д; " + locator54 + "; " + locator109, template=adult_brush)
+
+        # Row 3 was fully restated in 2016, including its nine-digit 3924 prefix.
+        others3 = ["9603 29", "9603 30 900 0", "9605 00 000 0", "9615"]
+        version(3, old, None, pre109, [plastic_prefix], "исходный номер до " + locator109)
+        version(3, a109, day109, pre149, [plastic0], locator109)
+        version(3, a149, day149, pre54, [plastic_prefix, plastic7, *others3], locator149 + " подп. д")
+        version(3, a54, day54, None, [plastic_prefix, plastic9, *others3], locator54 + "; " + locator149)
+
+        # The printed row 2 crosses pages; each material has its own TN VED codes.
+        # Keep materials distinct even though all three segments share the printed form.
+        cert = {"document_types": ["сертификат соответствия"], "document_expression": "сертификат соответствия", "exceptions": None}
+        rubber = "2. Изделия санитарно-гигиенические: изделия из резины формовые или неформовые для ухода за детьми"
+        for ed, start, end, code in [(old, None, pre109, "4014 90 000 9"), (a109, day109, None, rubber_new)]:
+            version(2, ed, start, end, [code], locator109 + " подп. б", template=cert, description=rubber)
+        initial = "2. Изделия санитарно-гигиенические: изделия из пластмасс (ванночка, горшок туалетный, стульчик и другие изделия для выполнения туалета) для ухода за детьми"
+        revised = initial.replace(", стульчик", "")
+        same = ["3922 10 000 0", "3922 20 000 0", "3922 90 000 0", "3926 20 000 0", "3926 90 920 0"]
+        for ed, start, end, text, keys, cite in (
+            (old, None, pre109, initial, [plastic1, plastic09], locator109),
+            (a109, day109, pre149, initial, [plastic0], locator109),
+            (a149, day149, None, revised, [plastic1, plastic09], locator149 + " подп. г"),
+        ):
+            version(2, ed, start, end, [*same, *keys], cite, template=cert, description=text)
+        metal = "2. Изделия санитарно-гигиенические: изделия из металла (ванна, тазик и другие изделия для выполнения туалета) для ухода за детьми"
+        version(2, old, None, None, ["7324", "7326", "7615 20 000 0", "7616"], "отдельная строка для металла",
+                template=cert, description=metal)
+        same37 = ["4202", "4203", "6216 00 000 0", "6217"]
+        version(37, old, None, pre109, [*same37, "9113 90 000 0"], "исходный номер до " + locator109)
+        version(37, a109, day109, None, [*same37, "9113 90 000"], locator109 + " подп. д")
 
     def sanitary(self):
         table = max(html_tables((self.inputs / "sanitary.html").read_text()), key=len)
@@ -528,7 +629,7 @@ class CorpusBuilder:
             # Keep the complete printed expression alongside the locally reviewed code.
             self.rules[-1].update(code_expression=row[1], vehicle_kind=kind)
 
-    def build(self, vehicle_sources=None):
+    def build(self, vehicle_sources=None, child_list_sources=None):
         self.conformity()
         self.child_goods()
         self.conformity_amendments()
@@ -540,6 +641,7 @@ class CorpusBuilder:
         self.electrical_sources()
         if vehicle_sources is not None:
             self.vehicle_sources(vehicle_sources)
+        self.child_import_code_history(child_list_sources or self.apparel_sources)
         counts = Counter(rule["family"] for rule in self.rules)
         if len({r["id"] for r in self.rules}) != len(self.rules):
             raise ValueError("Повтор идентификатора правила.")
@@ -569,7 +671,8 @@ if __name__ == "__main__":
     parser.add_argument("--apparel-sources", type=Path, help="Папка с официальными 235-rus.zip и 136-2.zip")
     parser.add_argument("--electrical-sources", type=Path, help="Официальные сканы 28.pdf, 29.pdf и раздел section219.pdf")
     parser.add_argument("--vehicle-sources", type=Path, help="Официальное исходное приложение 77-official-zip.zip")
+    parser.add_argument("--child-list-sources", type=Path, help="Официальные 109.pdf, 149.zip, 54.pdf; по умолчанию --apparel-sources")
     args = parser.parse_args()
-    result = CorpusBuilder(args.sources, args.apparel_sources, args.electrical_sources).build(args.vehicle_sources)
+    result = CorpusBuilder(args.sources, args.apparel_sources, args.electrical_sources).build(args.vehicle_sources, args.child_list_sources)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     print({f["id"]: f["rule_count"] for f in result["families"]}, "unindexed", len(result["unindexed"]))

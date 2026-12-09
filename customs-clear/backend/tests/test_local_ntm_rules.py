@@ -21,7 +21,7 @@ class LocalRuleCorpusTests(unittest.TestCase):
                     self.assertIn("1 года", route["condition"])
                     self.assertIn(question, " ".join(r["questions"]))
                     self.assertEqual({c["key"]: c["status"] for c in r["document_checks"]},
-                                     {"import_list":"SOURCE_GAP", "product_regulation":"SOURCE_CONFIRMED", "consignment":"NEEDS_FACTS"})
+                                     {"import_list":"SOURCE_CONFIRMED", "product_regulation":"SOURCE_CONFIRMED", "consignment":"NEEDS_FACTS"})
                     self.assertIn("4014900001", " ".join(r["limitations"]))
                     self.assertTrue(any(m["family"] == "sanitary" for m in raw["matches"]))
                     self.assertFalse(any("поз. 7," in m["locator"] for m in raw["matches"]))
@@ -73,9 +73,22 @@ class LocalRuleCorpusTests(unittest.TestCase):
         self.assertTrue(all(r["status"] == "CONDITIONAL_SOURCE_MATCH" for r in lines.values()))
         self.assertIn("до 3 лет", matched(new_code, "2020-01-25")[7]["description"])
         self.assertIn("для детей и подростков", lines[7]["description"])
-        for code, rows in [("9615190000", {3}), ("9603210000", {7}), ("4014900001", {1, 7}), ("4014900000", {7})]:
+        for code, rows in [("9615190000", {3}), ("9603210000", {7}), ("4014900001", set()), ("4014900000", {1, 2, 7})]:
             self.assertEqual(set(matched(code, "2026-12-09")), rows)
-        self.assertFalse(matched("4014900000", "2026-12-09", care_use="soother"))
+        self.assertEqual(set(matched("4014900000", "2026-12-09", care_use="soother")), {1})
+        self.assertEqual(set(matched("4014900001", "2015-10-01")), {1, 7})
+        self.assertEqual(set(matched("4014900001", "2015-10-02")), set())
+        self.assertEqual(set(matched("4014900009", "2015-10-01")), {2, 7})
+        self.assertEqual(set(matched("4014900009", "2015-10-02")), set())
+        for day, codes in [("2015-10-01", {7}), ("2015-10-02", {1, 2, 7})]:
+            self.assertEqual(set(matched("4014900000", day)), codes)
+        for day, pos in [("2015-10-01", {2, 3, 7}), ("2015-10-02", set()), ("2016-12-22", {2, 3, 7})]:
+            self.assertEqual(set(matched("3924900009", day)), pos)
+        self.assertFalse(matched("9113900001", "2015-10-01"))
+        self.assertEqual(set(matched("9113900001", "2015-10-02")), {37})
+        self.assertEqual(set(matched("4202129900", "2026-12-09")), {37})
+        for facts in ({"care_use":"medical"}, {"care_use":"adult"}, {"care_use":"feeding_teat","care_material":"silicone"}):
+            self.assertFalse(matched("4014900000", "2026-12-09", **facts))
 
     def test_amended_manual_child_toothbrush_age_supply_and_real_scope(self):
         defaults = dict(direction="import", operation_date="2026-12-09", toothbrush_use="child_manual",
