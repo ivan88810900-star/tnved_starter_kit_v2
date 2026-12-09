@@ -10,7 +10,7 @@ class LocalRuleCorpusTests(unittest.TestCase):
                       care_material="vulcanized_rubber", care_supply="batch", child_care_age_months=4)
         def result(code="4014900000", **facts):
             return evaluate_local_rules(code, **(common | facts))
-        for use, question in (("feeding_teat", "после кипячения"), ("soother", "шайбы")):
+        for use, question in (("feeding_teat", "пятикратного кипячения"), ("soother", "не менее 40 Н")):
             for material in ("vulcanized_rubber", "rubber_latex"):
                 with self.subTest(use=use, material=material):
                     raw = result(care_use=use, care_material=material)

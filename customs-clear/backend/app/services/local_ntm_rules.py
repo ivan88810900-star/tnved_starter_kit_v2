@@ -903,7 +903,7 @@ def _child_care_review(code, direction, operation, use, material, supply, age_mo
               "document_checks": checks, "sources": [
                   {"label": "ТР ТС 007/2011, ст. 1, ст. 4 п. 2, ст. 9 п. 5, ст. 12 п. 2", "url": _TOOTHBRUSH_REGULATION},
                   {"label": "Архивная позиция 1 перечня № 28, физ. с. 1", "url": _TOOTHBRUSH_LIST},
-                  {"label": "Решение Коллегии ЕЭК № 149, изменение графы кода, п. 4 подп. в", "url": "https://docs.eaeunion.org/documents/305/2605/"},
+                  {"label": "Решение Коллегии ЕЭК № 149, п. 4 подп. в, действует с 22.12.2016", "url": "https://docs.eaeunion.org/documents/305/2605/"},
               ]}
     if optical:
         questions.append("По маркировке и конструкции уточните товар и выберите соответствующую позицию. "
@@ -926,9 +926,9 @@ def _child_care_review(code, direction, operation, use, material, supply, age_mo
     questions.append("Проверьте маркировку на закрытой упаковке: гарантийный срок службы и инструкцию по использованию, "
                      "хранению и гигиеническому уходу. Сверьте материал и протоколы химической и механической безопасности.")
     if use == "soother":
-        questions.append("Проверьте наличие шайбы (щитка) и результат испытания соединения кольца с баллончиком пустышки.")
+        questions.append("Проверьте наличие шайбы (щитка) и прочность соединения кольца с баллончиком пустышки: не менее 40 Н.")
     else:
-        questions.append("Проверьте гладкость наружной и внутренней поверхностей молочной соски и их состояние после кипячения.")
+        questions.append("Проверьте гладкость и отсутствие швов на обеих поверхностях молочной соски. После пятикратного кипячения поверхности не должны слипаться.")
     routes.append({"rule_id": "child-rubber-teat-product", "label": "По виду изделия: государственная регистрация, затем декларация",
                    "condition": _child_registration_scheme(supply), "locator": "ТР ТС 007/2011, ст. 12 п. 2, физ. с. 17–19",
                    "source_url": _TOOTHBRUSH_REGULATION})
