@@ -521,7 +521,19 @@ MAX_CLARIFICATION = 250
 _USE_RECORD = "tariff.local-invoice-purpose.v1:"
 
 
-def _stored_detail(text, purpose):
+_SELECTION_RECORD = "tariff.local-invoice-choice.v2:"
+
+
+def _stored_detail(text, purpose, source=None, previous=None):
+    if source or previous:
+        metadata = {"clarification": text}
+        if purpose:
+            metadata["intended_use"] = purpose
+        if source:
+            metadata["selection_source"] = source
+        if previous:
+            metadata["previous_selection"] = previous
+        return (_SELECTION_RECORD + json.dumps(metadata, ensure_ascii=False)).ljust(MAX_CLARIFICATION + 1)
     if not purpose:
         return text
     # Plain free text accepted by every historical invoice API is at most
@@ -533,7 +545,9 @@ def _stored_detail(text, purpose):
 def _read_detail(row):
     item = dict(row)
     text = item["clarification"]
-    if len(text) > MAX_CLARIFICATION and text.startswith(_USE_RECORD):
+    if len(text) > MAX_CLARIFICATION and text.startswith(_SELECTION_RECORD):
+        item.update(json.loads(text[len(_SELECTION_RECORD):]))
+    elif len(text) > MAX_CLARIFICATION and text.startswith(_USE_RECORD):
         item["clarification"], item["intended_use"] = json.loads(text[len(_USE_RECORD):])
     return item
 
@@ -609,10 +623,15 @@ class PilotDrafts:
                 return row
         raise HTTPException(404, "Строка инвойса не найдена.")
 
-    def choose(self, owner: str, draft_id: str, number: int, code: str | None, clarification: str, intended_use=None) -> dict:
+    def choose(self, owner: str, draft_id: str, number: int, code: str | None, clarification: str, intended_use=None, *, source=None, previous=None, expected=None) -> dict:
         with self._write(owner, draft_id) as db:
+            if expected is not None:
+                saved = db.execute("SELECT selected_code,clarification FROM draft_lines WHERE owner=? AND draft_id=? AND line=?",
+                                   (owner, draft_id, number)).fetchone()
+                if saved and saved != expected:
+                    raise HTTPException(409, "Выбор строки уже изменился. Откройте инвойс ещё раз.")
             changed = db.execute("""UPDATE draft_lines SET selected_code=?,clarification=?
-                                    WHERE owner=? AND draft_id=? AND line=?""", (code, _stored_detail(clarification, intended_use), owner, draft_id, number))
+                                    WHERE owner=? AND draft_id=? AND line=?""", (code, _stored_detail(clarification, intended_use, source, previous), owner, draft_id, number))
             if not changed.rowcount:
                 raise HTTPException(404, "Строка инвойса не найдена.")
         return self.read(owner, draft_id)

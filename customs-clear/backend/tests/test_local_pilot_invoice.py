@@ -32,6 +32,9 @@ class SmallCatalog:
         hits = [r for r in self.rows if term in " ".join(r["path"]).casefold()]
         return {"results": hits, "total": len(hits), "limit": limit, "has_more": False}
 
+    def lookup(self, code):
+        return next((row for row in self.rows if row["code"] == code), None)
+
     def has_children(self, code):
         return code == "9401000000"
 
@@ -191,6 +194,39 @@ class LocalInvoiceTests(unittest.TestCase):
         self.assertEqual(first[-3:], ("1.2500", "9.901", "EUR"))
         self.assertEqual(second[-3:], ("0", None, "USD"))
         self.assertEqual([first[0], second[0]], [r[0] for r in source_rows])
+
+    def test_restored_withdrawn_choice_is_read_only_and_blocked_in_all_current_paths(self):
+        login_declarant(self.client)
+        prototype = self.client.post(self.base, json={"description":"Стулья"}).json()
+        url = self.base + "/" + prototype["draft_id"]
+        line = url + "/lines/1"
+        code = "9401000001"
+        self.client.put(line + "/choice", json={"code":code, "clarification":"деревянный"}).raise_for_status()
+        quote = {"inputs":{"hs_code":code, "customs_value":500, "duty_rate":0.05}, "measure_source":"unused"}
+        prior = self.client.post(line + "/quote-binding", json=quote).json()
+        with patch.object(SmallCatalog, "rows", [r for r in SmallCatalog.rows if r["code"] != code]):
+            visible = self.client.get(url).json()["lines"][0]
+            self.assertIsNone(visible["selected_code"])
+            self.assertEqual(visible["clarification"], "деревянный")
+            self.assertEqual(visible["edition_review"]["previous_code"], code)
+            self.assertIsNone(visible["edition_review"]["previous_source"])
+            for reply in (self.client.post(line+"/candidates",json={}).json(),
+                          self.client.post(url+"/candidates").json()["lines"][0]):
+                self.assertIsNone(reply["selected_code"])
+                self.assertEqual(reply["edition_review"]["previous_code"],code)
+            self.assertEqual(self.client.get(line+"/handoff",params={"code":code}).status_code,409)
+            self.assertEqual(self.client.post(line+"/quote-binding",json={**quote,"proof":prior["proof"]}).status_code,409)
+            sheet = load_workbook(io.BytesIO(self.client.get(url+"/export.xlsx").content),read_only=True)
+            self.addCleanup(sheet.close)
+            header, item = sheet.active.values
+            self.assertIsNone(item[header.index("Подтвержденный код")])
+            self.assertEqual(item[header.index("Предыдущий код")],code)
+            self.assertEqual(item[header.index("Состояние")],"Требуется повторный выбор в текущей редакции")
+            self.assertEqual(self.client.put(line+"/choice",json={"code":code}).status_code,422)
+        # Viewing and exporting in another edition left the historical choice
+        # intact, including the exact proof for the original manual receipt.
+        self.assertEqual(self.client.get(url).json()["lines"][0]["selected_code"],code)
+        self.assertEqual(self.client.post(line+"/quote-binding",json={**quote,"proof":prior["proof"]}).json(),prior)
 
     def test_ambiguous_source_headers_and_formula_amounts_stay_unknown(self):
         from app.services.local_pilot_invoice import invoice_source_fields

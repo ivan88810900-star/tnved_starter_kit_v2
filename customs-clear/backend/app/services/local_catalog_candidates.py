@@ -446,6 +446,7 @@ class CatalogCandidateIndex:
 
     def __init__(self, rows, positive_label):
         self.rows = []
+        self.terminal_children = defaultdict(list)
         self.titles = defaultdict(list)
         self.sources = {}
         self.food_notes_source = None
@@ -557,10 +558,40 @@ class CatalogCandidateIndex:
                 index.note_sources[question] = (original["url"] + f"#page={page}", title)
         siblings = defaultdict(list)
         for code, label, _, _, _, _, parent_id, child_count in records:
+            if parent_id.isdigit():
+                index.terminal_children[parent_id].append(code)
             if child_count == 2:
                 siblings[parent_id].append((code, label))
         index.index_intended_use(siblings.values())
         return index
+
+    def split_candidates(self, former_code, former_source, description):
+        """Narrow to current children of the selected article, never by number alone."""
+        # A heading code padded with zeroes can be the full code of a former
+        # leaf. Use only actual, direct children of the longest matching parent.
+        unpadded = len(former_code.rstrip("0"))
+        codes = next((self.terminal_children[former_code[:size]]
+                      for size in range(9, max(4, unpadded) - 1, -1)
+                      if former_code[:size] in self.terminal_children), None)
+        if not codes:
+            return []
+        rows = [self.by_code[c] for c in codes]
+        if len(rows) < 2:
+            return []
+        parent = rows[0]["path"][:-1]
+        if not parent or any(r["path"][:-1] != parent for r in rows):
+            return []
+        if former_source:
+            former = former_source["path"]
+            if [_normalize_title(s) for s in parent] != [_normalize_title(s) for s in former]:
+                return []
+        else:
+            # Old drafts without a source can offer a question on the current
+            # edition only if the original description names this exact product.
+            title = _specific_title(self.positive_label(parent[-1]))
+            if not title or _normalize_title(description) not in {title, _normalize_title(parent[-1])}:
+                return []
+        return rows
 
     def index_intended_use(self, siblings):
         """Only complementary terminal children of the same physical parent qualify."""

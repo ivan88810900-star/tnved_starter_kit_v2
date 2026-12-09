@@ -299,6 +299,19 @@ class CatalogCandidatesTests(unittest.TestCase):
         self.assertFalse(limited)
         self.assertIn("ремнем → ремень", results[0]["evidence"])
 
+    def test_edition_split_requires_physical_parent_and_either_saved_path_or_exact_subject(self):
+        parent = ["Группа", "Полотна промышленные:"]
+        children = [("1234567891", "для упаковки"), ("1234567899", "прочие")]
+        index = CatalogCandidateIndex([(c, label, [*parent, label]) for c, label in children], _positive_label)
+        index.terminal_children["123456789"] = [c for c, _ in children]
+        found = index.split_candidates("1234567890", {"path": ["Группа", "Полотна промышленные"]}, "Сырьё")
+        self.assertEqual([r["code"] for r in found], [c for c, _ in children])
+        self.assertEqual(index.split_candidates("1234567890", None, "полотна промышленные"), found)
+        self.assertFalse(index.split_candidates("1234567890", None, "части для полотна"))
+        self.assertFalse(index.split_candidates("1234567890", {"path":["Группа", "Другая позиция"]}, "полотна промышленные"))
+        self.assertFalse(index.split_candidates("1234567880", None, "полотна промышленные"))
+        self.assertFalse(index.split_candidates("1234567892", None, "полотна промышленные"))
+
     def test_grape_juice_requires_measured_alcohol_and_net_mass_value(self):
         heading = ["Группа", "Соки", "виноградный сок:", "с числом Брикса не более 30:"]
         paths = [("2009617771", heading + ["стоимостью, не превышающей 18 евро за 100 кг нетто-массы"]),

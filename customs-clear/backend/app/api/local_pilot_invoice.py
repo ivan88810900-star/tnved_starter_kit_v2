@@ -15,13 +15,13 @@ from openpyxl import Workbook
 from pydantic import BaseModel, Field, StringConstraints
 
 from .auth import SECRET_KEY
-from ..local_pilot_payments import LocalQuoteRequest, pilot_catalog_reader
+from ..local_pilot_payments import LocalQuoteRequest, catalog_code_issue, pilot_catalog_reader
 from ..security import require_authenticated_user
 from ..services.declaration_draft_service import normalize_declaration_line
 from ..services.extractor import extract_invoice_and_packing_from_files
 from ..services.local_catalog_candidates import CatalogCandidateIndex, _FOOD_PREPARATION, read_label_text
 from ..services.tnved_recovery_store import TnvedRecoveryStore
-from ..services.local_pilot_invoice import MAX_CLARIFICATION, PRODUCT_QUESTIONS, _positive_label, PilotDrafts, find_candidates, invoice_source_fields, narrow_candidates
+from ..services.local_pilot_invoice import MAX_CLARIFICATION, PRODUCT_QUESTIONS, _positive_label, _stored_detail, PilotDrafts, find_candidates, invoice_source_fields, narrow_candidates
 
 
 class TextLine(BaseModel):
@@ -118,13 +118,42 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
         response.headers["Cache-Control"] = "private, no-store"
         return drafts.saved(owner, offset, limit)
 
+    def present_line(store, item):
+        code = item["selected_code"]
+        if not code:
+            return item
+        try:
+            missing = catalog_code_issue(store, code) is not None
+        except HTTPException as error:
+            if error.status_code != 404:
+                raise
+            missing = True
+        source = item.get("selection_source")
+        if not missing and (not source or source["path"] == store.lookup(code)["path"]):
+            return item
+        return {**item, "selected_code": None, "edition_review": {
+            "previous_code": code, "previous_source": source,
+            "reason": "Код отсутствует среди конечных позиций текущего справочника." if missing else
+                      "Путь или наименование выбранной позиции изменились в текущем справочнике."}}
+
+    def present_draft(draft):
+        if not any(item["selected_code"] for item in draft["lines"]):
+            return draft
+        with pilot_catalog_reader(catalog, check_snapshot) as store:
+            return {**draft, "lines": [present_line(store, item) for item in draft["lines"]]}
+
     @router.get("/{draft_id}")
-    def restore(draft_id: str, owner: str = owner_dep):
-        return drafts.read(owner, draft_id)
+    def restore(draft_id: str, response: Response, owner: str = owner_dep):
+        response.headers["Cache-Control"] = "private, no-store"
+        return present_draft(drafts.read(owner, draft_id))
 
     def checked_line(owner, draft_id, line, code):
         item = drafts.line(owner, draft_id, line)
-        if item["selected_code"] != code:
+        with pilot_catalog_reader(catalog, check_snapshot) as store:
+            current = present_line(store, item)
+        if current.get("edition_review"):
+            raise HTTPException(409, "Редакция справочника изменилась. Подтвердите действующий код в инвойсе.")
+        if current["selected_code"] != code:
             raise HTTPException(409, "Выбор кода для этой строки отсутствует или изменился. Откройте инвойс ещё раз.")
         return item, _proof(["tariff.invoice.line.v1", owner, draft_id, line, item])
 
@@ -163,7 +192,7 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
 
     @router.get("/{draft_id}/export.xlsx")
     def export(draft_id: str, owner: str = owner_dep):
-        draft = drafts.read(owner, draft_id)
+        draft = present_draft(drafts.read(owner, draft_id))
         book = Workbook()
         sheet = book.active
         sheet.title = "Инвойс"
@@ -175,10 +204,16 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
         with_money = any(row[key] is not None for row in draft["lines"] for key in money_keys)
         if with_money:
             headers += ["Цена за единицу", "Сумма строки", "Валюта"]
+        with_previous = any(line.get("edition_review") or line.get("previous_selection") for line in draft["lines"])
+        if with_previous:
+            headers += ["Предыдущий код", "Источник предыдущего кода"]
         sheet.append(headers)
         for item in draft["lines"]:
             row = [item["description"], item["quantity"], item["unit"], item["selected_code"],
                    item["clarification"], "Выбран" if item["selected_code"] else "Ожидает выбора"]
+            pending = item.get("edition_review")
+            if pending:
+                row[5] = "Требуется повторный выбор в текущей редакции"
             if with_purpose:
                 purpose = item.get("intended_use") or {}
                 labels = {"listed": "Подтверждено указанное назначение", "other": "Подтверждено другое назначение",
@@ -186,6 +221,10 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
                 row += [purpose.get("source_label"), labels.get(purpose.get("decision"))]
             if with_money:
                 row.extend(item[key] for key in money_keys)
+            if with_previous:
+                previous = pending or item.get("previous_selection") or {}
+                source = previous.get("previous_source")
+                row += [previous.get("previous_code"), f"{source['url']}#page={source['page']}" if source else None]
             sheet.append(row)
             for cell in sheet[sheet.max_row]:
                 if isinstance(cell.value, str):
@@ -203,7 +242,15 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
 
     def evaluate(store, item, body, owner, draft_id):
         index = accepted_index(store)
-        matches, limited, notice = find_candidates(store, item["description"], body.clarification, index)
+        current = present_line(store, item)
+        previous = current.get("edition_review") or (current.get("previous_selection") if not current["selected_code"] else None)
+        split = index.split_candidates(previous["previous_code"], previous.get("previous_source"), item["description"]) if index and previous else []
+        if split:
+            matches = index.require_intended_use([{**row, "needs_branch": True} for row in split],
+                                                 item["description"], body.clarification)
+            limited, notice = False, None
+        else:
+            matches, limited, notice = find_candidates(store, item["description"], body.clarification, index)
         scope = _proof(["tariff.invoice.intended-use.v1", owner, draft_id, item["line"], item["description"], body.clarification])
         candidates, question = narrow_candidates(matches, body.answers, purpose_scope=scope)
         # A broad, verbatim label can have more than 40 paths. Render only the
@@ -221,7 +268,7 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
         if index and notice in index.note_sources:
             notes, note_label = index.note_sources[notice]
         return {"chapter_notes_label": note_label, "candidates": page, "chapter_notes_url": notes, "question": question, "limited": limited or len(candidates) > page_size,
-                "selected_code": item["selected_code"], "product_question": notice if notice in PRODUCT_QUESTIONS else None,
+                "selected_code": current["selected_code"], "edition_review": current.get("edition_review"), "product_question": notice if notice in PRODUCT_QUESTIONS else None,
                 "notice": None if notice in PRODUCT_QUESTIONS else notice}
 
     @router.post("/{draft_id}/candidates")
@@ -243,7 +290,11 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
 
     @router.put("/{draft_id}/lines/{line}/choice")
     def choose(draft_id: str, line: int, body: ExplicitChoice, owner: str = owner_dep):
-        suggestions = inspect_line(draft_id, line, owner, body)
+        item = drafts.line(owner, draft_id, line)
+        with pilot_catalog_reader(catalog, check_snapshot) as store:
+            suggestions = evaluate(store, item, body, owner, draft_id)
+        previous = suggestions.get("edition_review") or item.get("previous_selection")
+        source = None
         if body.code is None:
             question = suggestions.get("question") or {}
             if question.get("kind") != "unresolved_use":
@@ -254,6 +305,12 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
             if selected is None:
                 raise HTTPException(422, "Выберите конечный код из кандидатов этой строки.")
             purpose = selected.get("intended_use")
-        return drafts.choose(owner, draft_id, line, body.code, body.clarification, purpose)
+            if selected.get("source"):
+                source = {**selected["source"], "path": selected["path"]}
+        previous = {k: previous[k] for k in ("previous_code", "previous_source")} if previous else None
+        expected = (item["selected_code"], _stored_detail(item["clarification"], item.get("intended_use"),
+                                                           item.get("selection_source"), item.get("previous_selection")))
+        return present_draft(drafts.choose(owner, draft_id, line, body.code, body.clarification, purpose,
+                                          source=source, previous=previous, expected=expected))
 
     return router

@@ -7,7 +7,8 @@ import { loginCompleted, logoutCompleted, openLoginDialog } from '../components/
 type IntendedUse = { decision: 'listed' | 'other' | 'unknown'; source_label: string };
 const purposeText = {listed: 'Подтверждено указанное назначение', other: 'Подтверждено другое назначение', unknown: 'Назначение не установлено'};
 
-type Line = { unit_price?: string | null; line_total?: string | null; currency?: string | null; intended_use?: IntendedUse; clarification?: string; line: number; description: string; quantity?: number | null; unit?: string | null; selected_code: string | null };
+type PreviousSelection = { previous_code: string; previous_source?: { url: string; page: number } | null; reason?: string };
+type Line = { edition_review?: PreviousSelection; previous_selection?: PreviousSelection; unit_price?: string | null; line_total?: string | null; currency?: string | null; intended_use?: IntendedUse; clarification?: string; line: number; description: string; quantity?: number | null; unit?: string | null; selected_code: string | null };
 type Draft = { draft_id: string; lines: Line[] };
 type SavedPage = { items: { draft_id: string; first_description: string; line_count: number }[]; next_offset: number | null };
 type Match = { code: string; label: string; path: string[]; evidence?: string[]; selectable?: boolean;
@@ -28,6 +29,7 @@ function InvoiceLine({ draftId, item, preview, onSaved }: { draftId: string; ite
   const [answers, setAnswers] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const previous = item.edition_review ?? item.previous_selection;
   const path = '/local-invoice/drafts/' + draftId + '/lines/' + item.line;
 
   useEffect(() => {
@@ -77,6 +79,13 @@ function InvoiceLine({ draftId, item, preview, onSaved }: { draftId: string; ite
         <dt>Валюта</dt><dd>{item.currency ?? 'Не указана'}</dd>
       </dl>
     </details>}
+    {previous && <p className="text-sm">
+      Предыдущий код · {previous.previous_code}. {item.edition_review && <>{item.edition_review.reason} Подтвердите новый выбор по документам. </>}
+      {previous.previous_source?.url.startsWith('https://eec.eaeunion.org/') && <a className="underline"
+        href={previous.previous_source.url + '#page=' + previous.previous_source.page} target="_blank" rel="noreferrer">
+        Предыдущая редакция ЕЭК · стр. {previous.previous_source.page}
+      </a>}
+    </p>}
     {item.selected_code ? <div className="space-y-1">
       <p>Выбранный код · <Link className="underline" aria-label={item.selected_code} title="Ставка и требования"
         to={'/tnved?code=' + item.selected_code} state={{ invoiceSelection: { draftId, line: item.line } }}>
