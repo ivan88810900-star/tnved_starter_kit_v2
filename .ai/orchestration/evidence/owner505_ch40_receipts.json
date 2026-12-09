@@ -1,0 +1,62 @@
+{
+  "mode": "OWNER_REQUEST_MANUAL",
+  "lease_generation": 505,
+  "base": "00b76fde1347569283a875bcd4deb94e7494aebe",
+  "product": "d07a1c350dddd95abdd5a491d5de0d2f4a719770",
+  "tree": "4efffe2e21295f3230d52d0dfa4a8ce92c06947b",
+  "browser": "154.0.8037.97",
+  "frontend_js": "3ad20ac6c82e5967e974d3b4db307afb00d708af952c2770c6faea1d18ce2da4",
+  "source_pdfs": {
+    "archive": "e93095d798b00ce4d98abd6e977c028259bfca2cc2386d53e4c20547cf57a1f5",
+    "current": "57bced8470cc8bbd88d79038374015bdba68c35d5592166002c5ac9115eddbb1"
+  },
+  "manual_rub": 750,
+  "tariff_percent": 5,
+  "duty_manual_percent": 7.5,
+  "total_payable": null,
+  "legacy_missing_source_readonly": true,
+  "tampered_amount_readonly": true,
+  "hygiene_positive": 2,
+  "hygiene_controls": 4,
+  "product_tests": 164,
+  "skipped": 6,
+  "ci": 48303470993,
+  "files": {
+    "app/migration-stage-old.json": "da0508edb631b7c259d67cfc51af419cb4b72c8772e9a5aa2adbf69386395395",
+    "app/migration-stage-current.json": "6b6ef34710274c51be70986ae6d36519611cadb2bd23224ce8b712c78a0e5ff1",
+    "app/followup-stage-current.json": "5227d0b54cb283ee5d897fe0bd58248b2b3d163df32f5e056e13a26617ab72ce",
+    "old-browser.json": "25bc03ddf2e6bf56a54c547b2b5a1724204490549bed4dd955993125b368bd34",
+    "current-browser.json": "00a59286ca00dee995d9063d6845a00dd784402dbb8aed7d028e9f9eb682ad5b",
+    "hygiene.json": "24418c32aaec0f8e99702fa8bc2ac5d7066e7f94a259523b6c27c701cea5ac72",
+    "before-question.json": "29b1dced676165c22d92609b8c26235a58eb41f01e9cc0a6bb8535c5592c193e",
+    "fixed-browser.json": "05bfe9526121a63c888201bb9d9dda14f12f94775c6e46c96041fb33f70283b7",
+    "old-receipt.json": "c9b5c47fe3cd6502136be700d09066399861e0f12d20ddbef2af797ec5c7f96d",
+    "current-receipt.json": "38a17177f21d1182a51564154de35f8c73c0504df1eb13c1151be8e00a01a67c",
+    "qualified-invoice.xlsx": "efb6961f0cb85896454fbc9e8c1304999d35dfa779e905f2c86966e2d753cb35",
+    "archived-and-current.png": "6feb9a6c643b10d4f694c0f6d86963e48b3bb72ead6671263f2162673efa561f",
+    "bath.png": "6623325a93a967d90ee3d6d0d6b19beaf2f8387f49fad1d50c16486daab7c554",
+    "potty.png": "226dae0da9c02a2d16c30c58377567e5ca54104e33e8f89e04990a3c92b34a5a",
+    "REPORT_RU.md": "f67d6342b10239b7f84c641f7d4c2e8c42b049ed85ad66d13a1b931abc14f31f"
+  },
+  "previous_checkpoint": "8270bc70d0cd74e487043fb72a57d206b07c6ee0",
+  "acquire": "e5600db291c27acb9eae77b9f1f81ab5fc78175d",
+  "next": "Закрыть технический контроль повторного запуска и отката архивной главы 40 на отдельной непустой SQLite из набора r504/ett. Использовать принятые доказательства браузера r505-manual.",
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7551278854",
+  "review_worker": {
+    "id": "/root/ntm",
+    "branch": "agent/mac-review-receipts-505",
+    "files": {
+      "CHECK_RU.md": "21c9608e263fae2b9b34873a220fbeb70c94b7b72f3d0092e39e55ff155fbcd3",
+      "review.py": "c916602d625e28aed61d02bcde9ac4e85bb344f14365258d62a8efe859a1051b",
+      "amendments.json": "0218ff070526630c36d263bf852cc83a01dedc269ea1b038d3c5f95bd5596d99",
+      "MANIFEST.json": "371cd92bd8952b5777b91d5427707f03067798689024f9685e7a226ef96054a6",
+      "check-editions.py": "0d976d5ea96f0286698f4f1df93f7bb6b9322b95806fd70efbc1d48183379b56",
+      "review.json": "784b352eedb0333fa0e111d2927afde8bd8b004c9a8ed92d2d4e90449b97326a"
+    }
+  },
+  "manifest": {
+    "manifest": "c5c1c9ed769da953cc9e1c9aa53d14de37b66fde98ba1c9c5ecd49fe6a35bd74",
+    "file_count": 57,
+    "summary": "b695091c104fdc1b20374295dd090e3262c8fee870d1bc59f6ff3a370d775e66"
+  }
+}
