@@ -47,6 +47,11 @@ class LocalRuleCorpusTests(unittest.TestCase):
         row, = [m for m in historical["matches"] if "поз. 7," in m["locator"] and m["family"] == "tr"]
         self.assertIn("до 3 лет", row["description"])
         self.assertEqual(row["valid_to"], "2020-01-25")
+        for age in (3, 5, 17):
+            historical = review(operation_date="2020-01-25", toothbrush_age_years=age)
+            self.assertFalse(any("поз. 7," in m["locator"] and m["family"] == "tr" for m in historical["matches"]))
+        current = review(operation_date="2020-01-26", toothbrush_age_years=5)
+        self.assertTrue(any("поз. 7," in m["locator"] and m["family"] == "tr" for m in current["matches"]))
         self.assertIsNone(review("9603293000")["toothbrush_review"])
         self.assertIsNone(review("8509800000")["toothbrush_review"])
 

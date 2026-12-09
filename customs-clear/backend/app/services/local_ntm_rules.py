@@ -944,10 +944,12 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
         for rule in data["rules"]:
             if not _in_scope(code, rule["included"]) or _in_scope(code, rule["excluded"]):
                 continue
-            if (code == "9603210000" and "поз. 7," in rule["locator"] and rule["family"] == "tr"
-                    and (toothbrush_use in {"adult", "denture", "medical", "used", "custom", "electric"}
-                         or (isinstance(toothbrush_age_years, int) and toothbrush_age_years >= 18))):
-                continue
+            if code == "9603210000" and "поз. 7," in rule["locator"] and rule["family"] == "tr":
+                if toothbrush_use in {"adult", "denture", "medical", "used", "custom", "electric"}:
+                    continue
+                age_limit = 3 if rule["edition_id"] == "child28.pdf" else 18
+                if isinstance(toothbrush_age_years, int) and toothbrush_age_years >= age_limit:
+                    continue
             if not _curtain_row_agrees(code, rule, textile_use, textile_stage):
                 continue
             if code == "2105001000" and dairy_form == "fruit_ice" and rule["family"] == "vet" and rule["code_expression"] == "из 2105 00":
