@@ -1,0 +1,171 @@
+{
+  "cycle": 501,
+  "native_turn_id": "01a25a11-0562-7790-bbaa-c5f2389b47ee",
+  "automation_id": "tariff",
+  "check_in": "2026-12-09T09:09:54.652Z",
+  "trigger_subtype": "UNKNOWN",
+  "product": "2bdea0ac5bc21aa13c9a7325108eeab925eaa9e4",
+  "tree": "03859ac75c236ef18006cf57fe4e097826463555",
+  "parent_product": "436b84eeac60637ff9f73bdc598a4cd541790a0e",
+  "acquire": "e5bbe59c798ab80bba30700bd34f70f98fd28595",
+  "prior_checkpoint": "3108c5ffe6a179f40d0874125a60806e6dacfd20",
+  "workers": [
+    {
+      "id": "/root/ett",
+      "branch": "agent/mac-ett-edition-rehearsal-501",
+      "task": "Смена редакции на изолированной копии и независимый контроль двух ручных расчётов",
+      "output": "evidence/2026-12-09-parallel/r501/ett",
+      "product_contribution": "dedicated edition rehearsal and independent runtime observations"
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-ntm-beverage-license-501",
+      "task": "Локальные официальные основания и пробелы по российским лицензиям, маркировке и акцизу напитков",
+      "output": "evidence/2026-12-09-parallel/r501/ntm",
+      "product_contribution": "ecc8a13ddf1f7ced29ca0995e54592676b7a5029"
+    },
+    {
+      "id": "/root/invoice",
+      "branch": "agent/mac-invoice-document-bases-501",
+      "task": "Две расчётные квитанции из инвойса, различие единиц, проверка документов и уточнений по источнику",
+      "output": "evidence/2026-12-09-parallel/r501/invoice",
+      "product_contribution": "1f274f83d80697ae23c949439afd8cd31272f540"
+    }
+  ],
+  "ci": {
+    "id": 48273725058,
+    "head": "2bdea0ac5bc21aa13c9a7325108eeab925eaa9e4",
+    "url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/48273725058",
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "id": 148197917956,
+        "name": "offline-safety",
+        "conclusion": "success"
+      },
+      {
+        "id": 148197918461,
+        "name": "payment-regression",
+        "conclusion": "success"
+      }
+    ],
+    "tests": [
+      "612 passed, 2 warnings, 229 subtests passed in 24.25s",
+      "73 passed, 1 warning, 278 subtests passed in 4.01s"
+    ]
+  },
+  "qa": {
+    "ci": {
+      "id": 48273725058,
+      "head": "2bdea0ac5bc21aa13c9a7325108eeab925eaa9e4",
+      "url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/48273725058",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 148197917956,
+          "name": "offline-safety",
+          "conclusion": "success"
+        },
+        {
+          "id": 148197918461,
+          "name": "payment-regression",
+          "conclusion": "success"
+        }
+      ],
+      "tests": [
+        "612 passed, 2 warnings, 229 subtests passed in 24.25s",
+        "73 passed, 1 warning, 278 subtests passed in 4.01s"
+      ]
+    },
+    "local_tests": {
+      "run": 156,
+      "passed": 150,
+      "skipped": 6
+    },
+    "ports": [
+      18016,
+      18017
+    ],
+    "assets": {
+      "index.html": "d0bd6ff39ceba74b9bdf9291e814954ba73bc8fea621e501072bfa5ba22a5f0b",
+      "assets/index-BXbDc6CR.js": "72dd5c825005d721b9f4d9f56ed25fe25eb81bd6b1fefb72f834f9cddbc478b5",
+      "assets/index-Bz8ER0wb.css": "36fa18249133672a500f53f4b47ecee2991257458d7ab9486771288519961c3d"
+    },
+    "active_manifest": "6aea69429396a3f764993dd9c825fe869bff7bccc909abf9de33d91e5d82d411",
+    "historical_18_manifest": "2800bb0284afce7b1ae73c7326fd906fa1f9c8978ea1eabfe6b505a22668e89d",
+    "edition18_rows": 29,
+    "edition18_reads": 93,
+    "edition18_replay_identical_outputs": 8,
+    "incompatible_25": {
+      "case": "historical25",
+      "started": false,
+      "http_requests": 0,
+      "error_type": "ValueError",
+      "error": "Коды ЕТТ главы 25 расходятся со справочником: вне справочника 1, без ставки 2",
+      "guard_frames": [
+        {
+          "file": "edition_probe.py",
+          "line": 8,
+          "function": "<module>"
+        },
+        {
+          "file": "local_pilot.py",
+          "line": 127,
+          "function": "create_app"
+        },
+        {
+          "file": "local_pilot.py",
+          "line": 98,
+          "function": "verify_reviewed_chapter"
+        }
+      ]
+    },
+    "invoice_receipts": 2,
+    "xlsx_original_money_fields": 6,
+    "docs_reviewed_states_chrome": 8,
+    "docs_conditions": 26,
+    "source_collections": 16,
+    "manual_amounts_rub": [
+      112,
+      911.25
+    ],
+    "confirmed_payable": null,
+    "independent_browser_head": "f34c38552262a08baa6f7eedee2f42e281d6efc4",
+    "final_independent_edition_and_http": "2bdea0ac5bc21aa13c9a7325108eeab925eaa9e4",
+    "confirmed_legal_rates": 0
+  },
+  "local_kit": {
+    "path": "evidence/2026-12-09-parallel/r501/MANIFEST.json",
+    "sha256": "9e1d51acb8a73d40b263d19b412b6853309ded21cf23640d7d427020d3d04d9f",
+    "files": 148,
+    "compact_sha256": "f73fcd4e4c9d00f9c815175e65c62cd4d541b9fb2730785236a8ab2125aeec14"
+  },
+  "coverage": {
+    "catalog_codes": 13294,
+    "active_codes": 13294,
+    "active_chapters": 96,
+    "added": 0,
+    "added_by_chapter": {},
+    "remaining": 0,
+    "remaining_chapters": 0,
+    "remaining_by_chapter": {},
+    "next_chapters": [],
+    "next_rows": 0,
+    "admitted": 0,
+    "active_codes_sha256": "881cb999b4f96a51fd22016afb5a2eab3d58339d8bcf0db236963cf674df60a3"
+  },
+  "preserved_staging_sha256": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+  "preserved_read_only_sql_sha256": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def",
+  "next": {
+    "primary": "Для главы 25 найти подлинный соответствующий исторический снимок навигации или проверить возможность штатно собрать его в отдельной папке из той же официальной редакции. На согласованной старой паре выбрать 2519901000, переключиться на согласованную новую пару и проверить, что инвойс просит явно выбрать между 2519901001 и 2519901009. При отсутствии снимка зафиксировать конкретную недостающую зависимость. Принятый справочник, действующий профиль и ставки преемников сохраняются.",
+    "ntm": "Для следующего согласованного нетарифного семейства взять один товар из сохранённой официальной публикации, например детское изделие из перечня № 28. Отработать различие по назначению, возрасту, партии и серии, включая адрес документа и границы актуальности. Открытые российские вопросы напитков продолжать после появления датированных первоисточников.",
+    "payments": "Перенести проверенное двухстрочное сопоставление на случай смены кода между исходными редакциями. Проверить отказ старой квитанции и сохранение вручную введённых оснований, когда код остался прежним.",
+    "assistant": "Проверить смену кода и объяснение по двум подтверждённым вариантам в принятом дереве на синтетическом описании. Для фото напитков потребуется разрешённый исходный снимок с известным происхождением; по текстовым и синтетическим задачам работа продолжается.",
+    "protected": "Датированные официальные тексты ст. 181/193 НК РФ, 171-ФЗ и профильные правила маркировки для напитков остаются пробелом локальной коллекции. Архив 96 глав и минимальный SQL сохранены, разрешения на обращение к постоянной БД нет.",
+    "private_invoice": "Для восстановления прежних частных черновиков нужен путь к их исходной локальной SQLite или резервной копии."
+  },
+  "db_hold": true,
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7546158717"
+}
