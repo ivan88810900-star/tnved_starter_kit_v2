@@ -30,7 +30,7 @@ const electricalFields = {
   electrical_scope: ['Состояние и назначение', ['new_finished', 'Новое готовое изделие'], ['used', 'Бывшее в употреблении'], ['component', 'Компонент'], ['special', 'Специальное назначение']],
 } as const;
 type ElectricalField = keyof typeof electricalFields;
-type RuleCorpus = { child_care_review?: ProductRoutes | null; toothbrush_review?: ProductRoutes | null; beverage_review?: ProductRoutes | null; curtain_review?: ProductRoutes | null; dairy_review?: ProductRoutes | null; fruit_review?: ProductRoutes | null; vehicle_review?: ProductRoutes | null; furniture_review?: ProductRoutes | null; electrical_review?: ProductRoutes | null; apparel_review?: ApparelReview | null; match_count: number; matches: RuleMatch[]; families?: { id: string; source_journal?: {scope: string; limitation: string; entries: SourceEntry[]} }[] };
+type RuleCorpus = { child_hygiene_review?: ProductRoutes | null; child_care_review?: ProductRoutes | null; toothbrush_review?: ProductRoutes | null; beverage_review?: ProductRoutes | null; curtain_review?: ProductRoutes | null; dairy_review?: ProductRoutes | null; fruit_review?: ProductRoutes | null; vehicle_review?: ProductRoutes | null; furniture_review?: ProductRoutes | null; electrical_review?: ProductRoutes | null; apparel_review?: ApparelReview | null; match_count: number; matches: RuleMatch[]; families?: { id: string; source_journal?: {scope: string; limitation: string; entries: SourceEntry[]} }[] };
 const sourceDateLabels: Record<string, string> = {
   DATE_UNKNOWN: 'дата не установлена', BEFORE_PUBLICATION: 'до публикации', PENDING_EFFECT: 'до вступления в силу',
   BOUNDARY_REQUIRES_CONFIRMATION: 'границу действия нужно подтвердить', WITHIN_SOURCE_WINDOW: 'в пределах дат источника',
@@ -87,12 +87,13 @@ export function LocalNormativeCheck({ code }: { code: string }) {
   const [publication, setPublication] = useState('unknown');
   const [readerAge, setReaderAge] = useState('');
   const ageValid = readerAge === '' || (/^\d{1,2}$/.test(readerAge) && Number(readerAge) <= 18);
-  const careCode = code === '4014900000';
+  const hygieneCode = ['3922100000', '3924900009'].includes(code);
+  const careCode = code === '4014900000' || hygieneCode;
   const [careUse, setCareUse] = useState('unknown');
   const [careMaterial, setCareMaterial] = useState('unknown');
   const [careSupply, setCareSupply] = useState('unknown');
   const [careAge, setCareAge] = useState('');
-  const childCare = careCode && ['feeding_teat', 'soother'].includes(careUse);
+  const childCare = careCode && ['feeding_teat', 'soother', 'child_bath', 'child_potty'].includes(careUse);
   const careAgeValid = !childCare || careAge === '' || (/^\d{1,3}$/.test(careAge) && Number(careAge) <= 216);
   const toothbrushCode = code === '9603210000';
   const [brushUse, setBrushUse] = useState('unknown');
@@ -192,8 +193,15 @@ export function LocalNormativeCheck({ code }: { code: string }) {
       <label>Назначение изделия по маркировке
         <select className="cc-input mt-1 block" value={careUse}
           onChange={e => {setCareUse(e.target.value); clearAssessment();}}>
-          <option value="unknown">Не установлено</option><option value="feeding_teat">Новая соска для кормления</option>
-          <option value="soother">Новая соска-пустышка</option><option value="adult">Изделие для взрослых</option>
+          <option value="unknown">Не установлено</option>
+          {hygieneCode ? <>
+            <option value="child_bath">Новая детская ванночка для купания</option>
+            <option value="child_potty">Новый переносной детский горшок для туалета</option>
+          </> : <>
+            <option value="feeding_teat">Новая соска для кормления</option>
+            <option value="soother">Новая соска-пустышка</option>
+          </>}
+          <option value="adult">Изделие для взрослых</option>
           <option value="medical">Медицинское изделие</option><option value="used">Бывшее в употреблении</option>
           <option value="custom">Индивидуальный заказ</option><option value="other">Другое изделие</option>
         </select>
@@ -201,8 +209,14 @@ export function LocalNormativeCheck({ code }: { code: string }) {
       {childCare && <>
         <label>Материал изделия
           <select className="cc-input mt-1 block" value={careMaterial} onChange={e => {setCareMaterial(e.target.value); clearAssessment();}}>
-            <option value="unknown">Не установлен</option><option value="vulcanized_rubber">Вулканизованная резина, кроме твёрдой</option>
-            <option value="rubber_latex">Резиновый латекс</option><option value="silicone">Силикон</option>
+            <option value="unknown">Не установлен</option>
+            {hygieneCode ? <>
+              <option value="polypropylene">Полипропилен по спецификации изготовителя</option>
+              <option value="metal">Металл</option>
+            </> : <>
+              <option value="vulcanized_rubber">Вулканизованная резина, кроме твёрдой</option>
+              <option value="rubber_latex">Резиновый латекс</option><option value="silicone">Силикон</option>
+            </>}
             <option value="other">Другой материал</option>
           </select>
         </label>
@@ -488,6 +502,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
       {message && <p>{message}{needsLogin && <> <button type="button" className="underline" onClick={openLoginDialog}>Войти и проверить</button></>}</p>}
       {block && <>
         <p className="font-medium">{block.empty_message}</p>
+        {block.rule_corpus?.child_hygiene_review && <ReviewRoutes label="Документы для детской ванночки или горшка" review={block.rule_corpus.child_hygiene_review} />}
         {block.rule_corpus?.child_care_review && <ReviewRoutes label="Основания для проверки детских сосок" review={block.rule_corpus.child_care_review} />}
         {block.rule_corpus?.toothbrush_review && <ReviewRoutes label="Документы для детской зубной щётки" review={block.rule_corpus.toothbrush_review} />}
         {block.rule_corpus?.beverage_review && <ReviewRoutes label="Документы для виноградного сока и вина" review={block.rule_corpus.beverage_review} />}

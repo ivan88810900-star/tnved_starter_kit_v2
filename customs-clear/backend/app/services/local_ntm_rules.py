@@ -966,6 +966,83 @@ def _child_care_review(code, direction, operation, use, material, supply, age_mo
     return review
 
 
+_HYGIENE_CODES = {"3922100000": "child_bath", "3924900009": "child_potty"}
+_HYGIENE_FORM = {"child_bath", "child_potty"}
+
+
+def _child_hygiene_review(code, matches, direction, operation, use, material, supply, age_months):
+    if code not in _HYGIENE_CODES:
+        return None
+    questions, routes = [], []
+    checks = [{"key": "import_list", "label": "Товар и код в строке 2 перечня № 28", "status": "NEEDS_FACTS",
+               "basis": "В строке для пластмасс перечислены детская ванночка, туалетный горшок и другие изделия "
+                        "для выполнения туалета. Перед кодами стоит «из».",
+               "next_question": "Сопоставьте описание изготовителя, материал и конструкцию с выбранным кодом.",
+               "source_url": _TOOTHBRUSH_LIST + "#page=1"}]
+    review = {
+        "status": "NEEDS_FACTS", "questions": questions, "routes": routes, "document_checks": checks,
+        "limitations": ["Срез сохранённых источников на 09.12.2026. ТР ТС 007/2011 действует с 01.07.2012. "
+                        "В п. 2 перечня решение № 109 изменило коды пластмасс с 02.10.2015, а № 149 с 22.12.2016 "
+                        "вновь указало «из 3924 90 000 1» и «из 3924 90 000 9» и исключило слово «стульчик». "
+                        "Код «из 3922 10 000 0» приведён в исходной строке.",
+                        "Для конкретного сертификата отдельно проверяются заявитель, орган, область и срок действия. "
+                        "Числовые требования к изделию проверяются по протоколам."],
+        "sources": [
+            {"label": "Исходный перечень № 28, строка 2, физ. с. 1–2", "url": _TOOTHBRUSH_LIST + "#page=1"},
+            {"label": "№ 109, приложение 1 п. 4б, физ. с. 5–6", "url": _CHILD_RUBBER_AMENDMENT},
+            {"label": "№ 149, приложение п. 4г, физ. с. 4", "url": "https://docs.eaeunion.org/upload/iblock/fc2/pp3xsfb898sz8v3ntpot2liyg2kzbw4x/clcd_22112016_149_doc.pdf#page=4"},
+            {"label": "ТР ТС 007/2011, ст. 4 п. 6, физ. с. 7", "url": _TOOTHBRUSH_REGULATION + "#page=7"},
+            {"label": "ТР ТС 007/2011, ст. 12 пп. 4–7, физ. с. 20–22", "url": _TOOTHBRUSH_REGULATION + "#page=20"},
+            {"label": "№ 51, приложение п. 6в, в силе с 25.09.2018", "url": "https://docs.eaeunion.org/documents/317/3175/"},
+        ],
+    }
+    if direction != "import":
+        questions.append("Уточните коммерческий ввоз нового изделия в ЕАЭС.")
+    if operation != "2026-12-09":
+        questions.append("Для предметного маршрута сверьте дату ввоза с проверенной редакцией на 09.12.2026.")
+        if operation:
+            checks[0]["status"] = "SOURCE_GAP"
+    if use != _HYGIENE_CODES[code]:
+        questions.append("Какое назначение указал изготовитель? Сверьте ванну для купания с позицией ванн, "
+                         "а отдельно стоящий переносной детский горшок — с позицией бытовых предметов. "
+                         "Проверьте отдельно медицинское назначение, индивидуальный заказ и бывшее употребление.")
+    if material != "polypropylene":
+        questions.append("Подтвердите полипропилен. Для металлического изделия и изделий из иных материалов "
+                         "нужна соответствующая товарная позиция и отдельная проверка требований.")
+    if type(age_months) is not int or not 0 <= age_months < 216:
+        questions.append("Какой детский возраст указал изготовитель на маркировке или в инструкции?")
+    if questions:
+        return review
+    row = next((r for r in matches if r.get("child_list_position") == 2 and r["edition_id"] == "child-list-149.zip"), None)
+    if row is None:
+        checks[0]["status"] = "SOURCE_GAP"
+        questions.append("Проверьте, что для выбранных кода и даты доступна строка 2 перечня для пластмасс.")
+        return review
+    checks[0]["status"] = "SOURCE_CONFIRMED"
+    questions.append("Сопоставьте фактическое обозначение материала и инструкцию по эксплуатации и уходу с маркировкой (ст. 9 п. 7, физ. с. 16).")
+    scheme = ("В сертификате для серии проверьте модель, изготовителя и указанную схему."
+              if supply == "series" else "Для партии сверяются количество, состав и документы именно этой партии."
+              if supply == "batch" else "Уточните, проверяется ли конкретная партия или серийный выпуск.")
+    routes.append({"rule_id": row["id"], "label": "Сертификат соответствия ТР ТС 007/2011",
+                   "condition": scheme + " Статья 12 п. 4 перечисляет схемы 1с, 2с, 3с и 4с с участием аккредитованных "
+                                "органа и лаборатории. Для продавца или изготовителя/уполномоченного лица срок ограничен "
+                                "тремя годами, для изготовителя/уполномоченного лица с сертифицированной СМК — пятью годами.",
+                   "locator": row["locator"] + "; ТР ТС 007/2011, ст. 12 п. 4, физ. с. 20",
+                   "source_url": _TOOTHBRUSH_REGULATION + "#page=20"})
+    questions.append("Проверьте протокол по ст. 4 п. 6: внешний вид, окраску, отсутствие деформации и трещин при "
+                     "воздействии воды 65–75 °C и отсутствие стирания красителя. Для ручек проверьте статическую нагрузку не менее двукратной вмещаемой массы.")
+    if use == "child_bath":
+        questions.append("Для ванночки проверьте деформацию по ширине: не более 1,5 % при заполнении водой на три четверти высоты.")
+    checks.append({"key": "consignment", "status": "NEEDS_FACTS", "label": "Сертификат и протоколы этой продукции",
+                   "basis": "Статья 12 пп. 5–7 предусматривает идентификацию продукции и испытания. "
+                            "Сведения о сертификате и протоколах поставки пока не проверены.",
+                   "next_question": "Сверьте маркировку, модель, изготовителя, заявителя и область сертификата; для продавца — "
+                                    "происхождение товара, договор и товарно-транспортные документы.",
+                   "source_url": _TOOTHBRUSH_REGULATION + "#page=21"})
+    review["status"] = "CONDITIONAL_ROUTE"
+    return review
+
+
 def _toothbrush_review(code, direction, operation, use, supply, age):
     if code != "9603210000":
         return None
@@ -1033,6 +1110,15 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
             if not _in_scope(code, rule["included"]) or _in_scope(code, rule["excluded"]):
                 continue
             child_position = rule.get("child_list_position")
+            if child_position and code in _HYGIENE_CODES:
+                if care_use in {"adult", "medical", "used", "custom"}:
+                    continue
+                if care_use in _HYGIENE_FORM and (
+                    child_position != 2 or care_use != _HYGIENE_CODES[code]
+                    or care_material not in {None, "unknown", "polypropylene"}
+                    or (type(child_care_age_months) is int and child_care_age_months >= 216)
+                ):
+                    continue
             if code == "4014900000" and child_position in {1, 2, 7}:
                 if care_use in {"adult", "medical", "used", "custom"}:
                     continue
@@ -1093,6 +1179,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
         "apparel_review": _apparel_review(code, matches, direction, operation, apparel_audience, apparel_kind,
                                           apparel_layer, apparel_age_months, data["observed_on"]),
         "curtain_review": _curtain_review(code, matches, direction, operation, textile_use, textile_stage),
+        "child_hygiene_review": _child_hygiene_review(code, matches, direction, operation, care_use, care_material, care_supply, child_care_age_months),
         "child_care_review": _child_care_review(code, direction, operation, care_use, care_material, care_supply, child_care_age_months),
         "toothbrush_review": _toothbrush_review(code, direction, operation, toothbrush_use, toothbrush_supply, toothbrush_age_years),
         "beverage_review": _beverage_review(code, direction, operation, beverage_form, beverage_route, country),

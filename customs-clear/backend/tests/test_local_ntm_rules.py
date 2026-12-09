@@ -43,6 +43,45 @@ class LocalRuleCorpusTests(unittest.TestCase):
         self.assertIsNone(result("4014100000")["child_care_review"])
         self.assertIsNone(result("3926909709")["child_care_review"])
 
+    def test_child_hygiene_product_type_material_and_certificate(self):
+        standard = dict(direction="import", operation_date="2026-12-09", care_use="child_bath",
+                        care_material="polypropylene", care_supply="batch", child_care_age_months=5)
+
+        def review(code="3922100000", **values):
+            raw = evaluate_local_rules(code, **(standard | values))
+            return raw["child_hygiene_review"], {m.get("child_list_position") for m in raw["matches"]}
+
+        bath, positions = review()
+        self.assertEqual(bath["status"], "CONDITIONAL_ROUTE")
+        self.assertIn(2, positions)
+        route, = bath["routes"]
+        self.assertIn("Сертификат", route["label"])
+        self.assertIn("1с, 2с, 3с и 4с", route["condition"])
+        self.assertIn("партии", route["condition"])
+        self.assertIn("1,5 %", " ".join(bath["questions"]))
+        self.assertIn("65–75", " ".join(bath["questions"]))
+        self.assertEqual({c["key"]:c["status"] for c in bath["document_checks"]},
+                         {"import_list":"SOURCE_CONFIRMED","consignment":"NEEDS_FACTS"})
+        potty, _ = review("3924900009", care_use="child_potty", child_care_age_months=36, care_supply="series")
+        self.assertEqual(len(potty["routes"]),1)
+        self.assertIn("серии", potty["routes"][0]["condition"])
+        self.assertNotIn("1,5 %", " ".join(potty["questions"]))
+        for key, values in (("care_use", ["adult", "used", "medical", "custom", "unknown", "child_potty"]),
+                            ("care_material", ["metal", "silicone", "unknown", None]),
+                            ("operation_date", [None, "2016-01-01", "2026-12-10"]),
+                            ("direction", ["export",None]), ("child_care_age_months", [216,None,-1,True])):
+            for value in values:
+                with self.subTest(field=key,value=value):
+                    v, p = review(**{key:value})
+                    self.assertFalse(v["routes"])
+                    self.assertNotEqual(v["document_checks"][0]["status"],"SOURCE_CONFIRMED")
+                    if key=="care_use" and value!="unknown" or key=="care_material" and value=="metal":
+                        self.assertNotIn(2,p)
+        for age in (0,35,36,215):
+            self.assertTrue(review(child_care_age_months=age)[0]["routes"])
+        for code in ("3922200000", "3924900001", "4014900000", "3926909707"):
+            self.assertIsNone(review(code)[0])
+
     def test_child_import_list_plastic_code_amendments_and_product_text(self):
         def matched(code, day, **facts):
             raw = evaluate_local_rules(code, direction="import", operation_date=day, **facts)
