@@ -87,7 +87,8 @@ export function LocalNormativeCheck({ code }: { code: string }) {
   const [publication, setPublication] = useState('unknown');
   const [readerAge, setReaderAge] = useState('');
   const ageValid = readerAge === '' || (/^\d{1,2}$/.test(readerAge) && Number(readerAge) <= 18);
-  const hygieneCode = ['3922100000', '3924900009'].includes(code);
+  const steelBath = code === '7324290000';
+  const hygieneCode = steelBath || ['3922100000', '3924900009'].includes(code);
   const careCode = code === '4014900000' || hygieneCode;
   const [careUse, setCareUse] = useState('unknown');
   const [careMaterial, setCareMaterial] = useState('unknown');
@@ -196,7 +197,9 @@ export function LocalNormativeCheck({ code }: { code: string }) {
           <option value="unknown">Не установлено</option>
           {hygieneCode ? <>
             <option value="child_bath">Новая детская ванночка для купания</option>
-            <option value="child_potty">Новый переносной детский горшок для туалета</option>
+            {steelBath
+              ? <option value="household_basin">Универсальный хозяйственный таз по описанию изготовителя</option>
+              : <option value="child_potty">Новый переносной детский горшок для туалета</option>}
           </> : <>
             <option value="feeding_teat">Новая соска для кормления</option>
             <option value="soother">Новая соска-пустышка</option>
@@ -211,8 +214,10 @@ export function LocalNormativeCheck({ code }: { code: string }) {
           <select className="cc-input mt-1 block" value={careMaterial} onChange={e => {setCareMaterial(e.target.value); clearAssessment();}}>
             <option value="unknown">Не установлен</option>
             {hygieneCode ? <>
-              <option value="polypropylene">Полипропилен по спецификации изготовителя</option>
-              <option value="metal">Металл</option>
+              {steelBath
+                ? <option value="pressed_steel">Штампованный стальной лист по спецификации изготовителя</option>
+                : <option value="polypropylene">Полипропилен по спецификации изготовителя</option>}
+              <option value="metal">{steelBath ? 'Металл, вид и способ производства не установлены' : 'Металл'}</option>
             </> : <>
               <option value="vulcanized_rubber">Вулканизованная резина, кроме твёрдой</option>
               <option value="rubber_latex">Резиновый латекс</option><option value="silicone">Силикон</option>
