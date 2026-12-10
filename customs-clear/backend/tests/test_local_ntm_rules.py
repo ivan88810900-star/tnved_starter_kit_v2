@@ -77,7 +77,7 @@ class LocalRuleCorpusTests(unittest.TestCase):
                     self.assertNotEqual(v["document_checks"][0]["status"],"SOURCE_CONFIRMED")
                     if key=="care_use" and value!="unknown" or key=="care_material" and value=="metal":
                         self.assertNotIn(2,p)
-        for age in (0,35,36,215):
+        for age in (0,35,36,167):
             self.assertTrue(review(child_care_age_months=age)[0]["routes"])
         for code in ("3922200000", "3924900001", "4014900000", "3926909707"):
             self.assertIsNone(review(code)[0])
@@ -106,7 +106,7 @@ class LocalRuleCorpusTests(unittest.TestCase):
             self.assertIn(term, questions)
         for term in ("1,5 %", "65–75", "двукратной"):
             self.assertNotIn(term, questions)
-        for age in (0, 36, 215):
+        for age in (0, 36, 167):
             self.assertTrue(review(child_care_age_months=age)["routes"])
         for key, values in (("care_use", ["adult", "used", "medical", "custom", "other", "child_potty", "unknown"]),
                             ("care_material", ["metal", "polypropylene", "unknown", "other"]),
@@ -123,6 +123,17 @@ class LocalRuleCorpusTests(unittest.TestCase):
             self.assertEqual({rule["id"] for rule in basin["matches"]}, expected)
             if basin["child_hygiene_review"]:
                 self.assertFalse(basin["child_hygiene_review"]["routes"])
+        for code, kind, material, day in (("7324290000", "child_bath", "pressed_steel", "2026-12-10"),
+                                         ("3922100000", "child_bath", "polypropylene", "2026-12-09"),
+                                         ("3924900009", "child_potty", "polypropylene", "2026-12-09")):
+            for age in (168, 215):
+                raw = evaluate_local_rules(code, direction="import", operation_date=day, care_use=kind,
+                                           care_material=material, care_supply="batch", child_care_age_months=age)
+                teen = raw["child_hygiene_review"]
+                self.assertFalse(teen["routes"])
+                self.assertEqual(teen["document_checks"][0]["status"], "NEEDS_FACTS")
+                self.assertIn("только для подростков", " ".join(teen["questions"]))
+                self.assertNotIn(2, {rule.get("child_list_position") for rule in raw["matches"]})
         self.assertEqual(review(operation_date="2026-12-09")["document_checks"][0]["status"], "SOURCE_GAP")
         self.assertEqual(review(operation_date=None)["document_checks"][0]["status"], "NEEDS_FACTS")
         for code in ("7324210000", "7324100009", "7324900009", "7323930000", "7615200000"):

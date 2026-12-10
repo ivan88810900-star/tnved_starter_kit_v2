@@ -1039,8 +1039,13 @@ def _child_hygiene_review(code, matches, direction, operation, use, material, su
                          "для алюминиевого изделия проверьте группу 76." if steel else
                          "Подтвердите полипропилен. Для металлического изделия и изделий из иных материалов "
                          "нужна соответствующая товарная позиция и отдельная проверка требований.")
-    if type(age_months) is not int or not 0 <= age_months < 216:
-        questions.append("Какой детский возраст указал изготовитель на маркировке или в инструкции?")
+    if type(age_months) is int and 168 <= age_months < 216:
+        questions.append("Изготовитель указывает также пользователей младше 14 лет? Статья 2 ТР относит "
+                         "14–17-летних к подросткам. В строке 2 перечня указаны изделия «для ухода за детьми». "
+                         "При маркировке только для подростков отдельно проверьте основание по регламенту.")
+    elif type(age_months) is not int or not 0 <= age_months < 168:
+        questions.append("Какой возраст указал изготовитель? Подтвердите назначение для детей до 14 лет "
+                         "по маркировке или инструкции (ст. 2 ТР и строка 2 перечня).")
     if questions:
         return review
     edition = "child28.pdf" if steel else "child-list-149.zip"
@@ -1156,7 +1161,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                                       and not (expected_material == "pressed_steel" and care_material == "metal"))
                 if care_use in _HYGIENE_FORM and (
                     child_position != 2 or care_use != expected_use or material_conflicts
-                    or (type(child_care_age_months) is int and child_care_age_months >= 216)
+                    or (type(child_care_age_months) is int and child_care_age_months >= 168)
                 ):
                     continue
             if code == "4014900000" and child_position in {1, 2, 7}:
