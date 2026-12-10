@@ -1,0 +1,149 @@
+{
+  "cycle": 506,
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "automation_id": "tariff",
+  "check_in": "2026-12-10T12:24:40.262Z",
+  "native_turn_id": "01a25fe9-b049-7d43-80c7-6f5f0a79c505",
+  "thread_id": "01a1b044-0f10-7941-b8a5-999cf67f41cc",
+  "trigger_subtype": "UNKNOWN",
+  "host": "local",
+  "hostname": "MacBook-Air-Flint.local",
+  "cwd": "/Users/fl/Documents/ChatGPT/Tariff",
+  "main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+  "prior_checkpoint": "a917427ba0646c120c280aee75b029d321d576d3",
+  "previous_release": "03134fbd92d2ff6984c8da5e856142a2cd26361d",
+  "lease_generation": 506,
+  "acquire": "3438aa036596d823dea24bdd9988d8a6839f8ad3",
+  "start_product": "d07a1c350dddd95abdd5a491d5de0d2f4a719770",
+  "product": "716444b9ee9e6a5f6af814c4468d4a806ca74292",
+  "tree": "6427a0469907850f5890f722605282d24d5cf45f",
+  "catalog": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+  "staging96": {
+    "archive": "evidence/2026-12-01-parallel/r492/ett/staging96/Tariff-ETT-staging-96-chapters.zip",
+    "sha256": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+    "codes": 13294,
+    "parts": 207,
+    "syntax_status": {
+      "PARSED": 10365,
+      "AMBIGUOUS": 2929
+    },
+    "admitted": 0,
+    "sql": "evidence/2026-12-01-parallel/r492/minimal-target-read-96.sql",
+    "sql_sha256": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def",
+    "executed_on_postgresql": false
+  },
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7586035615",
+  "prior_receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7551278854",
+  "workers": [
+    {
+      "id": "/root/ett",
+      "branch": "agent/mac-replay40-506",
+      "worktree": "ett-worker-worktree",
+      "files": [],
+      "evidence": "evidence/2026-12-10-parallel/r506/ett"
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-hygiene-next-506",
+      "worktree": "ntm-worker-worktree",
+      "files": [
+        "customs-clear/backend/app/services/local_ntm_rules.py",
+        "customs-clear/backend/tests/test_local_ntm_rules.py",
+        "customs-clear/frontend/src/components/tnved/LocalNormativeCheck.tsx"
+      ],
+      "evidence": "evidence/2026-12-10-parallel/r506/ntm"
+    },
+    {
+      "id": "/root/invoice",
+      "branch": "agent/mac-review40-506",
+      "worktree": "invoice-worker-worktree",
+      "files": [],
+      "evidence": "evidence/2026-12-10-parallel/r506/invoice"
+    }
+  ],
+  "worker_results": {
+    "ett": {
+      "primary": "111 archive rows, 4 rollbacks/retries and 4 exact idempotent replays on nonempty SQLite; 10 negative controls",
+      "proof": "6e538680c3ae6614b882698fef65ec72439b5117d24709334a68f333d019de7a",
+      "cross_review": "PDF, both operands and grounds from 3 downloaded receipts after correction"
+    },
+    "invoice": {
+      "primary": "111 PDF cells traced to archive rows, source and result keys; independent reproduction and separate corruption/rollback controls",
+      "secondary": "53 final targeted NTM checks after resolving two review findings",
+      "matrix": "a1e18c303c9e158222fc636ca38546d99dcba2e221bc1d633bcc9cf75396b4ea"
+    },
+    "ntm": {
+      "primary": "Pressed-steel bath, row 2, source/age/use/material/supply, cross-code basin handling",
+      "head": "208de5a9814340f1b460c23d0fddee96d7d0873a",
+      "manifest": "6dd53e447ac15fdce7e53c08e0b7b3766626328d45624d585321065d19c27942"
+    }
+  },
+  "source40": {
+    "archive": "e93095d798b00ce4d98abd6e977c028259bfca2cc2386d53e4c20547cf57a1f5",
+    "current": "57bced8470cc8bbd88d79038374015bdba68c35d5592166002c5ac9115eddbb1",
+    "manifest": "926742bbb8b9c4dea335c0071a1b813e6e181d554eeff1f8a70e45a291b62e03",
+    "parts": [
+      "12cf2547c446491987941d3a36edef4aeeabb911a4b603bbc301cef9564d70fc",
+      "db245e1f6a5505463e2113151c8db3a2745619dafb48f8d73cce03647ed36d06"
+    ],
+    "parsed": 84,
+    "ambiguous": 27,
+    "admitted": 0
+  },
+  "qa": {
+    "ci": {
+      "id": 48547382084,
+      "url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/48547382084",
+      "head": "716444b9ee9e6a5f6af814c4468d4a806ca74292",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 149155013819,
+          "name": "offline-safety",
+          "conclusion": "success"
+        },
+        {
+          "id": 149155014412,
+          "name": "payment-regression",
+          "conclusion": "success"
+        }
+      ]
+    },
+    "browser": "Chrome 154.0.8037.97",
+    "local_tests": {
+      "run": 165,
+      "skipped": 6,
+      "errors": 0,
+      "failures": 0
+    },
+    "final_asset_sha256": "d3355bbad34ea9d42f97ae612e6437e28d3802c20f99b58e4de9dbef3f2fc1cd",
+    "candidate_downloads_rub": [
+      606,
+      606,
+      1500
+    ],
+    "candidate_final_total": null,
+    "withheld_excise_basis_matches_final_line": true,
+    "missing_operands_http": [
+      422,
+      422
+    ],
+    "cards_in_chrome": 10,
+    "closed_ports": [
+      18106,
+      18107
+    ]
+  },
+  "new_active_rates": 0,
+  "protected_operations": [],
+  "evidence": "evidence/2026-12-10-parallel/r506",
+  "next": {
+    "primary": "В локальном инвойсе проверить две соседние позиции восстановленных шин под 4012 1: 4012110000 для легковых и 4012120000 для автобусов/грузовых. Взять сохранённые строки PDF с. 10, воспроизвести в Chrome недостаточное описание и явное уточнение назначения, сменить только одну строку, восстановить черновик и проверить сохранённые код, единицу и ставку каждой строки.",
+    "payments": "Для выбранных строк проверить передачу документированного количества в штуках из одного синтетического многострочного XLSX. При отсутствующем количестве, курсе или выбранном коде оставить требование явного ввода. Предыдущие прямые квитанции 4012110000 использовать как контроль.",
+    "ntm": "Установить по сохранённым источникам признаки, отличающие отдельный металлический детский тазик от ванны и универсального хозяйственного таза. До точной идентификации кода и основания сохранить вопрос пользователю.",
+    "assistant": "Оценить на новых формулировках различия между легковым и грузовым назначением шин, включая неизвестное, противоречивое и изменённое описание. Проверить восстановление без автоматического выбора и не повторять старый корпус."
+  },
+  "manifest_sha256": "eb50edcb415612b05d0dae7691865d61297662ca263d3ccbfb8ea83ea511b2b6",
+  "file_count": 80
+}
