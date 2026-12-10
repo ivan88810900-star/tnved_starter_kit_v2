@@ -1146,9 +1146,9 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
             if not _in_scope(code, rule["included"]) or _in_scope(code, rule["excluded"]):
                 continue
             child_position = rule.get("child_list_position")
+            if child_position == 2 and care_use == "household_basin":
+                continue
             if child_position and code in _HYGIENE_CODES:
-                if code == "7324290000" and care_use == "household_basin":
-                    continue
                 if care_use in {"adult", "medical", "used", "custom"}:
                     continue
                 expected_use, expected_material = _HYGIENE_CODES[code]

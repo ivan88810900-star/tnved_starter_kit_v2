@@ -114,9 +114,15 @@ class LocalRuleCorpusTests(unittest.TestCase):
             for value in values:
                 with self.subTest(key=key, value=value):
                     self.assertFalse(review(**{key: value})["routes"])
-        basin = evaluate_local_rules("7324290000", **(standard | {"care_use": "household_basin"}))
-        self.assertFalse(basin["child_hygiene_review"]["routes"])
-        self.assertNotIn(2, {rule.get("child_list_position") for rule in basin["matches"]})
+        for code in ("7324290000", "7324210000", "7615200000", "3922100000", "4014900000"):
+            broad = evaluate_local_rules(code, direction="import", operation_date="2026-12-10")["matches"]
+            self.assertIn(2, {rule.get("child_list_position") for rule in broad})
+            expected = {rule["id"] for rule in broad if rule.get("child_list_position") != 2}
+            basin = evaluate_local_rules(code, direction="import", operation_date="2026-12-10",
+                                        care_use="household_basin")
+            self.assertEqual({rule["id"] for rule in basin["matches"]}, expected)
+            if basin["child_hygiene_review"]:
+                self.assertFalse(basin["child_hygiene_review"]["routes"])
         self.assertEqual(review(operation_date="2026-12-09")["document_checks"][0]["status"], "SOURCE_GAP")
         self.assertEqual(review(operation_date=None)["document_checks"][0]["status"], "NEEDS_FACTS")
         for code in ("7324210000", "7324100009", "7324900009", "7323930000", "7615200000"):
