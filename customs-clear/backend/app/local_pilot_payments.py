@@ -185,6 +185,8 @@ def describe_beverage_excise(req: LocalQuoteRequest, result: PaymentQuoteRespons
         excise.reason = check["basis"]
     else:
         excise.reason = "Сумма акциза введена вручную. " + check["basis"]
+    if result.legal_basis is not None:
+        result.legal_basis["excise"] = excise.reason
     result.sources.append({"component": "beverage_excise", **check, "verified_rate": False})
     result.total_partial_rub = round(sum(item.amount_rub for item in result.line_items if item.amount_rub is not None), 2)
     result.total_payable_rub = None

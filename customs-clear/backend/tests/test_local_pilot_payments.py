@@ -68,11 +68,13 @@ class LocalQuoteInputTests(unittest.TestCase):
                     item = PaymentQuoteLineItem(code="excise", label="Акциз", amount_rub=amount or 0,
                         status="not_applicable" if amount is None else "manual_override")
                     res = PaymentQuoteResponse(status="OK", hs_code=code, customs_value_rub=10000,
-                        invoice_currency="RUB", line_items=[item], total_payable_rub=100)
+                        invoice_currency="RUB", line_items=[item], total_payable_rub=100,
+                        legal_basis={"excise": "Не применяется"})
                     describe_beverage_excise(req, res)
                     self.assertEqual(res.line_items[0].amount_rub, amount)
                     self.assertEqual(res.line_items[0].status, "manual_review_required" if amount is None else "manual_override")
                     self.assertIsNone(res.total_payable_rub)
+                    self.assertEqual(res.legal_basis["excise"], res.line_items[0].reason)
                     self.assertEqual(res.sources[0]["status"], "SOURCE_GAP")
 
     def test_documented_pure_alcohol_volume_is_a_distinct_operand(self):

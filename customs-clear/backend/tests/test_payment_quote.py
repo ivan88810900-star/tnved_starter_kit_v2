@@ -345,6 +345,7 @@ class PaymentQuoteServiceTests(unittest.TestCase):
         self.assertEqual(excise.status, "manual_review_required")
         self.assertIsNone(excise.amount_rub)
         self.assertIsNone(quote.total_payable_rub)
+        self.assertEqual(quote.legal_basis["excise"], excise.reason)
         self.assertTrue(any(w.code.startswith("excise_") for w in quote.warnings))
 
     def test_antidumping_manual_review_without_country(self):

@@ -573,6 +573,12 @@ def build_payment_quote(payload: dict[str, Any], *, preview_rule=None, preview_r
         else str(raw.get("status") or "OK")
     )
 
+    # Reconcile the displayed basis after source checks have withheld a component.
+    legal_basis = dict(raw.get("legal_basis") or {})
+    for item in line_items:
+        if item.status in uncertain_statuses and item.code in legal_basis and item.reason:
+            legal_basis[item.code] = item.reason
+
     return PaymentQuoteResponse(
         status=quote_status,
         hs_code=hs_code,
@@ -587,6 +593,6 @@ def build_payment_quote(payload: dict[str, Any], *, preview_rule=None, preview_r
         assumptions=assumptions,
         data_quality=dq,
         sources=list(raw.get("sources") or []),
-        legal_basis=raw.get("legal_basis"),
+        legal_basis=legal_basis or raw.get("legal_basis"),
         geo=raw.get("geo"),
     )
