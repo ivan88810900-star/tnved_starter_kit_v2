@@ -291,6 +291,7 @@ def _create_pinned_app(data, catalog_path, catalog_sha256, rate_parts):
             textile_release_date: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")] | None = None
             tableware_use: Literal[
                 "unknown", "child_food_glass", "child_drinking_cup",
+                "enameled_steel_household", "enameled_cast_iron_household", "other_household_item",
                 "adult_ceramic_food", "food_decorative_ceramic", "adult_artistic_ceramic",
                 "heat_resistant_colorless_glass", "glass_ceramic_cookware", "child_food_ceramic", "non_food",
             ] = "unknown"

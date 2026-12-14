@@ -66,7 +66,8 @@ export function LocalNormativeCheck({ code }: { code: string }) {
   const ceramicTableware = /^(6911|691200)/.test(code);
   const ceramicArt = /^(6913|6914)/.test(code);
   const glassTableware = code.startsWith('7013');
-  const tablewareCode = ceramicTableware || ceramicArt || glassTableware;
+  const enamelware = code === '7323940000' || code === '7323920000';
+  const tablewareCode = ceramicTableware || ceramicArt || glassTableware || enamelware;
   const [tablewareUse, setTablewareUse] = useState('unknown');
   const [age, setAge] = useState('unknown');
   const isBook = code === '4901990000' || code === '4903000000';
@@ -468,11 +469,15 @@ export function LocalNormativeCheck({ code }: { code: string }) {
             <option value="heat_resistant_colorless_glass">Хозяйственная посуда из бесцветного жаростойкого стекла</option>
             <option value="glass_ceramic_cookware">Хозяйственная посуда из ситалла</option>
           </>}
-          <option value="non_food">Изделие без пищевого назначения</option>
+          {enamelware ? <>
+            <option value="enameled_steel_household">Хозяйственная посуда из эмалированной стали для выпуска в обращение в РФ</option>
+            <option value="enameled_cast_iron_household">Хозяйственная посуда из эмалированного чугуна для выпуска в обращение в РФ</option>
+            <option value="other_household_item">Другое хозяйственное изделие, назначение посуды исключено</option>
+          </> : <option value="non_food">Изделие без пищевого назначения</option>}
           {code === '7013371000' && <option value="child_drinking_cup">Изготовитель подтвердил назначение детской чашки, поильника или аналогичного изделия для питья</option>}
         </select>
       </label>
-      {tablewareUse !== 'unknown' && <label className="block">Для какого возраста предназначено изделие
+      {tablewareUse !== 'unknown' && tablewareUse !== 'other_household_item' && <label className="block">Для какого возраста предназначено изделие
         <select className="cc-input mt-1 block" value={age} onChange={e => { setAge(e.target.value); clearAssessment(); }}>
           <option value="unknown">Возраст не указан</option>
           <option value="under_3">До 3 лет</option>
