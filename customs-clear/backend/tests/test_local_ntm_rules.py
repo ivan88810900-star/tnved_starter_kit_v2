@@ -680,6 +680,33 @@ class LocalRuleCorpusTests(unittest.TestCase):
         self.assertIn("не менее 40 процентов", new9["description"])
         self.assertEqual(new9["code_expression"], old9["code_expression"])
 
+    def test_national_metal_tableware_excludes_documented_conflicts_only(self):
+        def rows(code, use=None, age=None, day="2026-12-14", direction="import"):
+            return evaluate_local_rules(code, tableware_use=use, tableware_age=age, operation_date=day,
+                                        direction=direction)["matches"]
+
+        def national(matches):
+            return [r for r in matches if r["edition_id"] == "rf642.pdf"]
+
+        metal = rows("7323940000", "enameled_steel_household", "adult")
+        row, = national(metal)
+        self.assertIn("поз. 2.1,", row["locator"])
+        self.assertFalse(any(r.get("tableware_position") in {"6", "6¹"} for r in metal))
+        self.assertTrue(national(rows("7323940000")))
+        self.assertTrue(national(rows("7323940000", "non_food", "adult")))
+        for use in ("other_household_item", "enameled_cast_iron_household", "adult_ceramic_food"):
+            self.assertFalse(national(rows("7323940000", use)))
+        child = rows("7323940000", "enameled_steel_household", "over_3")
+        self.assertFalse(national(child))
+        self.assertTrue(any(r.get("tableware_position") == "6¹" for r in child))
+        for code in ("7323910000", "7323920000", "7323990000", "7324290000"):
+            self.assertFalse(national(rows(code, "enameled_steel_household", "adult")))
+        self.assertFalse(national(rows("7323940000", direction="export")))
+        self.assertFalse(national(rows("7323940000", day="2025-08-31")))
+        self.assertEqual(len(national(rows("7323930000"))), 2)
+        self.assertFalse(national(rows("7323930000", "enameled_steel_household", "adult")))
+        self.assertFalse(national(rows("7323930000", age="under_3")))
+
     def test_tableware_editions_age_boundaries_and_specific_terminal_names(self):
         def match(code, day, age=None, use=None, direction="import"):
             rows = evaluate_local_rules(code, operation_date=day, direction=direction,

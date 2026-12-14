@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 
-from .local_ntm_rules import TABLEWARE_FACTS, evaluate_local_rules, tableware_code_agrees
+from .local_ntm_rules import ENAMEL_CODES, TABLEWARE_FACTS, evaluate_local_rules, metal_tableware_position, tableware_code_agrees
 from .normative_requirements_block import build_normative_requirements_block
 from .normative_store import lookup_tr_ts_acts_by_codes
 from .tr_ts_catalog import get_tr_ts_requirements
@@ -115,10 +115,6 @@ def _cosmetics_review(description: str, country: str | None, permits: list[dict]
 # Only the source rows examined in the official publication are projected here.
 _TABLEWARE_SOURCE = "https://publication.pravo.gov.ru/document/0001202505150040"
 _TABLEWARE_ROWS = {
-    "2.1": (
-        "Стальная эмалированная хозяйственная посуда для взрослых.",
-        "7323 94 000 0", 219,
-    ),
     "3.1": (
         "Хозяйственная посуда из коррозионностойкой стали для взрослых.",
         "7323 93 000 0", 221,
@@ -134,7 +130,6 @@ def _tableware_candidates(code: str) -> tuple[str, ...]:
     # The published «из 82» is narrower than group 82. The local catalog
     # explicitly identifies these cutlery positions as stainless steel.
     return {
-        "7323940000": ("2.1",),
         "7323930000": ("3.1", "4.1"),
         "8215201000": ("4.1",),
         "8215991000": ("4.1",),
@@ -204,6 +199,44 @@ def _tableware_review(positions: tuple[str, ...], permits: list[dict] | None) ->
             ),
         },
     }
+
+
+def _enamel_tableware_review(code, use, age, direction, operation, permits, matches):
+    review = _tableware_review((), permits)
+    review["edition"]["review_date"] = "2026-12-14"
+    review["edition"]["scope"]["locator"] = "ПП РФ № 642, подп. 65, сноска 2, PDF с. 670"
+    review["edition"]["scope_limit"] = (
+        "Сноска 2 требует у изготовителя или продавца протокол исследований, испытаний и измерений "
+        "лаборатории, аккредитованной в национальной системе. ПП РФ № 63, п. 1, изменило заголовок "
+        "графы и исключило сноску 3. По желанию заявителя декларирование может заменяться сертификацией "
+        "по эквивалентной схеме. Это отдельное основание."
+    )
+    review["edition"]["limit"] += " Сверены сохранённые тексты. Полнота редакции на дату операции требует проверки."
+    if use == "other_household_item":
+        question = "Изготовитель указал иное хозяйственное изделие. Для п. 2.1 нужна именно хозяйственная посуда."
+    elif use in ENAMEL_CODES and not tableware_code_agrees(code, use):
+        question = "Материал и выбранный код расходятся. 7323940000 относится к эмалированным изделиям из чёрных металлов, кроме чугунного литья; 7323920000 — к эмалированному чугунному литью."
+    elif code == ENAMEL_CODES["enameled_cast_iron_household"]:
+        question = "7323920000 — эмалированное чугунное литьё. Пункт 2.1 указывает только 7323940000. Для чугунной посуды в рассмотренных строках отдельное основание не установлено."
+    elif age not in (None, "unknown", "adult"):
+        question = "Изделие предназначено для детей. Пункт 2.1 прямо ограничен взрослой посудой. Проверьте отдельно ТР ТС 007/2011."
+    elif use != "enameled_steel_household" or age != "adult":
+        question = "Уточните по маркировке или паспорту, что это хозяйственная посуда для взрослых из эмалированной стали. Одного кода или названия изделия недостаточно."
+    elif direction != "import":
+        question = "Подтвердите ввоз для выпуска в обращение в России. Вывоз и другие операции требуют отдельной проверки."
+    elif not operation or not "2025-09-01" <= str(operation) <= review["edition"]["review_date"]:
+        question = "Укажите дату ввоза. Рассмотрена строка с 01.09.2025 по дату просмотра сохранённых источников 14.12.2026."
+    else:
+        row = next((r for r in matches if metal_tableware_position(r) == "2.1"), None)
+        if row:
+            review["source_routes"].append({
+                "document_type": "Декларация о соответствии",
+                "condition": row["description"] + ". При выпуске в обращение в России сверяют модель, применимые стандарты и протокол аккредитованной лаборатории. Для противопригарного покрытия в строке перечислены отдельные стандарты.",
+                "locator": row["locator"], "source_url": row["source_url"] + "?index=219",
+            })
+        question = "Есть ли у конкретной модели противопригарное покрытие? ПП № 642, PDF с. 219–221: ГОСТ 24788-2018; для посуды с противопригарным покрытием также перечислены ГОСТ Р 52223-2018 и ГОСТ 32584-2013."
+    review["questions"] = [question, review["questions"][3]]
+    return review
 
 
 _CHILD_TR = "https://docs.eaeunion.org/documents/201/670/"
@@ -580,11 +613,15 @@ def archive_normative_block(
     ):
         block["product_review"] = _child_tableware_review(code, tableware_use, tableware_age, permits,
                                                         operation=operation_date, direction=operation_direction)
+    elif code in ENAMEL_CODES.values():
+        block["product_review"] = _enamel_tableware_review(code, tableware_use, tableware_age, operation_direction,
+                                                         operation_date, permits, block["rule_corpus"]["matches"])
     elif code.startswith(("6911", "6912", "6913", "6914", "7013")):
         block["product_review"] = _ceramics_glass_review(code, tableware_use, tableware_age, operation_date,
                                                        operation_direction, permits, block["rule_corpus"]["matches"])
     elif positions:
-        block["product_review"] = _tableware_review(positions, permits)
+        matched = {metal_tableware_position(r) for r in block["rule_corpus"]["matches"]}
+        block["product_review"] = _tableware_review(tuple(p for p in positions if p in matched), permits)
     elif any(act["act_code"] == "009/2011" for act in block["archive_acts"]):
         block["product_review"] = _cosmetics_review(description, country, permits)
     return {**result, "normative_block": block}

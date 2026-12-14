@@ -95,7 +95,25 @@ TABLEWARE_FACTS = {
 }
 
 
+# The three metal rows of the same national edition have different selectors.
+# The adjacent ten-digit enameled cast-iron code is not in row 2.1.
+_METAL_SELECTORS = {
+    "7323 94 000 0": "2.1",
+    "7323 93 000 0": "3.1",
+    "7323 93 000 0 или из группы 82": "4.1",
+}
+ENAMEL_CODES = {"enameled_steel_household": "7323940000", "enameled_cast_iron_household": "7323920000"}
+
+
+def metal_tableware_position(row):
+    if row["edition_id"] == "rf642.pdf":
+        return _METAL_SELECTORS.get(row["code_expression"])
+    return None
+
+
 def tableware_code_agrees(code, use):
+    if use in ENAMEL_CODES:
+        return code == ENAMEL_CODES[use]
     if use == "adult_ceramic_food":
         return code.startswith(("691110", "69120025", "69120029"))
     if use == "adult_artistic_ceramic":
@@ -114,10 +132,18 @@ def tableware_code_agrees(code, use):
 
 
 def _in_tableware_facts(row, use, age):
+    national = metal_tableware_position(row)
+    if national:
+        if age not in (None, "unknown", "adult"):
+            return False
+        if use in ENAMEL_CODES:
+            return national == "2.1" and use == "enameled_steel_household"
+        # The generic non-food flag alone does not rule out household utensils.
+        return use in (None, "unknown", "non_food")
     position = row.get("tableware_position")
     if not position:
         return True
-    if use == "non_food":
+    if use in {"non_food", "other_household_item"}:
         return False
     if position in {"6", "6¹"}:
         return (use not in TABLEWARE_FACTS

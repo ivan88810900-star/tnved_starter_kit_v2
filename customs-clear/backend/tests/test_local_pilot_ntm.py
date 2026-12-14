@@ -142,7 +142,8 @@ class LocalNormativeBlockTests(unittest.TestCase):
     @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
     def test_national_tableware_routes_are_scoped_by_product_and_code(self, lookup):
         cases = {
-            "7323940000": ["2.1"],
+            "7323940000": [],
+            "7323920000": [],
             "7323930000": ["3.1", "4.1"],
             "8215201000": ["4.1"],
             "8215991000": ["4.1"],
@@ -158,7 +159,7 @@ class LocalNormativeBlockTests(unittest.TestCase):
                     self.assertIn("?index=", row["source_url"])
                 self.assertEqual(block["required_documents"], [])
                 self.assertEqual(block["missing_documents"], [])
-        for code in ("8205598099", "7323920000", "8215999000", "9403208009"):
+        for code in ("8205598099", "7323910000", "7323990000", "8215999000", "9403208009"):
             with self.subTest(code=code):
                 self.assertNotIn("product_review", archive_normative_block(code, "кастрюля")["normative_block"])
 
@@ -211,13 +212,13 @@ class LocalNormativeBlockTests(unittest.TestCase):
     def test_child_intent_and_document_numbers_never_admit_a_shipment(self, lookup):
         permits = [{"type": "ДС", "number": "EXAMPLE-ONLY"}, {"type": "СГР", "number": "EXAMPLE-ONLY"}]
         with patch("app.services.local_pilot_ntm._product_documents", side_effect=AssertionError("unrelated certificate register")):
-            result = archive_normative_block("7323940000", "Кастрюля для детей", permits=permits)
+            result = archive_normative_block("7323940000", "Кастрюля для детей", tableware_age="over_3", permits=permits)
         block = result["normative_block"]
         review = block["product_review"]
         self.assertEqual(result["status"], "WARNING")
         self.assertEqual(block["assessment"], "INSUFFICIENT_EVIDENCE")
-        self.assertIn("для взрослых", review["source_routes"][0]["condition"])
-        self.assertTrue(any("детской" in q for q in review["questions"]))
+        self.assertEqual(review["source_routes"], [])
+        self.assertIn("ТР ТС 007/2011", review["questions"][0])
         self.assertEqual(review["product_documents"]["submitted_count"], 2)
         self.assertFalse(review["product_documents"]["registry_checked"])
         self.assertFalse(review["product_documents"]["shipment_verified"])
@@ -226,6 +227,38 @@ class LocalNormativeBlockTests(unittest.TestCase):
         self.assertIn("Сноска 2", review["edition"]["scope_limit"])
         self.assertIn("заголовок", review["edition"]["scope_limit"])
         self.assertIn("01.09.2026", review["edition"]["limit"])
+
+    @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
+    def test_enameled_household_tableware_uses_the_dated_row_and_confirmed_material(self, lookup):
+        defaults = dict(tableware_use="enameled_steel_household", tableware_age="adult",
+                        operation_date="2026-12-14", operation_direction="import")
+
+        def review(code="7323940000", **facts):
+            block = archive_normative_block(code, "Хозяйственное изделие", **(defaults | facts))["normative_block"]
+            self.assertEqual(block["assessment"], "INSUFFICIENT_EVIDENCE")
+            self.assertEqual((block["required_documents"], block["missing_documents"]), ([], []))
+            self.assertFalse(block["product_review"]["product_documents"]["shipment_verified"])
+            return block["product_review"]
+
+        for day in (date(2025, 9, 1), "2026-01-29", "2026-09-01", "2026-12-14"):
+            item = review(operation_date=day)
+            route, = item["source_routes"]
+            self.assertEqual(route["document_type"], "Декларация о соответствии")
+            self.assertIn("2.1", route["locator"])
+            self.assertIn("аккредитованной лаборатории", route["condition"])
+            self.assertTrue(route["source_url"].endswith("?index=219"))
+            self.assertIn("№ 63", item["edition"]["scope_limit"])
+            self.assertIn("24788-2018", item["questions"][0])
+        for facts in ({"tableware_age": "unknown"}, {"tableware_age": "exactly_3"}, {"tableware_use": "unknown"},
+                      {"tableware_use": "other_household_item"}, {"tableware_use": "enameled_cast_iron_household"},
+                      {"operation_date": "2025-08-31"}, {"operation_date": "2026-12-15"}, {"operation_date": None},
+                      {"operation_direction": "export"}, {"operation_direction": "unknown"}):
+            with self.subTest(facts=facts):
+                self.assertEqual(review(**facts)["source_routes"], [])
+        for use in ("unknown", "enameled_cast_iron_household", "enameled_steel_household"):
+            item = review("7323920000", tableware_use=use)
+            self.assertEqual(item["source_routes"], [])
+            self.assertIn("7323920000", item["questions"][0])
 
     @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
     def test_glass_plate_needs_explicit_use_and_manufacturer_age(self, lookup):
