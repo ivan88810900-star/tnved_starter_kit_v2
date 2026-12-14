@@ -947,6 +947,10 @@ class CatalogCandidateIndex:
         original, detail = map(_normalize_title, (description, clarification))
         if not _tyre_article(original):
             return None
+        # An interrogative invoice cell is not an assertion by the supplier.
+        # Do not silently remove its question mark during vocabulary matching.
+        if any(mark in original or mark in detail for mark in ("?", "？")):
+            return [], _TYRE_CONFLICT
         text = original + " " + detail
         # Some unrelated Russian nouns are also called a "шина".
         if _TYRE_HOMONYM.search(original):
