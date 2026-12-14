@@ -304,10 +304,22 @@ _TYRE_LABELS = {"passenger": "для легковых автомобилей", "
                 "bicycle": "для велосипедов"}
 _TYRE_HOMONYM = re.compile(r"\b(?:электрическ|электротехнич|токопровод|распределительн|медицинск|"
                            r"ортопедическ|стоматолог|иммобилизац|интерфейс|компьютерн|медн|железнодорожн)")
-_TYRE_ASSEMBLY = re.compile(r"\b(?:массивн|цельнолит|полупневматическ|непневматическ|полиуретанов|"
-                            r"сборк|сборе|комплект|диск|обод|камер[ау]|накладк|водител|лечен|фиксаци)")
-_TYRE_TRANSIT = re.compile(r"\b(?:достав|транспортиров|перевозится|перевозятся|отгруз|"
-                           r"отправляется|перевозит(?:ся|ься))")
+# A naked word match does not prove that a vehicle is the destination of the
+# tyre. Consume the supported product, condition and intended-use phrases.
+# Other content can describe a different article, an intermediary or a doubt.
+_TYRE_DESCRIPTION_WORDS = re.compile(
+    r"\b(?:пневматическ|резинов|автомобильн|зимн|летн|всесезонн)[а-я]*\b|"
+    r"\b(?:для|из|и|или|городского|городских|затем|впоследствии)\b")
+_TYRE_NEGATIVE = re.compile(r"\b(?:невосстановленн[а-я]*|не восстановлен[а-я]*|без восстановления)\b")
+_TYRE_UNKNOWN = re.compile(r"\b(?:назначение|состояние|восстановление|способ обработки) "
+                           r"(?:неизвест[а-я]*|не (?:подтвержден[а-я]*|установлен[а-я]*))\b")
+
+
+def _tyre_supported(text):
+    for pattern in (_TYRE_NOUN, _TYRE_UNKNOWN, _TYRE_NEGATIVE, *_TYRE_STATES.values(),
+                    *_TYRE_USES.values(), _TYRE_DESCRIPTION_WORDS):
+        text = re.sub(pattern, " ", text)
+    return not re.search(r"[\w]", text)
 
 
 def _tyre_article(text):
@@ -326,12 +338,10 @@ def _tyre_article(text):
 
 def _tyre_facts(text):
     # An explicit negative state is stronger evidence than a word match.
-    not_retreaded = bool(re.search(r"\b(?:невосстановленн[а-я]*|не восстановлен[а-я]*|без восстановления)\b", text))
-    no_retread_info = r"\bвосстановление (?:не подтверждено|не установлено|неизвестно)\b"
-    affirmative = re.sub(no_retread_info, "", text)
-    affirmative = re.sub(r"\b(?:невосстановленн[а-я]*|не восстановлен[а-я]*|без восстановления)\b", "", affirmative)
-    states = {k for k,rx in _TYRE_STATES.items() if re.search(rx,affirmative)}
-    uses = {k for k,rx in _TYRE_USES.items() if re.search(rx, text)}
+    not_retreaded = bool(_TYRE_NEGATIVE.search(text))
+    affirmative = _TYRE_NEGATIVE.sub("", _TYRE_UNKNOWN.sub("", text))
+    states = {k for k, rx in _TYRE_STATES.items() if re.search(rx, affirmative)}
+    uses = {k for k, rx in _TYRE_USES.items() if re.search(rx, text)}
     # A previously used casing can have been retreaded. An explicit chronology
     # distinguishes that case from two contradictory current states.
     if states == {"used", "retreaded"} and re.search(r"(?:затем|впоследствии) восстановлен", affirmative):
@@ -941,7 +951,7 @@ class CatalogCandidateIndex:
         # Some unrelated Russian nouns are also called a "шина".
         if _TYRE_HOMONYM.search(original):
             return None
-        if _TYRE_HOMONYM.search(detail) or _TYRE_ASSEMBLY.search(text) or _TYRE_TRANSIT.search(text):
+        if not _tyre_supported(text):
             return [], _TYRE_SHAPE
         original_states, original_uses, original_no = _tyre_facts(original)
         detail_states, detail_uses, detail_no = _tyre_facts(detail)
@@ -949,20 +959,12 @@ class CatalogCandidateIndex:
         uses = original_uses | detail_uses
         if len(states) > 1 or len(uses) > 1 or ("retreaded" in states and (original_no or detail_no)):
             return [], _TYRE_CONFLICT
-        # Keep free negation, hypotheticals, and unsupported product conditions
-        # out of a positive suggestion. An unknown original can be clarified.
-        without_known_negation = re.sub(r"\b(?:не восстановлен[а-я]*|без восстановления|"
-                                        r"восстановление не подтверждено|восстановление не установлено)\b", "", text)
-        if re.search(r"\b(?:не|кроме|возможно|предположительно|вероятно)\b|\b(?:для|под|до) восстановления\b",
-                     without_known_negation):
-            return [], _TYRE_STATE
-        if re.search(r"\b(?:неизвестн|неизвестно|не установлено|нет данных)", detail):
+        if _TYRE_UNKNOWN.search(detail):
             return [], _TYRE_STATE if not states else _TYRE_USE
-        if re.search(r"\b(?:неизвестн|не установлено|не подтверждено|не уточнен)", original):
-            # A qualifier in the original may only be resolved by an explicit new fact on the same axis.
-            if re.search(r"назначение (?:неизвестно|не установлено|не подтверждено)", original) and not detail_uses:
+        if _TYRE_UNKNOWN.search(original):
+            if "назначение" in original and not detail_uses:
                 return [], _TYRE_USE
-            if re.search(r"(?:восстановление|состояние) (?:неизвестно|не установлено|не подтверждено)", original) and not detail_states:
+            if not detail_states and not original_states:
                 return [], _TYRE_STATE
         if not states or (states == {"used"} and not (original_no or detail_no)):
             return [], _TYRE_STATE
