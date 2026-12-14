@@ -56,6 +56,40 @@ class LocalInvoiceTests(unittest.TestCase):
         self.client = self.enterContext(TestClient(app))
         self.base = "/api/local-invoice/drafts"
 
+    def test_load_range_is_an_alternative_to_a_documented_number(self):
+        from app.services.local_catalog_candidates import CatalogCandidateIndex
+        from app.services.local_pilot_invoice import _positive_label
+        branch = ["Шины и покрышки пневматические резиновые новые:",
+                  "для автобусов или моторных транспортных средств для перевозки грузов:"]
+        rows = [row("4011201000", "coded", branch + ["с индексом нагрузки не более 121"]),
+                row("4011209000", "coded", branch + ["с индексом нагрузки более 121"])]
+        index = CatalogCandidateIndex([(r["code"], r["label"], r["path"]) for r in rows], _positive_label)
+        self.enterContext(patch.object(SmallCatalog, "rows", rows))
+        self.enterContext(patch.object(SmallCatalog, "navigation_enabled", True, create=True))
+        self.enterContext(patch("app.api.local_pilot_invoice.TnvedRecoveryStore", SmallCatalog))
+        self.enterContext(patch.object(CatalogCandidateIndex, "open", return_value=index))
+        login_declarant(self.client)
+        draft = self.client.post(self.base, json={"description": "Шина новая для автобуса 205/75 R17.5"}).json()
+        line = self.base + "/" + draft["draft_id"] + "/lines/1"
+        first = self.client.post(line + "/candidates", json={}).json()
+        self.assertIn("индекс нагрузки", first["product_question"])
+        self.assertIn("диапазон", first["question"]["text"])
+        self.assertNotIn("explanation", first["question"])
+        self.assertEqual(len(first["question"]["options"]), 2)
+        for option in first["question"]["options"]:
+            choice = {"answers": [option["value"]]}
+            second = self.client.post(line + "/candidates", json=choice).json()
+            self.assertIsNone(second["product_question"])
+            leaf, = second["candidates"]
+            self.assertEqual(leaf["label"], option["label"])
+            self.assertFalse(leaf["selectable"])
+            premature = self.client.put(line + "/choice", json={**choice, "code": leaf["code"]})
+            self.assertEqual(premature.status_code, 422)
+            choice["answers"].append(second["question"]["options"][0]["value"])
+            last = self.client.post(line + "/candidates", json=choice).json()
+            self.assertTrue(last["candidates"][0]["selectable"])
+            self.assertIsNone(last["selected_code"])
+
     def test_tyre_clarification_and_source_confirmation_before_save(self):
         from app.services.local_catalog_candidates import CatalogCandidateIndex
         from app.services.local_pilot_invoice import _positive_label

@@ -195,7 +195,7 @@ export function LocalQuoteComparison({context,current}: {context?: InvoiceQuoteC
       binding = {...context, line, reference: receipt.invoice_ref,
         endpoint: '/local-invoice/drafts/' + context.draftId + '/lines/' + line + '/quote-binding'};
     } else if (receipt.invoice_ref !== context.reference) {
-      throw new Error('Квитанция относится к другой строке инвойса.');
+      throw new Error('Квитанция не соответствует текущей строке инвойса. Проверьте код и исходные данные.');
     }
     await invoiceQuoteProof(binding,receipt.inputs,receipt.measure_source,receipt.invoice_proof);
     if(!replay) return receipt;

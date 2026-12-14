@@ -19,7 +19,7 @@ from ..local_pilot_payments import LocalQuoteRequest, catalog_code_issue, pilot_
 from ..security import require_authenticated_user
 from ..services.declaration_draft_service import normalize_declaration_line
 from ..services.extractor import extract_invoice_and_packing_from_files
-from ..services.local_catalog_candidates import CatalogCandidateIndex, _FOOD_PREPARATION, read_label_text
+from ..services.local_catalog_candidates import CatalogCandidateIndex, _FOOD_PREPARATION, _TYRE_LOAD, read_label_text
 from ..services.tnved_recovery_store import TnvedRecoveryStore
 from ..services.local_pilot_invoice import MAX_CLARIFICATION, PRODUCT_QUESTIONS, _positive_label, _stored_detail, PilotDrafts, find_candidates, invoice_source_fields, narrow_candidates
 
@@ -271,7 +271,12 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
         for row in candidates[:page_size]:
             source = index.sources.get(row["code"]) if index else None
             page.append({**row, "source": source, "selectable": not (row.get("needs_branch") and question)})
-        if question and not question.get("kind") and len(candidates) > 1 and any(row.get("needs_branch") for row in candidates):
+        if notice == _TYRE_LOAD and body.answers:
+            # The user has already confirmed a range. Keep the final path confirmation.
+            notice = None
+        if notice == _TYRE_LOAD and question and len(candidates) > 1:
+            question["text"] = "Или выберите диапазон по маркировке шины"
+        elif question and not question.get("kind") and len(candidates) > 1 and any(row.get("needs_branch") for row in candidates):
             question["explanation"] = "Торговое название подходит к нескольким позициям. Сверьте назначение и материалы с описанием изготовителя."
         notes = index.food_notes_source if index and (notice == _FOOD_PREPARATION or any(
             row["code"].startswith("2008") for row in candidates)) else None
