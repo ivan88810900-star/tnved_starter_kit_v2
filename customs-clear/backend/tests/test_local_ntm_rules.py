@@ -722,8 +722,15 @@ class LocalRuleCorpusTests(unittest.TestCase):
         self.assertFalse(matches("8215991000", "stainless_tableware"))
         for code in ("8215999000", "8215209000", "8215108000", "8205400000", "8212200000", "8211940000"):
             self.assertFalse(matches(code))
-        for code in ("8211910001", "8215102000", "8215910000", "8214900000"):
+        for code in ("8211910001", "8215102000", "8215910000", "8214900000", "8201500000", "8208300000"):
             self.assertEqual(matches(code), {"4.1"})  # index only; other materials and functions remain open
+            self.assertEqual(matches(code, "stainless_cutlery"), {"4.1"})
+        for code in ("8204110000", "8211950000", "8214200000"):
+            self.assertFalse(matches(code))
+        self.assertFalse(matches("7323930000", "unknown", age="under_3"))
+        child = evaluate_local_rules("7323930000", tableware_use="unknown", tableware_age="under_3",
+                                     operation_date="2026-12-14", direction="import")["matches"]
+        self.assertTrue(any(r.get("tableware_position") == "6" for r in child))
         self.assertFalse(matches("7323930000", "stainless_cutlery", age="under_3"))
         self.assertFalse(matches("7323930000", "stainless_cutlery", direction="export"))
         self.assertFalse(matches("7323930000", "stainless_cutlery", day="2025-08-31"))

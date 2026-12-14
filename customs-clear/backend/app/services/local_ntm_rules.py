@@ -112,13 +112,14 @@ STAINLESS_USES = {
 STAINLESS_CODES = {"7323930000", "8215201000", "8215991000", "8215103000"}
 
 
-def _may_be_cutlery_82(code):
-    # Partial name screening of «из 82». A mixed heading may still need material,
-    # function and construction. These unresolved candidates never yield a route.
-    if code.startswith("8215"):
-        return code not in {"8215108000", "8215209000", "8215999000"}
-    return (code in {"8205510090", "8205598099", "8210000000", "8213000000", "8214900000"}
-            or code.startswith(("821110", "821191", "821192", "821193")))
+# PDF 82, pp. 3, 4, 9 and 10. These exact names are either tools or parts
+# outside the examined finished utensils, or residual siblings of stainless steel.
+# For every other unexamined heading the published «из 82» remains unresolved.
+_CUTLERY_EXCLUDED_CODES = {
+    "8205400000", "8211940000", "8211950000", "8214200000",
+    "8215108000", "8215209000", "8215999000",
+}
+_CUTLERY_EXCLUDED_HEADINGS = ("8204", "8212")  # wrenches/socket heads; razors/blades
 
 
 def metal_tableware_position(row):
@@ -156,14 +157,19 @@ def tableware_code_agrees(code, use):
 def _in_tableware_facts(code, row, use, age):
     national = metal_tableware_position(row)
     if national:
-        if national == "4.1" and code.startswith("82") and not _may_be_cutlery_82(code):
+        if national == "4.1" and (code in _CUTLERY_EXCLUDED_CODES or code.startswith(_CUTLERY_EXCLUDED_HEADINGS)):
             return False
         if age not in (None, "unknown", "adult"):
             return False
         if use in ENAMEL_CODES:
             return national == "2.1" and use == "enameled_steel_household"
         if use in STAINLESS_USES:
-            return national == STAINLESS_USES[use] and tableware_code_agrees(code, use)
+            if national != STAINLESS_USES[use]:
+                return False
+            # The studied profiles and the mixed plated set have exact selectors.
+            # A generic utensil confirmation on another «из 82» candidate may
+            # remain in the index. It does not create a product route there.
+            return (use == "stainless_cutlery" and code.startswith("82")) or tableware_code_agrees(code, use)
         # The generic non-food flag alone does not rule out household utensils.
         return use in (None, "unknown", "non_food")
     position = row.get("tableware_position")
