@@ -56,6 +56,36 @@ class LocalInvoiceTests(unittest.TestCase):
         self.client = self.enterContext(TestClient(app))
         self.base = "/api/local-invoice/drafts"
 
+    def test_tyre_clarification_and_source_confirmation_before_save(self):
+        from app.services.local_catalog_candidates import CatalogCandidateIndex
+        from app.services.local_pilot_invoice import _positive_label
+        heading = "Шины и покрышки пневматические резиновые:"
+        branch = "шины и покрышки восстановленные:"
+        code = "4012120000"
+        leaf = "для автобусов или моторных транспортных средств для перевозки грузов"
+        action = row(code, "coded", [heading, branch, leaf])
+        index = CatalogCandidateIndex([(code, leaf, action["path"])], _positive_label)
+        self.enterContext(patch.object(SmallCatalog, "rows", [action]))
+        self.enterContext(patch.object(SmallCatalog, "navigation_enabled", True, create=True))
+        self.enterContext(patch("app.api.local_pilot_invoice.TnvedRecoveryStore", SmallCatalog))
+        self.enterContext(patch.object(CatalogCandidateIndex, "open", return_value=index))
+        login_declarant(self.client)
+        draft = self.client.post(self.base, json={"description": "Покрышка автомобильная"}).json()
+        address = self.base + "/" + draft["draft_id"]
+        line = address + "/lines/1"
+        initial = self.client.post(line + "/candidates", json={}).json()
+        self.assertIn("состоянии", initial["product_question"])
+        facts = {"clarification": "после восстановления, для автобуса"}
+        choices = self.client.post(line + "/candidates", json=facts).json()
+        self.assertFalse(choices["candidates"][0]["selectable"])
+        self.assertEqual(self.client.put(line + "/choice", json={**facts, "code": code}).status_code, 422)
+        confirm = choices["question"]["options"][0]["value"]
+        saved = self.client.put(line + "/choice", json={**facts, "answers": [confirm], "code": code})
+        self.assertEqual(saved.status_code, 200)
+        final = self.client.get(address).json()["lines"][0]
+        self.assertEqual((final["description"], final["clarification"], final["selected_code"]),
+                         ("Покрышка автомобильная", facts["clarification"], code))
+
     def test_handoff_requires_current_explicit_choice_and_owner(self):
         login_declarant(self.client)
         book = Workbook()

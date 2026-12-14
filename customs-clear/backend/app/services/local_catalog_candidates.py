@@ -278,6 +278,67 @@ _TEXTILE_NOTES = {
 }
 
 
+_TYRE_STATE = ("Уточните по документам, в каком состоянии поставляется пневматическая резиновая шина: "
+               "новая, восстановленная или бывшая в употреблении. Сам факт эксплуатации не подтверждает восстановление.")
+_TYRE_USE = ("Для какого транспорта изготовлена шина? Укажите легковой автомобиль, автобус, "
+             "грузовой автомобиль или другой конкретный вид транспорта.")
+_TYRE_CONFLICT = "Уточните противоречащие друг другу характеристики шины по исходным документам."
+_TYRE_SHAPE = "Уточните, является ли товар готовой пневматической резиновой шиной. Для деталей и других конструкций применяются другие ветви."
+_TYRE_QUESTIONS = {_TYRE_STATE, _TYRE_USE, _TYRE_CONFLICT, _TYRE_SHAPE}
+_TYRE_NOUN = re.compile(r"\b(?:автошин[ауы]?|шин[ауы]|покрышк[аиу])\b")
+_TYRE_STATES = {
+    "new": r"\bнов(?:ая|ые|ую|ых)\b",
+    "retreaded": r"\bвосстановленн[а-я]*\b|\bпосле восстановления\b|\bвосстановлен(?:а|ы)\b",
+    "used": r"\bб[ /.-]*у\b|\b(?:бывш[а-я]*|был[аи]?) в (?:употреблении|эксплуатации)\b",
+}
+_TYRE_USES = {
+    "passenger": r"\b(?:легков[а-я]* (?:автомобил|машин|шин|покрышк)[а-я]*|легковуш[а-я]*|"
+                 r"спортивн[а-я]* автомобил[а-я]*|грузопассажирск[а-я]* (?:автомобил[а-я]*[- ]+)?фургон[а-я]*)\b",
+    "commercial": r"\b(?:автобус[а-я]*|грузовик[а-я]*|грузов[а-я]* (?:автомобил|транспорт|машин|шин|покрышк)[а-я]*|перевозк[аиу] грузов)\b",
+    "aircraft": r"\b(?:авиационн[а-я]*|воздушн[а-я]* суд[а-я]*|самолет[а-я]*|вертолет[а-я]*)\b",
+    "motorcycle": r"\bмотоцикл[а-я]*\b",
+    "bicycle": r"\bвелосипед[а-я]*\b",
+}
+_TYRE_LABELS = {"passenger": "для легковых автомобилей", "commercial": "для автобусов",
+                "aircraft": "для использования на воздушных судах", "motorcycle": "для мотоциклов",
+                "bicycle": "для велосипедов"}
+_TYRE_HOMONYM = re.compile(r"\b(?:электрическ|электротехнич|токопровод|распределительн|медицинск|"
+                           r"ортопедическ|стоматолог|иммобилизац|интерфейс|компьютерн|медн|железнодорожн)")
+_TYRE_ASSEMBLY = re.compile(r"\b(?:массивн|цельнолит|полупневматическ|непневматическ|полиуретанов|"
+                            r"сборк|сборе|комплект|диск|обод|камер[ау]|накладк|водител|лечен|фиксаци)")
+_TYRE_TRANSIT = re.compile(r"\b(?:достав|транспортиров|перевозится|перевозятся|отгруз|"
+                           r"отправляется|перевозит(?:ся|ься))")
+
+
+def _tyre_article(text):
+    noun = _TYRE_NOUN.search(text)
+    if not noun:
+        return False
+    # Only descriptors of the shipped article may precede its name. A wheel,
+    # cover, pump or inner tube "for a tyre" remains a different article.
+    prefix = text[:noun.start()]
+    prefix = re.sub(r"^для [а-я -]+:\s*", "", prefix)
+    words = re.findall(r"[а-я]+", prefix)
+    return all(re.fullmatch(r"(?:автомобильн|автобусн|легков|грузов|пневматическ|резинов|"
+                            r"зимн|летн|всесезонн|восстановленн|нов|подержанн)[а-я]*", w)
+               for w in words)
+
+
+def _tyre_facts(text):
+    # An explicit negative state is stronger evidence than a word match.
+    not_retreaded = bool(re.search(r"\b(?:невосстановленн[а-я]*|не восстановлен[а-я]*|без восстановления)\b", text))
+    no_retread_info = r"\bвосстановление (?:не подтверждено|не установлено|неизвестно)\b"
+    affirmative = re.sub(no_retread_info, "", text)
+    affirmative = re.sub(r"\b(?:невосстановленн[а-я]*|не восстановлен[а-я]*|без восстановления)\b", "", affirmative)
+    states = {k for k,rx in _TYRE_STATES.items() if re.search(rx,affirmative)}
+    uses = {k for k,rx in _TYRE_USES.items() if re.search(rx, text)}
+    # A previously used casing can have been retreaded. An explicit chronology
+    # distinguishes that case from two contradictory current states.
+    if states == {"used", "retreaded"} and re.search(r"(?:затем|впоследствии) восстановлен", affirmative):
+        states = {"retreaded"}
+    return states, uses, not_retreaded
+
+
 _RUBBER_THREAD_QUESTION = (
     "Уточните, из чего состоят сердечник и покрытие. Для цельной нити укажите "
     "вулканизацию и размер поперечного сечения. Свыше 5 мм важны форма и пористость резины."
@@ -588,6 +649,7 @@ class CatalogCandidateIndex:
                     and "в порошке" in r["path"][2].lower()],
             "frozen": [r for r in self.rows if r["code"].startswith("2105")],
         }
+        self.tyre_paths = [r for r in self.rows if r["code"].startswith(("4011", "4012"))]
         self.thread_paths = [r for r in self.rows if r["code"].startswith(("4007", "4008", "5604"))]
         self.textile_paths = {
             heading: [r for r in self.rows if r["code"].startswith(heading)]
@@ -870,6 +932,60 @@ class CatalogCandidateIndex:
         if len(matches) != 1:
             return [], question
         return [{**matches[0], "needs_branch": True, "evidence": [description, *([clarification] if clarification else [])]}], None
+
+    def tyre_candidates(self, description, clarification):
+        original, detail = map(_normalize_title, (description, clarification))
+        if not _tyre_article(original):
+            return None
+        text = original + " " + detail
+        # Some unrelated Russian nouns are also called a "шина".
+        if _TYRE_HOMONYM.search(original):
+            return None
+        if _TYRE_HOMONYM.search(detail) or _TYRE_ASSEMBLY.search(text) or _TYRE_TRANSIT.search(text):
+            return [], _TYRE_SHAPE
+        original_states, original_uses, original_no = _tyre_facts(original)
+        detail_states, detail_uses, detail_no = _tyre_facts(detail)
+        states = original_states | detail_states
+        uses = original_uses | detail_uses
+        if len(states) > 1 or len(uses) > 1 or ("retreaded" in states and (original_no or detail_no)):
+            return [], _TYRE_CONFLICT
+        # Keep free negation, hypotheticals, and unsupported product conditions
+        # out of a positive suggestion. An unknown original can be clarified.
+        without_known_negation = re.sub(r"\b(?:не восстановлен[а-я]*|без восстановления|"
+                                        r"восстановление не подтверждено|восстановление не установлено)\b", "", text)
+        if re.search(r"\b(?:не|кроме|возможно|предположительно|вероятно)\b|\b(?:для|под|до) восстановления\b",
+                     without_known_negation):
+            return [], _TYRE_STATE
+        if re.search(r"\b(?:неизвестн|неизвестно|не установлено|нет данных)", detail):
+            return [], _TYRE_STATE if not states else _TYRE_USE
+        if re.search(r"\b(?:неизвестн|не установлено|не подтверждено|не уточнен)", original):
+            # A qualifier in the original may only be resolved by an explicit new fact on the same axis.
+            if re.search(r"назначение (?:неизвестно|не установлено|не подтверждено)", original) and not detail_uses:
+                return [], _TYRE_USE
+            if re.search(r"(?:восстановление|состояние) (?:неизвестно|не установлено|не подтверждено)", original) and not detail_states:
+                return [], _TYRE_STATE
+        if not states or (states == {"used"} and not (original_no or detail_no)):
+            return [], _TYRE_STATE
+        if not uses:
+            return [], _TYRE_USE
+        state, use = states.pop(), uses.pop()
+        rows = []
+        for row in self.tyre_paths:
+            path = row["path"]
+            if state == "new" and len(path) > 2 and path[1].startswith("Шины и покрышки пневматические резиновые новые"):
+                if path[2].startswith(_TYRE_LABELS[use]):
+                    rows.append(row)
+            elif len(path) >= 4 and path[2] == "шины и покрышки восстановленные:" and state == "retreaded":
+                target = "прочие" if use in {"motorcycle", "bicycle"} else _TYRE_LABELS[use]
+                if path[3].startswith(target):
+                    rows.append(row)
+            elif (state == "used" and len(path) == 4 and path[2] == "шины и покрышки пневматические, бывшие в употреблении:"
+                  and (use == "aircraft" or path[3] == "прочие")):
+                rows.append(row)
+        if not rows:
+            return [], _TYRE_USE
+        return [{**r, "needs_branch": True, "evidence": [v for v in (description, clarification) if v]}
+                for r in rows], None
 
     def textile_candidates(self, description, clarification):
         thread = _rubber_thread_rows(self, description, clarification)

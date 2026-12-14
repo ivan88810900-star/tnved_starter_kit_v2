@@ -16,6 +16,47 @@ from tests.support_auth import login_admin, login_declarant
 
 
 class CatalogCandidatesTests(unittest.TestCase):
+    def test_tyre_state_and_vehicle_must_belong_to_the_same_finished_article(self):
+        heading = "Шины и покрышки пневматические резиновые, восстановленные или бывшие в употреблении:"
+        path = ["Группа 40", heading, "шины и покрышки восстановленные:"]
+        passenger = "для легковых автомобилей (включая грузопассажирские автомобили-фургоны и спортивные автомобили)"
+        commercial = "для автобусов или моторных транспортных средств для перевозки грузов"
+        used = ["Группа 40", heading, "шины и покрышки пневматические, бывшие в употреблении:", "прочие"]
+        index = CatalogCandidateIndex([("4012110000", passenger, path + [passenger]),
+                                       ("4012120000", commercial, path + [commercial]),
+                                       ("4012200009", "прочие", used)], _positive_label)
+        for desc, fact, target in (
+            ("Автомобильная шина", "восстановленная, для спортивного автомобиля", "4012110000"),
+            ("Для автобуса: восстановленные шины", "", "4012120000"),
+            ("Покрышка для грузовика", "была в употреблении, затем восстановлена", "4012120000"),
+            ("Шина бывшая в эксплуатации для грузовика", "без восстановления", "4012200009"),
+        ):
+            with self.subTest(desc=desc, fact=fact):
+                candidates, _, _ = find_candidates(None, desc, fact, index)
+                rows, question = narrow_candidates(candidates, [])
+                self.assertEqual([r["code"] for r in rows], [target])
+                self.assertTrue(rows[0]["needs_branch"])
+                agreed, pending = narrow_candidates(rows, [question["options"][0]["value"]])
+                self.assertIsNone(pending)
+                self.assertFalse(agreed[0]["needs_branch"])
+        for desc, fact in (
+            ("Восстановленная покрышка", ""), ("Новая шина для грузовика", "восстановлена"),
+            ("Шины б/у для автобуса", ""), ("Автомобильная шина", "назначение неизвестно"),
+            ("Покрышка восстановленная для автобуса", "для легкового автомобиля"),
+            ("Шина", "ортопедическая для фиксации, восстановленная, для водителя легкового автомобиля"),
+            ("Шина", "восстановленная для легкового прицепа"),
+            ("Шина автомобильная", "восстановленная для самолёта, доставляется на грузовом автомобиле"),
+            ("Шина автомобильная", "восстановленная легковая, на диске в сборе"),
+            ("Шина автомобильная", "восстановленная, в комплекте с диском для грузовика"),
+            ("Шина для автобуса, восстановление не подтверждено", ""),
+        ):
+            with self.subTest(desc=desc, fact=fact):
+                rows, _, question = find_candidates(None, desc, fact, index)
+                self.assertEqual(rows, [])
+                self.assertTrue(question)
+        for accessory in ("Камера для шины грузовика", "Чехол для легковой шины"):
+            self.assertIsNone(index.tyre_candidates(accessory, "восстановленная"))
+
     def test_rubber_thread_core_section_and_otherwise_identical_leaves(self):
         name = "Вулканизованные резиновые нити и корд"
         coat = "резиновые нить и шнур, с текстильным покрытием"
