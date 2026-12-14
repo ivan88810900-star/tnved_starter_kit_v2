@@ -146,6 +146,36 @@ class LocalInvoiceTests(unittest.TestCase):
         self.assertEqual(self.client.post(self.base+"/"+draft["draft_id"]+"/lines/1/quote-binding",
                                         json={"inputs":ordinary,"measure_source":"invoice"}).status_code,422)
 
+    def test_invoice_sets_cannot_supply_pieces_even_when_numbers_match(self):
+        login_declarant(self.client)
+        code = "4012110000"
+        self.enterContext(patch.object(SmallCatalog, "rows", [row(code, "coded", ["Шины"])]))
+        book = Workbook()
+        book.active.append(["Описание", "Количество", "Единица"])
+        book.active.append(["Шины", 2, "комплект"])
+        book.active.append(["Шины", 8, "шт"])
+        stream = io.BytesIO()
+        book.save(stream)
+        draft = self.client.post(self.base + "/upload", files={"file": ("sets.xlsx", stream.getvalue())}).json()
+        lines = self.base + "/" + draft["draft_id"] + "/lines/"
+        for line in ("1", "2"):
+            self.client.put(lines + line + "/choice", json={"code": code}).raise_for_status()
+        inputs = {"hs_code": code, "customs_value": 4000, "extra_quantity": 8,
+                  "formula": {"kind": "combined_max", "amount": 202, "currency": "RUB", "unit": "pcs", "percent": 15}}
+        sets = lines + "1/quote-binding"
+        pieces = lines + "2/quote-binding"
+        for count in (2, 8):
+            body = {"inputs": {**inputs, "extra_quantity": count}, "measure_source": "invoice"}
+            self.assertEqual(self.client.post(sets, json=body).status_code, 422)
+        manual = {"inputs": inputs, "measure_source": "manual"}
+        proof = self.client.post(sets, json=manual).json()["proof"]
+        signed = {**manual, "proof": proof}
+        self.assertEqual(self.client.post(sets, json=signed).status_code, 200)
+        modified = {**signed, "inputs": {**inputs, "extra_quantity": 2}}
+        self.assertEqual(self.client.post(sets, json=modified).status_code, 409)
+        self.assertEqual(self.client.post(pieces, json=signed).status_code, 409)
+        self.assertEqual(self.client.post(pieces, json={"inputs": inputs, "measure_source": "invoice"}).status_code, 200)
+
     def test_sugar_quote_binding_matches_its_own_confirmed_net_kilograms(self):
         login_declarant(self.client)
         code = "1701121009"
