@@ -1,5 +1,5 @@
 import { isAxiosError } from 'axios';
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { loginCompleted, logoutCompleted, openLoginDialog } from '../components/AuthBar';
@@ -22,18 +22,22 @@ function errorText(error: unknown) {
   return 'Действие не выполнено. Проверьте вход и повторите попытку.';
 }
 
-function InvoiceLine({ draftId, item, preview, onSaved }: { draftId: string; item: Line; preview?: Choice; onSaved: (line: Line) => void }) {
+function InvoiceLine({ draftId, item, preview, onClose, onSaved }: { draftId: string; item: Line; preview?: Choice; onClose: () => void; onSaved: (line: Line) => void }) {
   const [choices, setChoices] = useState<Choice>();
   const [clarification, setClarification] = useState(item.clarification || '');
   const [submitted, setSubmitted] = useState(item.clarification || '');
   const [answers, setAnswers] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [needsSearch, setNeedsSearch] = useState(false);
+  const localEdit = useRef(false);
+  const request = useRef<AbortController>();
   const previous = item.edition_review ?? item.previous_selection;
   const path = '/local-invoice/drafts/' + draftId + '/lines/' + item.line;
 
   useEffect(() => {
-    if (preview) {
+    if (preview && !localEdit.current) {
+      setNeedsSearch(false);
       setChoices(preview);
       setAnswers([]);
       setSubmitted(item.clarification || '');
@@ -42,28 +46,57 @@ function InvoiceLine({ draftId, item, preview, onSaved }: { draftId: string; ite
     }
   }, [preview, item.clarification]);
 
+  useEffect(() => () => request.current?.abort(), []);
+
+  function closeEditor(saved: Line) {
+    request.current?.abort();
+    request.current = undefined;
+    localEdit.current = false;
+    setChoices(undefined);
+    setAnswers([]);
+    setClarification(saved.clarification || '');
+    setSubmitted(saved.clarification || '');
+    setNeedsSearch(false);
+    setError('');
+    setBusy(false);
+    onClose();
+  }
+
   async function search(next: string[], detail = submitted) {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    localEdit.current = true;
     setBusy(true);
     setError('');
     try {
-      const { data } = await api.post<Choice>(path + '/candidates', { answers: next, clarification: detail });
+      const { data } = await api.post<Choice>(path + '/candidates', { answers: next, clarification: detail }, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      setNeedsSearch(false);
       setSubmitted(detail);
       setAnswers(next);
       setChoices(data);
-    } catch (e) { setError(errorText(e)); }
-    finally { setBusy(false); }
+    } catch (e) {
+      if (!controller.signal.aborted) setError(errorText(e));
+    } finally {
+      if (request.current === controller) {
+        request.current = undefined;
+        setBusy(false);
+      }
+    }
   }
 
   async function save(code: string | null) {
+    if (busy || needsSearch || clarification.trim() !== submitted) return;
+    localEdit.current = true;
     setBusy(true);
     setError('');
     try {
       const { data } = await api.put<Draft>(path + '/choice', { code, answers, clarification: submitted });
       const saved = data.lines.find(row => row.line === item.line);
       if (!saved) throw new Error('Missing invoice line');
+      closeEditor(saved);
       onSaved(saved);
-      setChoices(undefined);
-      setAnswers([]);
     } catch (e) { setError(errorText(e)); }
     finally { setBusy(false); }
   }
@@ -87,7 +120,7 @@ function InvoiceLine({ draftId, item, preview, onSaved }: { draftId: string; ite
       </a>}
     </p>}
     {item.selected_code ? <div className="space-y-1">
-      <p>Выбранный код · <Link className="underline" aria-label={item.selected_code} title="Ставка и требования"
+      <p>{choices ? 'Сохранённый код' : 'Выбранный код'} · <Link className="underline" aria-label={item.selected_code} title="Ставка и требования"
         to={'/tnved?code=' + item.selected_code} state={{ invoiceSelection: { draftId, line: item.line } }}>
         {item.selected_code} · <span>Ставка и требования</span>
       </Link></p>
@@ -95,15 +128,24 @@ function InvoiceLine({ draftId, item, preview, onSaved }: { draftId: string; ite
         state={{ invoiceSelection: { draftId, line: item.line } }}>Открыть калькулятор</Link>
     </div> : <p>Код ещё не выбран</p>}
     {item.intended_use && <p className="text-sm">Назначение по источнику · {item.intended_use.source_label}. {purposeText[item.intended_use.decision]}.</p>}
-    {item.clarification && <p className="text-sm text-cargo-mid">Уточнение · {item.clarification}</p>}
+    {item.clarification && <p className="text-sm text-cargo-mid">{choices ? 'Сохранённое уточнение' : 'Уточнение'} · {item.clarification}</p>}
     {!choices && <button type="button" disabled={busy} className="cc-btn-secondary" onClick={() => void search([])}>{item.selected_code ? 'Изменить выбор' : 'Подобрать код'}</button>}
     {choices && <div className="space-y-3">
-      {(choices.product_question || choices.limited || choices.question?.explanation || submitted) && <form className="space-y-2" onSubmit={e => { e.preventDefault(); void search([], clarification.trim()); }}>
+      {(choices.product_question || choices.limited || choices.question?.explanation || submitted || item.selected_code || needsSearch) && <form className="space-y-2" onSubmit={e => { e.preventDefault(); void search([], clarification.trim()); }}>
         <label className="block">{choices.product_question || 'Уточнение вида изделия'}
-          <input className="cc-input mt-1 block" maxLength={240} value={clarification} onChange={e => setClarification(e.target.value)} disabled={busy} />
+          <input className="cc-input mt-1 block" maxLength={240} value={clarification} onChange={e => {
+            localEdit.current = true;
+            setClarification(e.target.value);
+            setAnswers([]);
+            setError('');
+            setNeedsSearch(true);
+          }} disabled={busy} />
         </label>
-        <button className="cc-btn-secondary" disabled={busy || !clarification.trim() || clarification.trim() === submitted}>Применить уточнение</button>
+        <button className="cc-btn-secondary" disabled={busy || !needsSearch}>Применить уточнение</button>
       </form>}
+      <button type="button" className="underline" disabled={busy && !request.current}
+        onClick={() => closeEditor(item)}>Отменить изменения</button>
+      {needsSearch ? <p role="status" className="text-sm">Примените уточнение, чтобы обновить варианты.</p> : <>
       {choices.chapter_notes_url?.startsWith('https://eec.eaeunion.org/') && <a href={choices.chapter_notes_url}
         className="underline" target="_blank" rel="noopener noreferrer">{choices.chapter_notes_label || "Примечания к позиции"}</a>}
       {clarification.trim() === submitted && choices.question && <fieldset disabled={busy}>
@@ -126,6 +168,7 @@ function InvoiceLine({ draftId, item, preview, onSaved }: { draftId: string; ite
         </p>}
         {c.selectable !== false && <button type="button" className="cc-btn-secondary" disabled={busy || clarification.trim() !== submitted} onClick={() => void save(c.code)}>Выбрать {c.code}</button>}
       </li>)}</ul>
+      </>}
     </div>}
     {error && <p role="alert">{error}</p>}
   </section>;
@@ -140,6 +183,7 @@ function DraftEditor({ username }: { username: string }) {
   const [file, setFile] = useState<File>();
   const [saved, setSaved] = useState<SavedPage>();
   const [previews, setPreviews] = useState<Record<number, Choice>>({});
+  const closedDuringBatch = useRef<Set<number>>();
   useEffect(() => {
     const controller = new AbortController();
     const id = sessionStorage.getItem(storageKey);
@@ -187,8 +231,22 @@ function DraftEditor({ username }: { username: string }) {
     finally { setBusy(false); }
   }
 
+  function forgetPreview(line: number) {
+    // A batch request started before this line was saved or cancelled may
+    // still return. Its other lines remain available for review.
+    closedDuringBatch.current?.add(line);
+    setPreviews(old => {
+      if (!(line in old)) return old;
+      const next = { ...old };
+      delete next[line];
+      return next;
+    });
+  }
+
   async function reviewAll() {
     if (!draft) return;
+    const closed = new Set<number>();
+    closedDuringBatch.current = closed;
     setBusy(true);
     setMessage('');
     try {
@@ -196,11 +254,14 @@ function DraftEditor({ username }: { username: string }) {
       while (offset !== null) {
         const { data }: { data: Preview } = await api.post<Preview>(
           '/local-invoice/drafts/' + draft.draft_id + '/candidates', null, { params: { offset } });
-        setPreviews(previous => ({ ...previous, ...Object.fromEntries(data.lines.map(row => [row.line, row])) }));
+        setPreviews(previous => ({ ...previous, ...Object.fromEntries(data.lines.filter(row => !closed.has(row.line)).map(row => [row.line, row])) }));
         offset = data.next_offset;
       }
     } catch (e) { setMessage(errorText(e)); }
-    finally { setBusy(false); }
+    finally {
+      closedDuringBatch.current = undefined;
+      setBusy(false);
+    }
   }
 
   async function download() {
@@ -257,7 +318,7 @@ function DraftEditor({ username }: { username: string }) {
         <button className="cc-btn-secondary" disabled={busy} onClick={() => void reviewAll()}>Подобрать по всем строкам</button>
         <button className="cc-btn-secondary" disabled={busy} onClick={() => void download()}>Скачать результат XLSX</button>
       </div>
-      {draft.lines.map(item => <InvoiceLine key={draft.draft_id + '-' + item.line} draftId={draft.draft_id} item={item} preview={previews[item.line]} onSaved={saved => { setPreviews(old => { const next = { ...old }; delete next[item.line]; return next; }); setDraft(current => current?.draft_id === draft.draft_id ? { ...current, lines: current.lines.map(row => row.line === saved.line ? saved : row) } : current); }} />)}
+      {draft.lines.map(item => <InvoiceLine key={draft.draft_id + '-' + item.line} draftId={draft.draft_id} item={item} preview={previews[item.line]} onClose={() => forgetPreview(item.line)} onSaved={saved => { setDraft(current => current?.draft_id === draft.draft_id ? { ...current, lines: current.lines.map(row => row.line === saved.line ? saved : row) } : current); }} />)}
     </> : <form className="max-w-2xl space-y-4" onSubmit={create}>
       {saved && saved.items.length > 0 && <section aria-label="Сохранённые инвойсы" className="space-y-2">
         <h2 className="font-semibold">Сохранённые инвойсы</h2>
