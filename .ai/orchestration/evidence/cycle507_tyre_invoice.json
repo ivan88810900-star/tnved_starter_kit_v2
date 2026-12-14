@@ -1,0 +1,162 @@
+{
+  "cycle": 507,
+  "start": "2026-12-14T10:30:46.199Z",
+  "check_in": "2026-12-14T10:30:46.199Z",
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "automation_id": "tariff",
+  "native_turn_id": "01a2741a-d8bb-73e3-99bc-f5ebb6e61eb4",
+  "trigger_subtype": "UNKNOWN",
+  "thread_id": "01a1b044-0f10-7941-b8a5-999cf67f41cc",
+  "host": "local",
+  "hostname": "MacBook-Air-Flint.local",
+  "cwd": "/Users/fl/Documents/ChatGPT/Tariff",
+  "product": "75fd78170bb61d850783999cf3e12d0a01c31f7b",
+  "tree": "eec2e26f2905d6b7cd2ffce6b0fd1f1fa62e6aa5",
+  "start_product": "716444b9ee9e6a5f6af814c4468d4a806ca74292",
+  "main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+  "prior_checkpoint": "a92207b8bd098684946d3e98def8c4d05fae8a90",
+  "previous_release": "12b9b7fc9ba3b7e0dca6312e4d57344cfc093e1b",
+  "lease_generation": 507,
+  "acquire": "bae50415120d7c01b5ca647202f5cf26eb5f9688",
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7695673273",
+  "catalog": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+  "staging96": {
+    "archive": "evidence/2026-12-01-parallel/r492/ett/staging96/Tariff-ETT-staging-96-chapters.zip",
+    "sha256": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+    "codes": 13294,
+    "parts": 207,
+    "syntax_status": {
+      "PARSED": 10365,
+      "AMBIGUOUS": 2929
+    },
+    "admitted": 0,
+    "sql": "evidence/2026-12-01-parallel/r492/minimal-target-read-96.sql",
+    "sql_sha256": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def",
+    "executed_on_postgresql": false
+  },
+  "source_pdf": "57bced8470cc8bbd88d79038374015bdba68c35d5592166002c5ac9115eddbb1",
+  "evidence": "evidence/2026-12-14-parallel/r507",
+  "workers": [
+    {
+      "id": "/root/ett",
+      "branch": "agent/mac-tyres-source-507",
+      "worktree": "ett-worker-worktree",
+      "files": [
+        "evidence/2026-12-14-parallel/r507/ett/**"
+      ],
+      "task": "Сверка двух целевых ЕТТ-строк и единиц с физическим PDF, открытые количественные формы, проверка готовых квитанций"
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-basin-507",
+      "worktree": "ntm-worker-worktree",
+      "files": [
+        "evidence/2026-12-14-parallel/r507/ntm/**",
+        "customs-clear/backend/app/services/local_ntm_rules.py",
+        "customs-clear/backend/tests/test_local_ntm_rules.py"
+      ],
+      "task": "Различение металлического детского тазика, готовой ванны и хозяйственного таза от официального источника; отдельная независимая проверка подбора"
+    },
+    {
+      "id": "/root/invoice",
+      "branch": "agent/mac-tyre-invoice-507",
+      "worktree": "invoice-worker-worktree",
+      "files": [
+        "customs-clear/backend/app/services/local_catalog_candidates.py",
+        "customs-clear/backend/tests/test_local_catalog_candidates.py",
+        "evidence/2026-12-14-parallel/r507/invoice/**",
+        "customs-clear/backend/app/services/local_pilot_invoice.py",
+        "customs-clear/backend/tests/test_local_pilot_invoice.py"
+      ],
+      "task": "Подбор восстановленных шин по назначению, уточнение, отрицательные случаи, явный выбор"
+    }
+  ],
+  "qa": {
+    "ci": {
+      "id": 49268574489,
+      "url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/49268574489",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "75fd78170bb61d850783999cf3e12d0a01c31f7b",
+      "jobs": [
+        {
+          "id": 151580611127,
+          "name": "payment-regression",
+          "conclusion": "success"
+        },
+        {
+          "id": 151580611663,
+          "name": "offline-safety",
+          "conclusion": "success"
+        }
+      ]
+    },
+    "source_bound_checkout": "e8ad9ef3f78993adb0f9856aa5934b29f74a2832",
+    "frontend_js": "2c8daf3064883062c31bbd971725b3bd257be1a6d100e5939dc3c9549c716aac",
+    "browser": "154.0.8037.97",
+    "archive_replay_reused": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7586035615",
+    "technical_rows_added": 0,
+    "domestic_duties": [
+      606,
+      2000
+    ],
+    "receipt_hashes": [
+      "50fe648876b2d3f5d9e0260a1972f143bb33cf2c3bbc5d09667fbf5426d4f8fc",
+      "b8899156b66d298b88b89f7a8a528e0d0ef9721491c9a5a3650fe16705ef0040"
+    ],
+    "total_payable": [
+      null,
+      null
+    ],
+    "invoice_first_last_sha": "736ba8efeeb314af9e193e187c9cc4a99ffecaf56780ad54247554cc10eb07be",
+    "private_synthetic_sqlite_sha256": "bb98f0a814d3a5de7f8c43d200546a38ae917d52b46a87c5a3585640a830c7d5",
+    "tests_run": 168,
+    "tests_skipped": 6,
+    "invoice_tests": 57,
+    "ntm_tests": 45,
+    "bench": [
+      12,
+      26,
+      26
+    ],
+    "held_out": [
+      7,
+      13,
+      13
+    ],
+    "independent_cases": 29,
+    "basin_ui": [
+      28,
+      4
+    ],
+    "technical_browser_retries": [
+      "initial browser launch interrupted, successful retry",
+      "disposable mode saved list empty by design; same-origin session reference restored from app-created value"
+    ],
+    "closed_ports": [
+      18114,
+      18115,
+      18116
+    ]
+  },
+  "progress": {
+    "ett": "0 дополнительных активных ставок. Для двух действующих строк подтверждены источники, дополнительные единицы и назначение. Прежние 13 294 строки по 96 главам.",
+    "ntm": "4 карточки, 28 вариантов и 4 контроля. Для дальнейшего определения кода тазика нужны спецификация конструкции и назначение.",
+    "legal": "0 новых допущенных ставок. Актуальность на конкретную дату и документы партий остаются открытыми.",
+    "payments": "Два расчёта в одном инвойсе, явный источник количества, повторная проверка и отказы при подмене. Открыты коммерческие единицы-комплекты и полный состав платежей.",
+    "invoice": "Два независимых выбора, смена одной строки, XLSX и восстановление локальной SQLite. Открыты составные описания и другие классы товаров.",
+    "assistant": "26/26 на размеченной выборке, 29 независимых случаев. Дополнительный типоразмер может приводить к повторному вопросу.",
+    "updates": "Проверены две строки PDF и варианты технической нормализации. Доказательства replay/rollback неизменённого набора главы 40 сохранены в 506.",
+    "integration": "Конечная версия проверена локально, две отдельные квитанции и продуктовый CI. Следующие проверки охвата и юридические решения открыты."
+  },
+  "next": {
+    "primary": "На отдельной копии проверить инвойс с размером шины в товарном описании. Сравнить восстановленную автобусную шину с тем же товаром с документированным типоразмером 205/75 R17.5 и с новой шиной. Сначала сверить, у каких ветвей посадочный диаметр действительно меняет конечную позицию. Не удалять размер из исходной строки и не выводить состояние или назначение из размера.",
+    "assistant": "Разметить варианты добавочной маркировки, неизвестного назначения и смешанного описания. При подтверждённом состоянии и назначении проверять корректность предложения по первичному PDF, а при недостающих фактах оставлять выбор открытым.",
+    "payments": "В многострочном инвойсе сопоставить коммерческую единицу «комплект» с единицей ставки «шт» на отдельном документированном примере. Проверить, что в расчёт не попадает число комплектов как число шин, и отдельно проверить ввод фактического количества и сохранённый источник квитанции.",
+    "ntm": "Для металлического тазика подтверждены признаки и границы строки 2, назначение доступно на четырёх проверенных карточках. При наличии отдельного сохранённого описания с материалом и конструкцией определить возможную тарифную ветвь и показать требуемое уточнение без присвоения кода только по названию."
+  },
+  "db_hold": true,
+  "admitted": 0,
+  "manifest_sha256": "bd3ef64c8562a0a242d8104f0770793abc3f04d0dad8e2380c5f7c033357c68c",
+  "file_count": 122
+}
