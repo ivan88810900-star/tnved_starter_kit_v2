@@ -141,27 +141,62 @@ class LocalNormativeBlockTests(unittest.TestCase):
 
     @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
     def test_national_tableware_routes_are_scoped_by_product_and_code(self, lookup):
-        cases = {
-            "7323940000": [],
-            "7323920000": [],
-            "7323930000": ["3.1", "4.1"],
-            "8215201000": ["4.1"],
-            "8215991000": ["4.1"],
-        }
-        for code, expected in cases.items():
+        for code in ("7323940000", "7323920000", "7323930000", "8215103000", "8215201000", "8215991000"):
             with self.subTest(code=code):
                 block = archive_normative_block(code, "товар")["normative_block"]
                 review = block["product_review"]
                 self.assertEqual(review["family"], "RF_TABLEWARE")
-                self.assertEqual(len(review["source_routes"]), len(expected))
-                for row, position in zip(review["source_routes"], expected, strict=True):
-                    self.assertIn(f"п. {position},", row["locator"])
-                    self.assertIn("?index=", row["source_url"])
+                self.assertEqual(review["source_routes"], [])
+                self.assertNotIn("scope", review["edition"])
                 self.assertEqual(block["required_documents"], [])
                 self.assertEqual(block["missing_documents"], [])
         for code in ("8205598099", "7323910000", "7323990000", "8215999000", "9403208009"):
             with self.subTest(code=code):
                 self.assertNotIn("product_review", archive_normative_block(code, "кастрюля")["normative_block"])
+
+    @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
+    def test_stainless_ware_routes_distinguish_vessels_utensils_and_a_mixed_set(self, lookup):
+        common = dict(tableware_age="adult", operation_date="2026-12-14", operation_direction="import")
+
+        def check(code, use, expected=None, **facts):
+            block = archive_normative_block(code, "Учебный товар", tableware_use=use,
+                        permits=[{"type": "ДС", "number": "TEST-ONLY"}], **(common | facts))["normative_block"]
+            self.assertEqual((block["required_documents"], block["missing_documents"]), ([], []))
+            item = block["product_review"]
+            self.assertFalse(item["product_documents"]["shipment_verified"])
+            self.assertFalse(item["product_documents"]["registry_checked"])
+            if expected:
+                route, = item["source_routes"]
+                self.assertIn("поз. " + expected + ",", route["locator"])
+                self.assertTrue(route["source_url"].endswith("?index=221"))
+                self.assertIn("строки " + expected + " сноска 2", item["edition"]["scope_limit"])
+                self.assertIn("27002-2020" if expected == "3.1" else "32583-2013", item["questions"][0])
+                self.assertNotIn("32583-2013" if expected == "3.1" else "27002-2020", item["questions"][0])
+            else:
+                self.assertFalse(item["source_routes"])
+                self.assertNotIn("scope", item["edition"])
+                self.assertNotIn("протокол", str(item).lower())
+                self.assertNotIn("?index=670", str(item))
+            return item
+
+        for code, use, expected in [
+                ("7323930000", "stainless_tableware", "3.1"), ("7323930000", "stainless_cutlery", "4.1"),
+                ("8215201000", "stainless_cutlery", "4.1"), ("8215991000", "stainless_cutlery", "4.1"),
+                ("8215103000", "stainless_mixed_plated_set", "4.1")]:
+            with self.subTest(code=code, use=use):
+                check(code, use, expected)
+                check(code, use, expected, operation_date="2025-09-01")
+                for facts in ({"operation_date": None}, {"operation_date": "2025-08-31"}, {"operation_date": "2026-12-15"},
+                              {"operation_direction": "unknown"}, {"operation_direction": "export"},
+                              {"tableware_age": "unknown"}, {"tableware_age": "under_3"}, {"tableware_age": "over_3"}):
+                    check(code, use, **facts)
+        for code in ("8215201000", "8215991000", "8215103000"):
+            check(code, "stainless_tableware")
+        for code in ("7323930000", "8215201000", "8215991000"):
+            check(code, "stainless_mixed_plated_set")
+        self.assertIn("Подтвердите состав набора", check("8215103000", "stainless_cutlery")["questions"][0])
+        check("7323930000", "other_household_item")
+        check("7323930000", "enameled_steel_household")
 
     @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
     def test_pottery_and_glass_require_product_facts_a_supported_code_and_a_dated_import(self, lookup):

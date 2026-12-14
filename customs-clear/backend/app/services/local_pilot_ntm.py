@@ -8,7 +8,10 @@ from pathlib import Path
 from fastapi import HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 
-from .local_ntm_rules import ENAMEL_CODES, TABLEWARE_FACTS, evaluate_local_rules, metal_tableware_position, tableware_code_agrees
+from .local_ntm_rules import (
+    ENAMEL_CODES, STAINLESS_CODES, STAINLESS_USES, TABLEWARE_FACTS,
+    evaluate_local_rules, metal_tableware_position, tableware_code_agrees,
+)
 from .normative_requirements_block import build_normative_requirements_block
 from .normative_store import lookup_tr_ts_acts_by_codes
 from .tr_ts_catalog import get_tr_ts_requirements
@@ -114,26 +117,6 @@ def _cosmetics_review(description: str, country: str | None, permits: list[dict]
 
 # Only the source rows examined in the official publication are projected here.
 _TABLEWARE_SOURCE = "https://publication.pravo.gov.ru/document/0001202505150040"
-_TABLEWARE_ROWS = {
-    "3.1": (
-        "Хозяйственная посуда из коррозионностойкой стали для взрослых.",
-        "7323 93 000 0", 221,
-    ),
-    "4.1": (
-        "Столовые приборы и кухонные принадлежности из коррозионностойкой стали, кроме изделий для детей.",
-        "7323 93 000 0 или из группы 82", 221,
-    ),
-}
-
-
-def _tableware_candidates(code: str) -> tuple[str, ...]:
-    # The published «из 82» is narrower than group 82. The local catalog
-    # explicitly identifies these cutlery positions as stainless steel.
-    return {
-        "7323930000": ("3.1", "4.1"),
-        "8215201000": ("4.1",),
-        "8215991000": ("4.1",),
-    }.get(code, ())
 
 
 def _unverified_submitted_documents(permits: list[dict] | None) -> dict:
@@ -145,32 +128,18 @@ def _unverified_submitted_documents(permits: list[dict] | None) -> dict:
     }
 
 
-def _tableware_review(positions: tuple[str, ...], permits: list[dict] | None) -> dict:
-    routes = []
-    for position in positions:
-        description, selector, page = _TABLEWARE_ROWS[position]
-        routes.append({
-            "document_type": "Декларация о соответствии",
-            "condition": description + " Проверяется сочетание описания и кода: " + selector + ".",
-            "locator": f"ПП РФ № 2425, перечень декларирования, п. {position}, сноска 2. Редакция № 642, PDF с. {page}.",
-            "source_url": f"{_TABLEWARE_SOURCE}?index={page}",
-        })
+def _tableware_review(permits: list[dict] | None) -> dict:
     questions = [
         "Каковы материал и покрытие по этикетке или паспорту изделия?",
         "Что это за изделие и для какого возраста оно предназначено? Для детской продукции отдельно проверьте область ТР ТС 007/2011.",
         "Когда и где товар выпускают в обращение? Проверьте применимость российских правил и переходных положений на эту дату.",
         "Есть ли протокол аккредитованной лаборатории и документ, охватывающий данный товар, изготовителя и партию или серию?",
     ]
-    if "4.1" in positions:
-        questions[0] = "Это посуда, столовый прибор или кухонная принадлежность? Подтверждена ли коррозионностойкая сталь?"
-    else:
-        questions[0] = "Подтверждены ли стальная основа и эмаль? Изделие из чугунного литья имеет другой код."
-
     return {
         "family": "RF_TABLEWARE",
         "status": "NEEDS_CLARIFICATION",
         "questions": questions,
-        "source_routes": routes,
+        "source_routes": [],
         "product_documents": _unverified_submitted_documents(permits),
         "edition": {
             "status": "PARTIALLY_RECONSTRUCTED",
@@ -212,46 +181,69 @@ def _metal_tableware_gap(review, question):
     return review
 
 
-def _enamel_tableware_review(code, use, age, direction, operation, permits, matches):
-    review = _tableware_review((), permits)
+# Source pages and follow-up questions are row-specific. The edition and footnote
+# come from one common routine only after the corresponding corpus row matched.
+_METAL_SOURCE_DETAILS = {
+    "2.1": (219, "Есть ли у конкретной модели противопригарное покрытие? ПП № 642, PDF с. 219–221: ГОСТ 24788-2018; для посуды с противопригарным покрытием также перечислены ГОСТ Р 52223-2018 и ГОСТ 32584-2013."),
+    "3.1": (221, "Какие требования раздела 5 и методы раздела 7 ГОСТ 27002-2020 из строки 3.1 относятся к этой модели посуды?"),
+    "4.1": (221, "Какой из перечисленных стандартов охватывает конкретный прибор или принадлежность? Сверьте ГОСТ Р 51687-2021, ГОСТ 32583-2013 и ГОСТ ISO 8442-1-2013, включая указанные в строке разделы. ПП № 642, PDF с. 221–223."),
+}
+
+
+def _metal_tableware_review(code, use, age, direction, operation, permits, matches):
+    review = _tableware_review(permits)
     review["edition"]["review_date"] = "2026-12-14"
+    enamel = code in ENAMEL_CODES.values()
     if use == "other_household_item":
-        question = "Изготовитель указал иное хозяйственное изделие. Для п. 2.1 нужна именно хозяйственная посуда."
-    elif use in ENAMEL_CODES and not tableware_code_agrees(code, use):
+        question = "Изготовитель указал иное хозяйственное изделие. Уточните отдельное основание для такого товара."
+    elif use in ENAMEL_CODES and not tableware_code_agrees(code, use) and enamel:
         question = "Материал и выбранный код расходятся. 7323940000 относится к эмалированным изделиям из чёрных металлов, кроме чугунного литья; 7323920000 — к эмалированному чугунному литью."
     elif code == ENAMEL_CODES["enameled_cast_iron_household"]:
         question = "7323920000 — эмалированное чугунное литьё. Пункт 2.1 указывает только 7323940000. Для чугунной посуды в рассмотренных строках отдельное основание не установлено."
     elif age not in (None, "unknown", "adult"):
-        question = "Изделие предназначено для детей. Пункт 2.1 прямо ограничен взрослой посудой. Проверьте отдельно ТР ТС 007/2011."
-    elif use != "enameled_steel_household" or age != "adult":
+        question = "Изделие предназначено для детей. Строки 2.1 и 3.1 называют посуду для взрослых, а 4.1 исключает изделия для детей. Проверьте отдельно ТР ТС 007/2011."
+    elif enamel and use != "enameled_steel_household":
         question = "Уточните по маркировке или паспорту, что это хозяйственная посуда для взрослых из эмалированной стали. Одного кода или названия изделия недостаточно."
+    elif not enamel and use not in STAINLESS_USES:
+        question = "Уточните по документации изготовителя коррозионностойкую сталь и вид изделия: посуда, столовый прибор или кухонная принадлежность."
+    elif not tableware_code_agrees(code, use):
+        question = "Заявленные материал, вид изделия или состав набора расходятся с выбранной ветвью. Сверьте полное наименование в справочнике."
+    elif code == "8215103000" and use != "stainless_mixed_plated_set":
+        question = "Подтвердите состав набора: есть хотя бы одно изделие с гальваническим покрытием драгоценным металлом и хотя бы одно без такого покрытия."
+    elif age != "adult":
+        question = "Для этой предметной проверки подтвердите по маркировке или документации взрослое назначение изделия."
     elif direction != "import":
         question = "Подтвердите ввоз для выпуска в обращение в России. Вывоз и другие операции требуют отдельной проверки."
     elif not operation or not "2025-09-01" <= str(operation) <= review["edition"]["review_date"]:
-        question = "Укажите дату ввоза. Рассмотрена строка с 01.09.2025 по дату просмотра сохранённых источников 14.12.2026."
+        question = "Укажите дату ввоза. Рассмотрены строки с 01.09.2025 по дату просмотра сохранённых источников 14.12.2026."
     else:
-        row = next((r for r in matches if metal_tableware_position(r) == "2.1"), None)
-        if not row:
-            return _metal_tableware_gap(review, "Для даты и выбранных характеристик соответствующая строка в локальном корпусе не найдена.")
-        review["source_routes"].append({
-            "document_type": "Декларация о соответствии",
-            "condition": row["description"] + ". При выпуске в обращение в России сверяют модель, применимые стандарты и протокол аккредитованной лаборатории. Для противопригарного покрытия в строке перечислены отдельные стандарты.",
-            "locator": row["locator"], "source_url": row["source_url"] + "?index=219",
-        })
-        review["questions"] = [
-            "Есть ли у конкретной модели противопригарное покрытие? ПП № 642, PDF с. 219–221: ГОСТ 24788-2018; для посуды с противопригарным покрытием также перечислены ГОСТ Р 52223-2018 и ГОСТ 32584-2013.",
-            review["questions"][3],
-        ]
-        review["edition"]["scope"]["locator"] = "ПП РФ № 642, подп. 65, сноска 2, PDF с. 670"
-        review["edition"]["scope_limit"] = (
-            "Для строки 2.1 сноска 2 требует у изготовителя или продавца протокол исследований, испытаний и измерений "
-            "лаборатории, аккредитованной в национальной системе. ПП РФ № 63, п. 1, изменило заголовок "
-            "графы и исключило сноску 3. По желанию заявителя декларирование может заменяться сертификацией "
-            "по эквивалентной схеме. Это отдельное основание."
-        )
-        review["edition"]["limit"] += " Сверены сохранённые тексты. Полнота редакции на дату операции требует проверки."
-        return review
+        position = "2.1" if enamel else STAINLESS_USES[use]
+        row = next((r for r in matches if metal_tableware_position(r) == position), None)
+        if row:
+            return _matched_metal_tableware(review, position, row)
+        question = "Для даты и выбранных характеристик соответствующая строка в локальном корпусе не найдена."
     return _metal_tableware_gap(review, question)
+
+
+def _matched_metal_tableware(review, position, row):
+    page, product_question = _METAL_SOURCE_DETAILS[position]
+    condition = row["description"] + ". При выпуске в обращение в России сверяют модель, применимые стандарты и протокол аккредитованной лаборатории."
+    if position == "2.1":
+        condition += " Для противопригарного покрытия в строке перечислены отдельные стандарты."
+    review["source_routes"].append({
+        "document_type": "Декларация о соответствии", "condition": condition,
+        "locator": row["locator"], "source_url": f"{row['source_url']}?index={page}",
+    })
+    review["questions"] = [product_question, review["questions"][3]]
+    review["edition"]["scope"]["locator"] = "ПП РФ № 642, подп. 65, сноска 2, PDF с. 670"
+    review["edition"]["scope_limit"] = (
+        f"Для строки {position} сноска 2 требует у изготовителя или продавца протокол исследований, испытаний и измерений "
+        "лаборатории, аккредитованной в национальной системе. ПП РФ № 63, п. 1, изменило заголовок "
+        "графы и исключило сноску 3. По желанию заявителя декларирование может заменяться сертификацией "
+        "по эквивалентной схеме. Это отдельное основание."
+    )
+    review["edition"]["limit"] += " Сверены сохранённые тексты. Полнота редакции на дату операции требует проверки."
+    return review
 
 
 _CHILD_TR = "https://docs.eaeunion.org/documents/201/670/"
@@ -259,7 +251,7 @@ _CHILD_AMENDMENT = "https://docs.eaeunion.org/documents/317/3175/"
 
 
 def _ceramics_glass_review(code, use, age, operation, direction, permits, matches):
-    review = _tableware_review((), permits)
+    review = _tableware_review(permits)
     review["edition"]["review_date"] = "2026-12-01"
     review["questions"][0] = "Проверьте материал, контакт с пищей и назначение по маркировке и паспорту изготовителя."
     if use == "non_food":
@@ -605,7 +597,6 @@ def archive_normative_block(
         dairy_form=dairy_form, dairy_consignment=dairy_consignment, dairy_route=dairy_route, dairy_animal_share=dairy_animal_share,
         apparel_age_months=apparel_age_months, document_count=_unverified_submitted_documents(permits)["submitted_count"],
     )
-    positions = _tableware_candidates(code)
     child_age_given = tableware_age in {"under_3", "exactly_3", "over_3"}
     textile_facts_given = (
         textile_use not in (None, "unknown")
@@ -628,19 +619,12 @@ def archive_normative_block(
     ):
         block["product_review"] = _child_tableware_review(code, tableware_use, tableware_age, permits,
                                                         operation=operation_date, direction=operation_direction)
-    elif code in ENAMEL_CODES.values():
-        block["product_review"] = _enamel_tableware_review(code, tableware_use, tableware_age, operation_direction,
+    elif code in ENAMEL_CODES.values() or code in STAINLESS_CODES:
+        block["product_review"] = _metal_tableware_review(code, tableware_use, tableware_age, operation_direction,
                                                          operation_date, permits, block["rule_corpus"]["matches"])
     elif code.startswith(("6911", "6912", "6913", "6914", "7013")):
         block["product_review"] = _ceramics_glass_review(code, tableware_use, tableware_age, operation_date,
                                                        operation_direction, permits, block["rule_corpus"]["matches"])
-    elif positions:
-        matched = {metal_tableware_position(r) for r in block["rule_corpus"]["matches"]}
-        selected = tuple(p for p in positions if p in matched)
-        review = _tableware_review(selected, permits)
-        block["product_review"] = review if selected else _metal_tableware_gap(
-            review, "Сверьте материал, назначение, возраст, дату и направление операции для выбранной строки посуды."
-        )
     elif any(act["act_code"] == "009/2011" for act in block["archive_acts"]):
         block["product_review"] = _cosmetics_review(description, country, permits)
     return {**result, "normative_block": block}

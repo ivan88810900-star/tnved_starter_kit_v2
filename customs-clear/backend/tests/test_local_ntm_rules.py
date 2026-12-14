@@ -707,6 +707,27 @@ class LocalRuleCorpusTests(unittest.TestCase):
         self.assertFalse(national(rows("7323930000", "enameled_steel_household", "adult")))
         self.assertFalse(national(rows("7323930000", age="under_3")))
 
+    def test_cutlery_index_distinguishes_specific_goods_and_the_limits_of_chapter_82(self):
+        def matches(code, use="unknown", age="adult", direction="import", day="2026-12-14"):
+            rows = evaluate_local_rules(code, tableware_use=use, tableware_age=age,
+                                        operation_date=day, direction=direction)["matches"]
+            return {r["locator"].split("поз. ")[1].split(",")[0] for r in rows if r["edition_id"] == "rf642.pdf"}
+
+        self.assertEqual(matches("7323930000"), {"3.1", "4.1"})
+        self.assertEqual(matches("7323930000", "stainless_tableware"), {"3.1"})
+        self.assertEqual(matches("7323930000", "stainless_cutlery"), {"4.1"})
+        self.assertEqual(matches("8215103000", "stainless_mixed_plated_set"), {"4.1"})
+        self.assertEqual(matches("8215201000", "stainless_cutlery"), {"4.1"})
+        self.assertFalse(matches("8215201000", "stainless_mixed_plated_set"))
+        self.assertFalse(matches("8215991000", "stainless_tableware"))
+        for code in ("8215999000", "8215209000", "8215108000", "8205400000", "8212200000", "8211940000"):
+            self.assertFalse(matches(code))
+        for code in ("8211910001", "8215102000", "8215910000", "8214900000"):
+            self.assertEqual(matches(code), {"4.1"})  # index only; other materials and functions remain open
+        self.assertFalse(matches("7323930000", "stainless_cutlery", age="under_3"))
+        self.assertFalse(matches("7323930000", "stainless_cutlery", direction="export"))
+        self.assertFalse(matches("7323930000", "stainless_cutlery", day="2025-08-31"))
+
     def test_tableware_editions_age_boundaries_and_specific_terminal_names(self):
         def match(code, day, age=None, use=None, direction="import"):
             rows = evaluate_local_rules(code, operation_date=day, direction=direction,

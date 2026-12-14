@@ -104,6 +104,22 @@ _METAL_SELECTORS = {
 }
 ENAMEL_CODES = {"enameled_steel_household": "7323940000", "enameled_cast_iron_household": "7323920000"}
 
+STAINLESS_USES = {
+    "stainless_tableware": "3.1",
+    "stainless_cutlery": "4.1",
+    "stainless_mixed_plated_set": "4.1",
+}
+STAINLESS_CODES = {"7323930000", "8215201000", "8215991000", "8215103000"}
+
+
+def _may_be_cutlery_82(code):
+    # Partial name screening of «из 82». A mixed heading may still need material,
+    # function and construction. These unresolved candidates never yield a route.
+    if code.startswith("8215"):
+        return code not in {"8215108000", "8215209000", "8215999000"}
+    return (code in {"8205510090", "8205598099", "8210000000", "8213000000", "8214900000"}
+            or code.startswith(("821110", "821191", "821192", "821193")))
+
 
 def metal_tableware_position(row):
     if row["edition_id"] == "rf642.pdf":
@@ -114,6 +130,12 @@ def metal_tableware_position(row):
 def tableware_code_agrees(code, use):
     if use in ENAMEL_CODES:
         return code == ENAMEL_CODES[use]
+    if use == "stainless_tableware":
+        return code == "7323930000"
+    if use == "stainless_mixed_plated_set":
+        return code == "8215103000"
+    if use == "stainless_cutlery":
+        return code in STAINLESS_CODES
     if use == "adult_ceramic_food":
         return code.startswith(("691110", "69120025", "69120029"))
     if use == "adult_artistic_ceramic":
@@ -131,13 +153,17 @@ def tableware_code_agrees(code, use):
     return True
 
 
-def _in_tableware_facts(row, use, age):
+def _in_tableware_facts(code, row, use, age):
     national = metal_tableware_position(row)
     if national:
+        if national == "4.1" and code.startswith("82") and not _may_be_cutlery_82(code):
+            return False
         if age not in (None, "unknown", "adult"):
             return False
         if use in ENAMEL_CODES:
             return national == "2.1" and use == "enameled_steel_household"
+        if use in STAINLESS_USES:
+            return national == STAINLESS_USES[use] and tableware_code_agrees(code, use)
         # The generic non-food flag alone does not rule out household utensils.
         return use in (None, "unknown", "non_food")
     position = row.get("tableware_position")
@@ -1213,7 +1239,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                 continue
             if not _electrical_row_agrees(code, rule, electrical_kind, electrical_scope, electrical_supply, electrical_radio, electrical_crypto):
                 continue
-            if not _in_import_row_name(code, rule) or not _in_tableware_facts(rule, tableware_use, tableware_age):
+            if not _in_import_row_name(code, rule) or not _in_tableware_facts(code, rule, tableware_use, tableware_age):
                 continue
             if rule.get("tableware_position") and not tableware_code_agrees(code, tableware_use):
                 continue
