@@ -292,6 +292,7 @@ def _create_pinned_app(data, catalog_path, catalog_sha256, rate_parts):
             tableware_use: Literal[
                 "unknown", "child_food_glass", "child_drinking_cup",
                 "enameled_steel_household", "enameled_cast_iron_household", "other_household_item",
+                "stainless_tableware", "stainless_cutlery", "stainless_mixed_plated_set",
                 "adult_ceramic_food", "food_decorative_ceramic", "adult_artistic_ceramic",
                 "heat_resistant_colorless_glass", "glass_ceramic_cookware", "child_food_ceramic", "non_food",
             ] = "unknown"

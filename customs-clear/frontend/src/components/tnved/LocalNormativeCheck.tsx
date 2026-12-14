@@ -61,13 +61,21 @@ function ReviewRoutes({label, review}: {label: string; review: ProductRoutes}) {
   </section>;
 }
 
+const stainlessUseLabels: Record<string, string> = {
+  '7323930000': 'Столовый прибор или кухонная принадлежность',
+  '8215201000': 'Набор приборов без гальванического покрытия драгоценным металлом',
+  '8215991000': 'Отдельный прибор или кухонная принадлежность без гальванического покрытия драгоценным металлом',
+  '8215103000': 'Набор включает изделия с гальваническим покрытием драгоценным металлом и без него',
+};
+
 export function LocalNormativeCheck({ code }: { code: string }) {
   const [description, setDescription] = useState('');
   const ceramicTableware = /^(6911|691200)/.test(code);
   const ceramicArt = /^(6913|6914)/.test(code);
   const glassTableware = code.startsWith('7013');
   const enamelware = code === '7323940000' || code === '7323920000';
-  const tablewareCode = ceramicTableware || ceramicArt || glassTableware || enamelware;
+  const stainlessUse = stainlessUseLabels[code];
+  const tablewareCode = ceramicTableware || ceramicArt || glassTableware || enamelware || !!stainlessUse;
   const [tablewareUse, setTablewareUse] = useState('unknown');
   const [age, setAge] = useState('unknown');
   const isBook = code === '4901990000' || code === '4903000000';
@@ -455,6 +463,8 @@ export function LocalNormativeCheck({ code }: { code: string }) {
       {!ageValid && <p role="alert">Укажите целое число от 0 до 18 или оставьте поле пустым.</p>}
     </fieldset>}
     {tablewareCode && <fieldset className="space-y-2" disabled={busy}>
+      {stainlessUse && <legend>Коррозионностойкая сталь · выпуск в обращение в России</legend>}
+      {stainlessUse && <p className="text-sm">Если материал, покрытие или рынок сбыта не подтверждены, оставьте «Не указано».</p>}
       <label className="block">Назначение по маркировке изготовителя
         <select className="cc-input mt-1 block" value={tablewareUse} onChange={e => { setTablewareUse(e.target.value); setAge('unknown'); clearAssessment(); }}>
           <option value="unknown">Не указано</option>
@@ -469,7 +479,11 @@ export function LocalNormativeCheck({ code }: { code: string }) {
             <option value="heat_resistant_colorless_glass">Хозяйственная посуда из бесцветного жаростойкого стекла</option>
             <option value="glass_ceramic_cookware">Хозяйственная посуда из ситалла</option>
           </>}
-          {enamelware ? <>
+          {stainlessUse ? <>
+            {code === '7323930000' && <option value="stainless_tableware">Хозяйственная посуда</option>}
+            <option value={code === '8215103000' ? 'stainless_mixed_plated_set' : 'stainless_cutlery'}>{stainlessUse}</option>
+            <option value="other_household_item">Другое изделие вне указанных назначений</option>
+          </> : enamelware ? <>
             <option value="enameled_steel_household">Хозяйственная посуда из эмалированной стали для выпуска в обращение в РФ</option>
             <option value="enameled_cast_iron_household">Хозяйственная посуда из эмалированного чугуна для выпуска в обращение в РФ</option>
             <option value="other_household_item">Другое хозяйственное изделие, назначение посуды исключено</option>
@@ -585,10 +599,12 @@ export function LocalNormativeCheck({ code }: { code: string }) {
             {block.product_review.edition.scope_limit && <p className="mt-2">{block.product_review.edition.scope_limit}
               {block.product_review.edition.scope?.source_url.startsWith('https://') && <> · <a className="underline" href={block.product_review.edition.scope.source_url} target="_blank" rel="noreferrer">{block.product_review.edition.scope.locator}</a></>}
             </p>}
-            <p className="mt-2 font-medium">Общие даты вступления в силу</p>
-            <ul>{block.product_review.edition.decisions.map(d => <li key={d.source_url + d.number}>
-              <a className="underline" href={d.source_url} target="_blank" rel="noreferrer">{d.label || 'Решение № ' + d.number}</a> · {d.general_effective_date ? <time dateTime={d.general_effective_date}>{d.general_effective_date.split('-').reverse().join('.')}</time> : 'дата требует проверки'}
-            </li>)}</ul>
+            {block.product_review.edition.decisions.length > 0 && <>
+              <p className="mt-2 font-medium">Общие даты вступления в силу</p>
+              <ul>{block.product_review.edition.decisions.map(d => <li key={d.source_url + d.number}>
+                <a className="underline" href={d.source_url} target="_blank" rel="noreferrer">{d.label || 'Решение № ' + d.number}</a> · {d.general_effective_date ? <time dateTime={d.general_effective_date}>{d.general_effective_date.split('-').reverse().join('.')}</time> : 'дата требует проверки'}
+              </li>)}</ul>
+            </>}
             <p>{block.product_review.edition.limit}</p>
           </details>
         </section>}
