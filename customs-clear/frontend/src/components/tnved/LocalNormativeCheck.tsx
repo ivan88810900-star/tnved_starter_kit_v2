@@ -89,7 +89,10 @@ export function LocalNormativeCheck({ code }: { code: string }) {
   const ageValid = readerAge === '' || (/^\d{1,2}$/.test(readerAge) && Number(readerAge) <= 18);
   const steelBath = code === '7324290000';
   const hygieneCode = steelBath || ['3922100000', '3924900009'].includes(code);
-  const careCode = code === '4014900000' || hygieneCode;
+  // These headings also contain other goods. Purpose may exclude child-care list row 2.
+  const basinCandidate = ['7324900009', '7326909409', '7615200000', '7616999008'].includes(code);
+  const teatCode = code === '4014900000';
+  const careCode = teatCode || hygieneCode || basinCandidate;
   const [careUse, setCareUse] = useState('unknown');
   const [careMaterial, setCareMaterial] = useState('unknown');
   const [careSupply, setCareSupply] = useState('unknown');
@@ -190,23 +193,25 @@ export function LocalNormativeCheck({ code }: { code: string }) {
         onChange={e => { setDescription(e.target.value); clearAssessment(); }} />
     </label>
     {careCode && <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy}>
-      <legend>Предмет ухода за ребёнком</legend>
+      <legend>{basinCandidate ? 'Назначение изделия для проверки строки 2 перечня' : 'Предмет ухода за ребёнком'}</legend>
       <label>Назначение изделия по маркировке
         <select className="cc-input mt-1 block" value={careUse}
           onChange={e => {setCareUse(e.target.value); clearAssessment();}}>
           <option value="unknown">Не установлено</option>
-          {hygieneCode ? <>
+          {hygieneCode && <>
             <option value="child_bath">Новая детская ванночка для купания</option>
             {steelBath
               ? <option value="household_basin">Универсальный хозяйственный таз по описанию изготовителя</option>
               : <option value="child_potty">Новый переносной детский горшок для туалета</option>}
-          </> : <>
+          </>}
+          {basinCandidate && <option value="household_basin">Универсальный хозяйственный таз по описанию изготовителя</option>}
+          {teatCode && <>
             <option value="feeding_teat">Новая соска для кормления</option>
             <option value="soother">Новая соска-пустышка</option>
           </>}
           <option value="adult">Изделие для взрослых</option>
-          <option value="medical">Медицинское изделие</option><option value="used">Бывшее в употреблении</option>
-          <option value="custom">Индивидуальный заказ</option><option value="other">Другое изделие</option>
+          <option value="medical">Разработано и изготовлено для медицинских целей</option><option value="used">Бывшее в употреблении</option>
+          <option value="custom">Изготовлено по индивидуальному заказу</option><option value="other">Другое изделие</option>
         </select>
       </label>
       {childCare && <>
