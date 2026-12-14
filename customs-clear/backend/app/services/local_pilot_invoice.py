@@ -16,7 +16,7 @@ from openpyxl import load_workbook
 from fastapi import HTTPException
 
 from .tnved_recovery_store import TnvedRecoveryStore
-from .local_catalog_candidates import (_TYRE_QUESTIONS, _FOOD_PROCESS, _FOOD_PREPARATION, _FOOD_SUBJECT, _RUBBER_THREAD_QUESTION,
+from .local_catalog_candidates import (exclude_unrelated_tyres, _TYRE_QUESTIONS, _FOOD_PROCESS, _FOOD_PREPARATION, _FOOD_SUBJECT, _RUBBER_THREAD_QUESTION,
                                       _DAIRY_FORM, _DAIRY_COMPOSITION, _DAIRY_FAT, _DAIRY_SIZE, _TEXTILE_FORM, _TEXTILE_ROLL, _TEXTILE_COAT, _BEVERAGE_FORM, _JUICE_FACTS, _JUICE_NET_VALUE, _WINE_FACTS)
 
 
@@ -368,6 +368,10 @@ def _find_candidates(store: TnvedRecoveryStore, description: str, clarification:
 
 def find_candidates(store: TnvedRecoveryStore, description: str, clarification: str = "", index=None):
     matches, limited, notice = _find_candidates(store, description, clarification, index)
+    if matches:
+        matches = exclude_unrelated_tyres(matches, description, clarification)
+        if not matches:
+            return [], limited, PRODUCT_KIND_QUESTION
     if index is not None:
         # Homonymous leaves in separate physical branches require an answer
         # about the parent even when the trade name is a verbatim leaf label.

@@ -284,7 +284,16 @@ _TYRE_USE = ("Для какого транспорта изготовлена ш
              "грузовой автомобиль или другой конкретный вид транспорта.")
 _TYRE_CONFLICT = "Уточните противоречащие друг другу характеристики шины по исходным документам."
 _TYRE_SHAPE = "Уточните, является ли товар готовой пневматической резиновой шиной. Для деталей и других конструкций применяются другие ветви."
-_TYRE_QUESTIONS = {_TYRE_STATE, _TYRE_USE, _TYRE_CONFLICT, _TYRE_SHAPE}
+_TYRE_SIZE = "Уточните один типоразмер поставляемой шины по маркировке или документам."
+_TYRE_QUESTIONS = {_TYRE_STATE, _TYRE_USE, _TYRE_CONFLICT, _TYRE_SHAPE, _TYRE_SIZE}
+# A metric radial marking specifies section width, aspect ratio and nominal
+# rim diameter in inches. It says nothing about condition, vehicle or load.
+_TYRE_SIZE_PATTERN = re.compile(
+    r"(?<![\w/.,+–—-])(?:(?:типоразмер|размер)\s*[:=]?\s*)?"
+    r"(?P<width>[1-9][0-9]{2})\s*/\s*(?P<aspect>[1-9][0-9])\s*[rр]\s*"
+    r"(?P<rim>[1-9][0-9](?:[.,][0-9])?)(?![\w/%+–—-]|[.,][0-9])"
+)
+_TYRE_RIM_LIMIT = re.compile(r"с посадочным диаметром не более (\d+(?:[.,]\d+)?) дюймов")
 _TYRE_NOUN = re.compile(r"\b(?:автошин[ауы]?|шин[ауы]|покрышк[аиу])\b")
 _TYRE_STATES = {
     "new": r"\bнов(?:ая|ые|ую|ых)\b",
@@ -315,6 +324,23 @@ _TYRE_UNKNOWN = re.compile(r"\b(?:назначение|состояние|вос
                            r"(?:неизвест[а-я]*|не (?:подтвержден[а-я]*|установлен[а-я]*))\b")
 
 
+def _tyre_size_facts(text):
+    sizes = {(m["width"], m["aspect"], Decimal(m["rim"].replace(",", ".")))
+             for m in _TYRE_SIZE_PATTERN.finditer(text)}
+    return _TYRE_SIZE_PATTERN.sub(" ", text), sizes
+
+
+def _tyre_rim_branch(rows, rim):
+    # Apply a diameter only where the complete sibling pair is actually
+    # distinguished by the diameter in this edition of the catalog.
+    if len(rows) == 2 and rows[0]["path"][:-1] == rows[1]["path"][:-1]:
+        for limited, other in (rows, reversed(rows)):
+            limit = _TYRE_RIM_LIMIT.fullmatch(limited["label"])
+            if limit and other["label"] == "прочие":
+                return [limited if rim <= Decimal(limit[1].replace(",", ".")) else other]
+    return rows
+
+
 def _tyre_supported(text):
     for pattern in (_TYRE_NOUN, _TYRE_UNKNOWN, _TYRE_NEGATIVE, *_TYRE_STATES.values(),
                     *_TYRE_USES.values(), _TYRE_DESCRIPTION_WORDS):
@@ -334,6 +360,32 @@ def _tyre_article(text):
     return all(re.fullmatch(r"(?:автомобильн|автобусн|легков|грузов|пневматическ|резинов|"
                             r"зимн|летн|всесезонн|восстановленн|нов|подержанн)[а-я]*", w)
                for w in words)
+
+
+def _is_finished_tyre(row):
+    path = row["path"]
+    if len(path) < 3 or not row["code"].startswith(("4011", "4012")):
+        return False
+    return (path[1].startswith("Шины и покрышки пневматические резиновые новые")
+            or path[2].startswith(("шины и покрышки восстановленные",
+                                   "шины и покрышки пневматические, бывшие в употреблении"))
+            or path[-1].startswith("шины и покрышки массивные"))
+
+
+def exclude_unrelated_tyres(rows, description, clarification):
+    # The common search can match a vehicle mentioned in a clarification
+    # even when the invoiced article is a valve, rim or other accessory.
+    # Keep all non-tyre results, including treads under the same heading.
+    if not any(_is_finished_tyre(row) for row in rows):
+        return rows
+    subject, sizes = _tyre_size_facts(_normalize_title(description))
+    if _tyre_article(subject):
+        return rows
+    detail, more_sizes = _tyre_size_facts(_normalize_title(clarification))
+    states, uses, _ = _tyre_facts(subject + " " + detail)
+    if sizes or more_sizes or _TYRE_NOUN.search(subject) or (states and uses):
+        return [row for row in rows if not _is_finished_tyre(row)]
+    return rows
 
 
 def _tyre_facts(text):
@@ -945,13 +997,18 @@ class CatalogCandidateIndex:
 
     def tyre_candidates(self, description, clarification):
         original, detail = map(_normalize_title, (description, clarification))
-        if not _tyre_article(original):
+        subject, original_sizes = _tyre_size_facts(original)
+        details, detail_sizes = _tyre_size_facts(detail)
+        if not _tyre_article(subject):
             return None
         # An interrogative invoice cell is not an assertion by the supplier.
         # Do not silently remove its question mark during vocabulary matching.
         if any(mark in original or mark in detail for mark in ("?", "？")):
             return [], _TYRE_CONFLICT
-        text = original + " " + detail
+        sizes = original_sizes | detail_sizes
+        if len(sizes) > 1:
+            return [], _TYRE_SIZE
+        text = subject + " " + details
         # Some unrelated Russian nouns are also called a "шина".
         if _TYRE_HOMONYM.search(original):
             return None
@@ -990,6 +1047,8 @@ class CatalogCandidateIndex:
                 rows.append(row)
         if not rows:
             return [], _TYRE_USE
+        if sizes and state == "new" and use == "passenger":
+            rows = _tyre_rim_branch(rows, next(iter(sizes))[2])
         return [{**r, "needs_branch": True, "evidence": [v for v in (description, clarification) if v]}
                 for r in rows], None
 

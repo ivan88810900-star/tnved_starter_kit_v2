@@ -66,6 +66,65 @@ class CatalogCandidatesTests(unittest.TestCase):
         for accessory in ("Камера для шины грузовика", "Чехол для легковой шины"):
             self.assertIsNone(index.tyre_candidates(accessory, "восстановленная"))
 
+    def test_tyre_size_qualifies_only_the_branch_using_the_rim_diameter(self):
+        passenger = "для легковых автомобилей"
+        bus = "для автобусов или моторных транспортных средств для перевозки грузов"
+        new = ["Группа 40", "Шины и покрышки пневматические резиновые новые:"]
+        retreaded = ["Группа 40", "Шины и покрышки пневматические резиновые:",
+                     "шины и покрышки восстановленные:"]
+        small = "с посадочным диаметром не более 16 дюймов"
+        index = CatalogCandidateIndex([
+            ("4011100003", small, new + [passenger, small]),
+            ("4011100009", "прочие", new + [passenger, "прочие"]),
+            ("4011201000", "с индексом нагрузки не более 121", new + [bus, "с индексом нагрузки не более 121"]),
+            ("4011209000", "с индексом нагрузки более 121", new + [bus, "с индексом нагрузки более 121"]),
+            ("4012110000", passenger, retreaded + [passenger]),
+            ("4012120000", bus, retreaded + [bus]),
+        ], _positive_label)
+        for description, facts, codes in (
+            ("Шина 205/75 R17.5", "восстановленная для автобуса", ["4012120000"]),
+            ("205/75 Р17,5 покрышка для легкового автомобиля", "восстановленная", ["4012110000"]),
+            ("Новая шина для легкового автомобиля", "типоразмер 195/60R16", ["4011100003"]),
+            ("Новая шина для легкового автомобиля 195/60 R16.5", "", ["4011100009"]),
+            ("Шина 205/75 R17.5", "новая для автобуса", ["4011201000", "4011209000"]),
+            ("Шина 205/75 R17.5", "для автобуса", []),
+            ("Шина 205/75 R17.5", "восстановленная", []),
+            ("Восстановленная шина 205/75 R17.5 для автобуса", "225/75 R17.5", []),
+            ("Шина 205/75 R17.5", "для автобуса, восстановленная?", []),
+            ("Шина 205/75 R17.5", "восстановленная для автобуса и легкового автомобиля", []),
+            ("Шина 205/75 R17.5-18", "восстановленная для автобуса", []),
+        ):
+            with self.subTest(description=description, facts=facts):
+                rows, _, notice = find_candidates(None, description, facts, index)
+                self.assertCountEqual([r["code"] for r in rows], codes)
+                if not rows:
+                    self.assertTrue(notice)
+                    continue
+                self.assertTrue(all(r["needs_branch"] for r in rows))
+                self.assertEqual(rows[0]["evidence"], [v for v in (description, facts) if v])
+                if len(rows) == 1:
+                    _, question = narrow_candidates(rows, [])
+                    chosen, left = narrow_candidates(rows, [question["options"][0]["value"]])
+                    self.assertIsNone(left)
+                    self.assertFalse(chosen[0]["needs_branch"])
+
+    def test_tyre_marking_on_an_accessory_does_not_replace_the_original_article(self):
+        from app.services.local_catalog_candidates import exclude_unrelated_tyres
+        finished = {"code": "4012120000", "path": ["40", "Шины и покрышки...",
+                    "шины и покрышки восстановленные:", "для автобусов"]}
+        tread = {"code": "4012903000", "path": ["40", "Шины и покрышки...", "прочие:", "шинные протекторы"]}
+        tube = {"code": "4013100009", "path": ["40", "Камеры резиновые:", "для автобусов"]}
+        for subject, detail in (
+            ("Диск 205/75 R17.5", "восстановленная для автобуса"),
+            ("Вентиль", "новая для автобуса, 205/75 R17.5"),
+            ("Тормозной барабан 205/75 R17.5", "восстановленная для автобуса"),
+            ("Камера резиновая для шины", "новая для автобуса"),
+            ("Шинный протектор для шины", ""),
+            ("Чехол для шины", "восстановленная для легкового автомобиля"),
+        ):
+            with self.subTest(subject=subject, detail=detail):
+                self.assertEqual(exclude_unrelated_tyres([tread, finished, tube], subject, detail), [tread, tube])
+
     def test_rubber_thread_core_section_and_otherwise_identical_leaves(self):
         name = "Вулканизованные резиновые нити и корд"
         coat = "резиновые нить и шнур, с текстильным покрытием"
