@@ -34,6 +34,9 @@ export function localQuoteFields(data: LocalInputs, invoice: string, percent?: n
   if (data.mode === 'percent') return { ...exchange, duty_rate: percent };
   if (data.mode !== 'specific' && percent === undefined) throw new Error('Укажите процент для комбинированной ставки.');
   const measure = numberField(data.measure, 'Количество в единицах ставки', true);
+  if (data.unit === 'pcs' && (!Number.isSafeInteger(measure) || !/^\d+(?:[.,]0*)?$/.test(data.measure.trim()))) {
+    throw new Error('Укажите целое положительное количество в штуках.');
+  }
   return {
     ...exchange,
     formula: { kind: data.mode, currency: data.rateCurrency, unit: data.unit, amount: numberField(data.amount, 'Сумма за единицу', false), percent: data.mode === 'specific' ? null : percent },
@@ -49,7 +52,8 @@ const invoiceUnits: Record<string, Unit> = {
 
 export function LocalQuoteInputs({data, invoice, set, source, motorhomeRange, sugarSeason}: {data: LocalInputs; invoice: string; set: (next: LocalInputs) => void; source?: InvoiceMeasure; motorhomeRange?: string; sugarSeason?: string}) {
   const hasQuantity = source?.quantity != null && Number.isFinite(source.quantity) && source.quantity > 0;
-  const canUseQuantity = hasQuantity && invoiceUnits[source.unit.trim().toLowerCase()] === data.unit;
+  const canUseQuantity = hasQuantity && invoiceUnits[source.unit.trim().toLowerCase()] === data.unit
+    && (data.unit !== 'pcs' || Number.isSafeInteger(source.quantity));
   const change = <K extends keyof LocalInputs>(key: K, value: LocalInputs[K]) => set({...data, [key]: value});
   return <>
     <label>Форма ручной ставки<select className="cc-input block" value={data.mode} onChange={e => set({...data, mode: e.target.value as Mode, measure: '', measureConfirmed: false, sugarConfirmed: false, polarization: ''})}>
@@ -74,7 +78,9 @@ export function LocalQuoteInputs({data, invoice, set, source, motorhomeRange, su
       <label>Количество для ставки, {units[data.unit]}<input className="cc-input block" inputMode="decimal" value={data.measure} onChange={e => set({...data,measure:e.target.value,measureConfirmed:false})} /></label>
       {hasQuantity && !canUseQuantity && (
         <p className="text-sm text-cargo-mid sm:col-span-2">
-          В инвойсе указано {source.quantity} {source.unit.trim() || '(единица не указана)'}. Введите общее количество в единицах ставки ({units[data.unit]}) по документам на всю строку.
+          В инвойсе указано {source.quantity} {source.unit.trim() || '(единица не указана)'}.{' '}
+          {data.unit === 'pcs' ? 'Укажите по документам общее число штук во всей строке.' :
+            'Введите по документам общее количество на всю строку в единицах ставки (' + units[data.unit] + ').'}
         </p>
       )}
       {canUseQuantity && <button type="button" className="text-sm underline" onClick={() => set({...data,measure:String(source?.quantity),measureConfirmed:true})}>

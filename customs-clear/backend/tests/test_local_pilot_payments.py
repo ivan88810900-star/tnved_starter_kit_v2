@@ -77,6 +77,16 @@ class LocalQuoteInputTests(unittest.TestCase):
                     self.assertEqual(res.legal_basis["excise"], res.line_items[0].reason)
                     self.assertEqual(res.sources[0]["status"], "SOURCE_GAP")
 
+    def test_piece_rates_require_whole_counts_but_weights_may_be_fractional(self):
+        from pydantic import ValidationError
+        rate = {"kind": "specific", "amount": 202, "currency": "RUB", "unit": "pcs"}
+        for count in (None, True, 0, -1, 7.5, 2**53):
+            with self.subTest(count=count), self.assertRaises(ValidationError):
+                self.quote(formula=rate, extra_quantity=count, quantity=8)
+        self.assertEqual(self.quote(formula=rate, extra_quantity=8.0).extra_quantity, 8)
+        kg = self.quote(formula={**rate, "unit": "kg"}, net_weight_kg=7.5)
+        self.assertEqual(kg.net_weight_kg, 7.5)
+
     def test_documented_pure_alcohol_volume_is_a_distinct_operand(self):
         from pydantic import ValidationError
         form = {"kind": "specific", "amount": 2, "currency": "RUB", "unit": "l_pure"}

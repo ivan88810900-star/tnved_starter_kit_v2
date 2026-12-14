@@ -112,6 +112,10 @@ class LocalQuoteRequest(PaymentQuoteRequest):
         required = {self.invoice_currency.strip().upper()}
         if self.formula:
             required.add(self.formula.currency)
+            if self.formula.unit == "pcs":
+                count = self.extra_quantity
+                if count is None or not count.is_integer() or not 0 < count <= 2**53 - 1:
+                    raise ValueError("Укажите целое положительное количество в штуках")
             if self.formula.unit == "l_pure" and (self.extra_quantity is None or self.extra_quantity <= 0):
                 raise ValueError("Укажите документированный объём в литрах 100% спирта")
         if self.sugar_preview:
