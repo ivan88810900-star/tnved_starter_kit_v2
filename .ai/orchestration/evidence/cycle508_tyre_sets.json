@@ -1,0 +1,179 @@
+{
+  "cycle": 508,
+  "automation_id": "tariff",
+  "check_in": "2026-12-14T11:27:44.976Z",
+  "start": "2026-12-14T11:27:45.000Z",
+  "native_turn_id": "01a2744f-0357-7260-84de-debaebd4d4f0",
+  "thread_id": "01a1b044-0f10-7941-b8a5-999cf67f41cc",
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "trigger_subtype": "UNKNOWN",
+  "host": "local",
+  "main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+  "prior_checkpoint": "b5e46dfa1f996b6c10f1df25d7610aa09fb23ea9",
+  "previous_release": "535e281bdaa2da18e83ac031978c7af56a2054b1",
+  "lease_generation": 508,
+  "acquire": "3bb19d039a29aea30fa9377814f8ae5c574c93d1",
+  "prior_receipt": 7695673273,
+  "product": "43c84f60b298c8a26d922b1e7bcc3412ffbc0661",
+  "tree": "d4a38c7361d1007fa29c733fc7640ea5b7aa1847",
+  "github_product": "75fd78170bb61d850783999cf3e12d0a01c31f7b",
+  "local_commits": [
+    "501683dbb409505c092362bed6fed4ce2a9e9365",
+    "ccfda2dc5a2477d41b1d1337ae637633272ed1dc",
+    "d6171abcd27c41ef40d86448cfedf98401b9ae91",
+    "43c84f60b298c8a26d922b1e7bcc3412ffbc0661"
+  ],
+  "branch": "agent/local-catalog-payments-v1",
+  "local_bundle": {
+    "name": "evidence/2026-12-14-parallel/r508/app/accepted/r508-from-75fd7817.bundle",
+    "bytes": 35697,
+    "sha256": "8b093352536a7663bf2550d2cc5d539ba8595b51f71c4a9ed6995148d1da6b75",
+    "prerequisite": "75fd78170bb61d850783999cf3e12d0a01c31f7b",
+    "restored_exact_tree": true
+  },
+  "js": "f7e0a1ee2951500d382553f77ae270e04bfe5753b0baff1ab605a172fd9b2f15",
+  "profile": "1090ab62b2aff08ba6180d55e1fc5ba36881e9ef5018ed95c1de93ea7e81aeb4",
+  "catalog": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+  "pdf40": "57bced8470cc8bbd88d79038374015bdba68c35d5592166002c5ac9115eddbb1",
+  "staging96": {
+    "archive": "evidence/2026-12-01-parallel/r492/ett/staging96/Tariff-ETT-staging-96-chapters.zip",
+    "sha256": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+    "codes": 13294,
+    "parts": 207,
+    "syntax_status": {
+      "PARSED": 10365,
+      "AMBIGUOUS": 2929
+    },
+    "admitted": 0,
+    "sql": "evidence/2026-12-01-parallel/r492/minimal-target-read-96.sql",
+    "sql_sha256": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def",
+    "executed_on_postgresql": false
+  },
+  "workers": [
+    {
+      "id": "/root/ett",
+      "branch": "agent/mac-tyre-units-508",
+      "worktree": "ett-worker-worktree",
+      "files": [
+        "evidence/2026-12-14-parallel/r508/ett/**"
+      ],
+      "task": "ETT ch40 source, tyre sizing, sets, independent receipt review"
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-basin-review-508",
+      "worktree": "ntm-worker-worktree",
+      "files": [
+        "evidence/2026-12-14-parallel/r508/ntm/**"
+      ],
+      "task": "Metal basins classification limits and independent candidate review"
+    },
+    {
+      "id": "/root/invoice",
+      "branch": "agent/mac-tyre-dimensions-508",
+      "worktree": "invoice-worker-worktree",
+      "files": [
+        "customs-clear/backend/app/services/local_catalog_candidates.py",
+        "customs-clear/backend/tests/test_local_catalog_candidates.py",
+        "evidence/2026-12-14-parallel/r508/invoice/**",
+        "customs-clear/backend/app/services/local_pilot_invoice.py"
+      ],
+      "task": "Size markings for retreaded tyres, user confirmation and negative examples"
+    }
+  ],
+  "qa": {
+    "chrome": "154.0.8037.97",
+    "product_tests": {
+      "run": 172,
+      "pass": 166,
+      "skip": 6,
+      "skip_reason": "Full FastAPI app unavailable in local pilot dependencies"
+    },
+    "offline_safety": 120,
+    "cli_snapshot": 4,
+    "validate_snapshot": true,
+    "github_ci": "NOT_RUN_LOCAL_ONLY",
+    "git_push": false,
+    "author_cases": [
+      26,
+      26
+    ],
+    "accessories": [
+      11,
+      11
+    ],
+    "reviewer_cases": [
+      37,
+      37
+    ],
+    "independent_http": 11,
+    "independent_component": true,
+    "lines": 6,
+    "selected": 4,
+    "unresolved": [
+      3,
+      5
+    ],
+    "reopened_receipts": 4,
+    "duty_rub": [
+      1616,
+      3000,
+      3000,
+      1616
+    ],
+    "quantity_origin": [
+      "manual",
+      "unused",
+      "unused",
+      "invoice"
+    ],
+    "payable": null,
+    "rate_legal": "UNVERIFIED",
+    "source_rows": 7,
+    "input_xlsx": "92e987bd4b96ca5f6532c707ea5b5982e6c414cb22aa36d2a6c06d7d44b479b4",
+    "export_xlsx": "2abd4399252255b6731b446893764a976c2a6a8c0020fbc106fd7821b4f1acee",
+    "isolated_handoff_sha": "207e094fe8531b8ff5c46fd68553e24a52f2e39b886de7b82a05c37468944f8d",
+    "ntm": "Archived adult enamelled steel household series, 7323. Separate certificate for category 7323940000. Actual child model unknown."
+  },
+  "evidence": "evidence/2026-12-14-parallel/r508",
+  "progress": {
+    "since_forecast506": {
+      "completed_product_cycles": 2,
+      "cycles": [
+        507,
+        508
+      ],
+      "next_forecast": "После третьего завершённого продуктового цикла."
+    },
+    "directions": {
+      "ett": "Сверены семь существующих строк главы 40, включая обе стороны двух разных порогов. Новых строк 0. Сохранённый комплект из 207 частей охватывает 13 294 кода. Остаток синтаксиса 2 929.",
+      "ntm": "Найдено прямое упоминание взрослого эмалированного таза на трёх страницах изготовителя. У отдельной детской модели не установлены конструкция и назначение. Условия остальных семейств и документы поставки остаются открытыми.",
+      "legal": "Подтверждено 0 новых ставок. Все 13 294 остаются UNVERIFIED. Автоматический юридический допуск и проверка конкретной поставки открыты.",
+      "payments": "Два комплекта и восемь штук проверены раздельно. Исправлен ввод дробных штук через форму и API. 4 квитанции восстановлены, итог к уплате не определён. Ввод ставки, упаковочной спецификации и курса остаётся ручным.",
+      "invoice": "Шесть исходных строк, четыре явных выбора, два открытых. После перезапуска сохранены описания, единицы, суммы и источники. Произвольная колонка упаковки не входит в типовой экспорт.",
+      "assistant": "На выборке типоразмеров 9/26 → 26/26, на выборке аксессуаров 4/11 → 11/11, независимая проверка 37/37. Открыты индекс нагрузки, маркировка скорости и составные обозначения. Фото не проверялось.",
+      "updates": "Сверены хеши предыдущего staging и минимального SQL-среза. Состав и загрузчик не менялись. Подтверждение иных редакций и разрешённая проверка PostgreSQL остаются открытыми.",
+      "integration": "4 локальных коммита, Git bundle проверен от опубликованной базы, автономные тесты и Chrome завершены. Удалённый продукт 75fd7817, удалённого CI нового HEAD нет. В локальном профиле пропущены шесть тестов полной конфигурации FastAPI."
+    },
+    "next": {
+      "primary": "На 43c84f60 в отдельной временной копии взять три строки «Шина новая для автобуса 205/75 R17.5» с явным индексом нагрузки 121, 122 и без индекса. Сверить с физической с. 9 главы 40. Проверить, что подтверждённый индекс ведёт в соответствующую ветвь, единственный размер сохраняет два варианта и ни один выбор не записывается без согласия.",
+      "invoice": "Проверить случаи с противоречивыми и двойными индексами, маркировкой скорости и деталями колеса. Не выбирать индекс по порядку чисел. Отдельно проверить возврат к вопросу и отмену выбора на одной строке.",
+      "payments": "Проверить привязку квитанций по одинаковым 10 % после изменения ответа по индексу нагрузки, включая устаревшую квитанцию при смене кода. Сохранить отдельную щадящую проверку ручной единицы и состава комплекта.",
+      "ntm": "Сопоставить взрослую эмалированную хозяйственную посуду 7323940000 с соседними изделиями из чугуна и иной стали по сохранённой редакции перечня и сноске 2. Уточнить границы применимости на карточке, не переносить документы на детское изделие."
+    }
+  },
+  "guardrails": {
+    "db_hold": true,
+    "neon": false,
+    "merge": false,
+    "deploy": false,
+    "enforcement": false,
+    "external_provider": false,
+    "private_transfer": false
+  },
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7697799303",
+  "files": 211,
+  "manifest_sha256": "eda0ac4f24a172a557f6efe116c235374ef3fa85fdba7d6aacff428d7ffb67c5",
+  "report_sha256": "6dcea4159c3077945e7da05400a822f344c535315b57ede1a1856e229a4c8954",
+  "evidence_sha256": "534d834adaeab512fd82c151738b00af5509de06de31625692166975b9d46eb6"
+}
