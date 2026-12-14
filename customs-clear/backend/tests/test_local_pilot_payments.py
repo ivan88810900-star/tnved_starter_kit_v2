@@ -80,10 +80,11 @@ class LocalQuoteInputTests(unittest.TestCase):
     def test_piece_rates_require_whole_counts_but_weights_may_be_fractional(self):
         from pydantic import ValidationError
         rate = {"kind": "specific", "amount": 202, "currency": "RUB", "unit": "pcs"}
-        for count in (None, True, 0, -1, 7.5, 2**53):
+        for count in (None, True, 0, -1, 7.5, "7.0000000000000001", "NaN", "8.9", 2**53):
             with self.subTest(count=count), self.assertRaises(ValidationError):
                 self.quote(formula=rate, extra_quantity=count, quantity=8)
         self.assertEqual(self.quote(formula=rate, extra_quantity=8.0).extra_quantity, 8)
+        self.assertEqual(self.quote(formula=rate, extra_quantity="8.00").extra_quantity, 8)
         kg = self.quote(formula={**rate, "unit": "kg"}, net_weight_kg=7.5)
         self.assertEqual(kg.net_weight_kg, 7.5)
 

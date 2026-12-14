@@ -1,6 +1,6 @@
 """Payment preview for the local pilot. Only the disposable public SQLite copy is writable."""
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Annotated, Literal, NamedTuple
 from math import isfinite
 import re
@@ -95,6 +95,24 @@ class LocalQuoteRequest(PaymentQuoteRequest):
     fx_date: date | None = None
     manual_fx: dict[str, float] = Field(default_factory=dict)
 
+    @model_validator(mode="before")
+    @classmethod
+    def check_piece_count(cls, data):
+        if not isinstance(data, dict):
+            return data
+        formula = data.get("formula")
+        unit = formula.get("unit") if isinstance(formula, dict) else getattr(formula, "unit", None)
+        if unit != "pcs":
+            return data
+        # Check decimal text before float conversion can round a fraction to an integer.
+        try:
+            count = Decimal(str(data.get("extra_quantity")))
+        except InvalidOperation:
+            raise ValueError("Укажите целое положительное количество в штуках") from None
+        if not count.is_finite() or not 0 < count <= 2**53 - 1 or count != count.to_integral_value():
+            raise ValueError("Укажите целое положительное количество в штуках")
+        return data
+
     @field_validator("manual_fx", mode="before")
     @classmethod
     def finite_exchange_rates(cls, rates):
@@ -112,10 +130,6 @@ class LocalQuoteRequest(PaymentQuoteRequest):
         required = {self.invoice_currency.strip().upper()}
         if self.formula:
             required.add(self.formula.currency)
-            if self.formula.unit == "pcs":
-                count = self.extra_quantity
-                if count is None or not count.is_integer() or not 0 < count <= 2**53 - 1:
-                    raise ValueError("Укажите целое положительное количество в штуках")
             if self.formula.unit == "l_pure" and (self.extra_quantity is None or self.extra_quantity <= 0):
                 raise ValueError("Укажите документированный объём в литрах 100% спирта")
         if self.sugar_preview:

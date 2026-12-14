@@ -78,7 +78,7 @@ export function LocalQuoteInputs({data, invoice, set, source, motorhomeRange, su
       <label>Количество для ставки, {units[data.unit]}<input className="cc-input block" inputMode="decimal" value={data.measure} onChange={e => set({...data,measure:e.target.value,measureConfirmed:false})} /></label>
       {hasQuantity && !canUseQuantity && (
         <p className="text-sm text-cargo-mid sm:col-span-2">
-          В инвойсе указано {source.quantity} {source.unit.trim() || '(единица не указана)'}.{' '}
+          {source.unit.trim() ? 'Единица инвойса «' + source.unit.trim() + '».' : 'В инвойсе нет единицы измерения.'}{' '}
           {data.unit === 'pcs' ? 'Укажите по документам общее число штук во всей строке.' :
             'Введите по документам общее количество на всю строку в единицах ставки (' + units[data.unit] + ').'}
         </p>
