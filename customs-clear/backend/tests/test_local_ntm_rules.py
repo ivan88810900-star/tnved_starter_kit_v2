@@ -139,6 +139,23 @@ class LocalRuleCorpusTests(unittest.TestCase):
         for code in ("7324210000", "7324100009", "7324900009", "7323930000", "7615200000"):
             self.assertIsNone(review(code))
 
+    def test_child_care_row_two_exclusions_on_other_metal_codes(self):
+        for code in ("7324900009", "7326909409", "7615200000", "7616999008"):
+            facts = dict(direction="import", operation_date="2026-12-14")
+            baseline = evaluate_local_rules(code, **facts)["matches"]
+            self.assertIn(2, {rule.get("child_list_position") for rule in baseline})
+            remaining = [rule["id"] for rule in baseline if rule.get("child_list_position") != 2]
+            for use in ("adult", "used", "medical", "custom", "household_basin"):
+                with self.subTest(code=code, use=use):
+                    raw = evaluate_local_rules(code, care_use=use, **facts)
+                    self.assertEqual([r["id"] for r in raw["matches"]], remaining)
+                    self.assertIsNone(raw["child_hygiene_review"])
+            for use in (None, "unknown", "other"):
+                with self.subTest(code=code, use=use):
+                    raw = evaluate_local_rules(code, care_use=use, **facts)
+                    self.assertEqual(raw["matches"], baseline)
+                    self.assertIsNone(raw["child_hygiene_review"])
+
     def test_child_import_list_plastic_code_amendments_and_product_text(self):
         def matched(code, day, **facts):
             raw = evaluate_local_rules(code, direction="import", operation_date=day, **facts)
