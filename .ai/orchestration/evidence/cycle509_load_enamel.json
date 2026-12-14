@@ -1,0 +1,225 @@
+{
+  "cycle": 509,
+  "automation_id": "tariff",
+  "check_in": "2026-12-14T12:29:10.757Z",
+  "start": "2026-12-14T12:29:10.000Z",
+  "native_turn_id": "01a27487-40eb-76e0-aaa3-de7e5c9c5f06",
+  "thread_id": "01a1b044-0f10-7941-b8a5-999cf67f41cc",
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "trigger_subtype": "UNKNOWN",
+  "host": "local",
+  "main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+  "prior_checkpoint": "239a96a31ea6149c83e42ac2210c76c39c53ede6",
+  "previous_release": "7042f60a930989dd6e9030391b771e180c4053ab",
+  "lease_generation": 509,
+  "acquire": "c8ed649e48f7bcfdf9432687f071629df1c110db",
+  "prior_receipt": 7697799303,
+  "base": "43c84f60b298c8a26d922b1e7bcc3412ffbc0661",
+  "product": "e260002daed8f0b6fa606f62fc9e7d81129c21f3",
+  "tree": "eee42de46eb37e27af92e685931d50c2be6f2768",
+  "github_product": "75fd78170bb61d850783999cf3e12d0a01c31f7b",
+  "local_commits": [
+    "e260002daed8f0b6fa606f62fc9e7d81129c21f3",
+    "6845089c220e8f5b9fcb7421d831b1d2631d1ae2",
+    "f952a4b2f5f28843fd6c5f46aa77e032818fb806",
+    "5a3eecb517c6a04cde635a371e33410e2f396a69",
+    "bf26967c96ca1d2b1aa95356a415fdf74e2a322d",
+    "2d37607a6fbae6a7b08a8bddb2d59061e562e1f4",
+    "43c84f60b298c8a26d922b1e7bcc3412ffbc0661",
+    "d6171abcd27c41ef40d86448cfedf98401b9ae91",
+    "ccfda2dc5a2477d41b1d1337ae637633272ed1dc",
+    "501683dbb409505c092362bed6fed4ce2a9e9365"
+  ],
+  "new_commits": 6,
+  "branch": "agent/local-catalog-payments-v1",
+  "local_bundle": {
+    "name": "evidence/2026-12-14-parallel/r509/app/accepted/r509-final-from-75fd7817.bundle",
+    "bytes": 77375,
+    "sha256": "9a330b0f06aa37383593ed4ee7a284264a5e94be740c2aa51d119c08551a3dfc",
+    "prerequisite": "75fd78170bb61d850783999cf3e12d0a01c31f7b",
+    "restored_exact_tree": true
+  },
+  "js": "9fcee4c7641315ee004a635fee21ee978270b9fa98647d2cd4b1b07c1e867fd6",
+  "profile": "15d8117abee853410189c466b13d7dd524c13da03cce3af78d731fd2978334aa",
+  "catalog": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+  "pdf40": "57bced8470cc8bbd88d79038374015bdba68c35d5592166002c5ac9115eddbb1",
+  "staging96": {
+    "archive": "evidence/2026-12-01-parallel/r492/ett/staging96/Tariff-ETT-staging-96-chapters.zip",
+    "sha256": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+    "codes": 13294,
+    "parts": 207,
+    "syntax_status": {
+      "PARSED": 10365,
+      "AMBIGUOUS": 2929
+    },
+    "admitted": 0,
+    "sql": "evidence/2026-12-01-parallel/r492/minimal-target-read-96.sql",
+    "sql_sha256": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def",
+    "executed_on_postgresql": false
+  },
+  "workers": [
+    {
+      "id": "/root/invoice",
+      "branch": "agent/mac-tyre-load-509",
+      "worktree": "invoice-worker-worktree",
+      "files": [
+        "customs-clear/backend/app/services/local_catalog_candidates.py",
+        "customs-clear/backend/app/services/local_pilot_invoice.py",
+        "customs-clear/backend/tests/test_local_catalog_candidates.py",
+        "evidence/2026-12-14-parallel/r509/invoice/**"
+      ],
+      "task": "Новые шины, порог индекса нагрузки и уточнение назначения",
+      "tip": "8c3c9f646316b8141fb22e3f1fe8af7f568b69b2"
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-enamel-509",
+      "worktree": "ntm-worker-worktree",
+      "files": [
+        "customs-clear/backend/app/services/local_ntm_rules.py",
+        "customs-clear/backend/tests/test_local_ntm_rules.py",
+        "evidence/2026-12-14-parallel/r509/ntm/**",
+        "customs-clear/backend/app/services/local_pilot_ntm.py",
+        "customs-clear/backend/tests/test_local_pilot_ntm.py"
+      ],
+      "task": "Эмалированная сталь, чугун, назначение и сноска 2. Сверка условий и подтверждённые исправления",
+      "tip": "31c570b89e4fa47d6bd42e2ce8557becd70acc78"
+    },
+    {
+      "id": "/root/ett",
+      "branch": "agent/mac-tyre-source-509",
+      "worktree": "ett-worker-worktree",
+      "files": [
+        "evidence/2026-12-14-parallel/r509/ett/**"
+      ],
+      "task": "Сверка ветвей индекса нагрузки и контроль квитанций. Независимая проверка новых правил подбора",
+      "tip": "43c84f60b298c8a26d922b1e7bcc3412ffbc0661"
+    }
+  ],
+  "worker_manifests": {
+    "ntm/MANIFEST.json": "8876197589c6c0c6e40986e44443758842769db4885d43e24486340edfd2c21b",
+    "invoice/MANIFEST.json": "ec632d498d6a38dc9238154c4f6cb31fa94ed63c72bca4c66d1c3fa468150e6e",
+    "invoice/independent-enamel/MANIFEST.json": "3f3ebb920355466fa3da1b21f3e20ea5982fb610127117d57461a514917367ba",
+    "invoice/speed-field/MANIFEST.json": "a76200a9302d20cfc644c8cbbf5c220e5951da0fe282f1636dcd54f5056892b9",
+    "ett/ett-result.json": "f06dcd029a72e409c64a020f6269554915454a38c2772de6d8863574797fad28"
+  },
+  "qa": {
+    "chrome": "154.0.8037.97",
+    "product_tests": {
+      "run": 176,
+      "pass": 170,
+      "skip": 6,
+      "skip_reason": "Full FastAPI app import requires fitz (PyMuPDF), missing from isolated pilot."
+    },
+    "offline_safety": 120,
+    "cli_snapshot": 4,
+    "validate_snapshot": true,
+    "github_ci": "NOT_RUN_LOCAL_ONLY",
+    "git_push": false,
+    "author_cases": [
+      32,
+      32
+    ],
+    "reviewer_cases": [
+      36,
+      36
+    ],
+    "additional_speed_cases": 4,
+    "independent_api_head": "6845089c220e8f5b9fcb7421d831b1d2631d1ae2",
+    "diff_to_final": "Only local_pilot_ntm.py and corresponding test changed. Final receipts and exports inspected separately.",
+    "lines": 6,
+    "selected": 3,
+    "unresolved": [
+      4,
+      5,
+      6
+    ],
+    "reopened_receipts": 4,
+    "duty_rub": [
+      3000,
+      3000,
+      3000,
+      3000
+    ],
+    "selected_codes": [
+      "4011201000",
+      "4011209000",
+      "4011201000"
+    ],
+    "edited_code": "4011209000",
+    "edited_line": 3,
+    "invalid_binding_or_handoff_409": 5,
+    "blocked_direct_choice_422": 6,
+    "payable": null,
+    "rate_legal": "UNVERIFIED",
+    "source_rows": 2,
+    "input_xlsx": "23a38c603c9965e76a3021051931fd7b4cbea25f62e4f7c105c02ba1d1a10e26",
+    "export_before": "ff95a56d65ee55474f2971d49b95d644c34ce6da8c20dd9f64b0be7d05fa6b92",
+    "export_after": "a91cae0417d12b6f42d7118424e954b3aa931dd70464001a9a455905d5a5ddb9",
+    "isolated_handoff_sha": "1d22c700ef818f11168a8afb3d971ec3dc7d4b00ec7ff502bd842b0e4571ed65",
+    "ntm": {
+      "http_cases": 25,
+      "catalog_cards": 7,
+      "independent_earlier_http": 12,
+      "independent_final_chrome": 4,
+      "footnote_visible": [
+        false,
+        false,
+        false,
+        true
+      ]
+    }
+  },
+  "evidence": "evidence/2026-12-14-parallel/r509",
+  "progress": {
+    "since_forecast506": {
+      "completed_product_cycles": 3,
+      "cycles": [
+        507,
+        508,
+        509
+      ],
+      "new_forecast": "cycle509_forecast_ru.md",
+      "limited_local": "2026-12-14",
+      "next_limited_checkpoint": "2026-12-23",
+      "full_conditional": [
+        "2027-03-15",
+        "2027-04-26"
+      ]
+    },
+    "directions": {
+      "ett": "Две действующие в локальном профиле позиции главы 40 сверены с физической с. 9, строки 39 и 41. Прирост к базе 0. Все 96 глав, 207 частей, 13 294 кода. В 2 929 строках неоднозначен синтаксис.",
+      "ntm": "Две карточки эмалированных изделий различают сталь и чугун. Проверены 25 состояний и 7 карточек. Открыты границы посуды и кухонных принадлежностей из коррозионностойкой стали, документы модели и прочие семейства.",
+      "legal": "0 допущенных ставок, все 13 294 UNVERIFIED. Ограниченная выборка сохранённых изданий не определяет актуальность всех актов и применимость к поставке.",
+      "payments": "Четыре пересчёта по двум строкам ЕТТ на трёх позициях инвойса. При смене кода устаревшая привязка отвергнута. Не определено к уплате. Расходы, происхождение, льготы и иные основания требуют фактов.",
+      "invoice": "Один XLSX с шестью строками, три выбранных кода и три открытых строки. Изменение ответа на одной строке сохранило пять соседних и все суммы. Следующий риск — уточнение после возврата в строку с ранее сохранённым ответом.",
+      "assistant": "Индекс нагрузки из явного описания, различение скорости и нагрузки. 20/32 → 32/32, независимая выборка 29/36 → 36/36. Двойную маркировку автоматически не разбираем. Нужна проверка составных обозначений и других классов. Фото не проверялось.",
+      "updates": "Проверены SHA-256 staging, минимального SQL, каталога, главы 40 и источников НТМ. Данные не изменялись. Нужны редакции с изменившейся ставкой, единицей и юридическим основанием. Свойства PostgreSQL не проверялись.",
+      "integration": "Шесть новых локальных коммитов. Подтверждено восстановление десяти коммитов от опубликованной базы. В локальном окружении отсутствует fitz для полной конфигурации. Сетевой CI нового HEAD не запускался."
+    },
+    "next": {
+      "primary": "На e260002d открыть новый учебный инвойс со строкой «Шина новая для автобуса 205/75 R17.5». Ввести текст «индекс нагрузки 121», сохранить код и квитанцию. Вновь открыть строку, заменить уточнение на «индекс нагрузки 122», проверить отмену незавершённой правки, сохранение и повторный экспорт. Сверить разные уточнения при том же коде и контроль возврата к исходному состоянию.",
+      "ntm": "Сопоставить по физическим страницам ПП №642 хозяйственную посуду и кухонные принадлежности из коррозионностойкой стали. Для 7323930000 развести строки 3.1 и 4.1 с назначением, проверить соседний код из группы 82. Проверить, что без предметного основания в раскрытии нет пустого заголовка общих дат.",
+      "ett": "Проверить по уже сохранённым строкам главы 73 ставку, единицу и локатор выбранной пары. Привязать ручные расчёты и ограничение применимости к карточкам. Не повторять массовый импорт.",
+      "integration": "Продолжать от локального e260002d с отдельной копией профиля. Не публиковать код или наборы. Полная конфигурация тестов потребует раздельного окружения с зависимостями приложения."
+    }
+  },
+  "guardrails": {
+    "db_hold": true,
+    "neon": false,
+    "merge": false,
+    "deploy": false,
+    "enforcement": false,
+    "external_provider": false,
+    "private_transfer": false,
+    "product_push": false,
+    "permanent_db": false,
+    "feature_flags_changed": false,
+    "external_ai": false
+  },
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7699846678",
+  "files": 176,
+  "manifest_sha256": "66ea93bf98791d68d47029ae8bd43a30296bae9612d55d8e19bd77c64a325133",
+  "report_sha256": "5a06332977b31cdd9948f6f288fe3aeff50ec165ed97db9ef3299bf88efc7efe",
+  "evidence_sha256": "d68d108110157b4368cfa0ddfd7135d91c88aeca7c469aa72cc921ba4b9f15e0"
+}
