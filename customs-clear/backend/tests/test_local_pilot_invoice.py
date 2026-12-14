@@ -56,7 +56,7 @@ class LocalInvoiceTests(unittest.TestCase):
         self.client = self.enterContext(TestClient(app))
         self.base = "/api/local-invoice/drafts"
 
-    def test_load_range_is_an_alternative_to_a_documented_number(self):
+    def _load_index_line(self):
         from app.services.local_catalog_candidates import CatalogCandidateIndex
         from app.services.local_pilot_invoice import _positive_label
         branch = ["Шины и покрышки пневматические резиновые новые:",
@@ -70,7 +70,10 @@ class LocalInvoiceTests(unittest.TestCase):
         self.enterContext(patch.object(CatalogCandidateIndex, "open", return_value=index))
         login_declarant(self.client)
         draft = self.client.post(self.base, json={"description": "Шина новая для автобуса 205/75 R17.5"}).json()
-        line = self.base + "/" + draft["draft_id"] + "/lines/1"
+        return self.base + "/" + draft["draft_id"] + "/lines/1"
+
+    def test_load_range_is_an_alternative_to_a_documented_number(self):
+        line = self._load_index_line()
         first = self.client.post(line + "/candidates", json={}).json()
         self.assertIn("индекс нагрузки", first["product_question"])
         self.assertIn("диапазон", first["question"]["text"])
@@ -89,6 +92,34 @@ class LocalInvoiceTests(unittest.TestCase):
             last = self.client.post(line + "/candidates", json=choice).json()
             self.assertTrue(last["candidates"][0]["selectable"])
             self.assertIsNone(last["selected_code"])
+
+    def test_saved_quote_is_bound_to_the_clarification_even_when_code_is_unchanged(self):
+        line = self._load_index_line()
+        code = "4011201000"
+
+        def choice(value):
+            detail = {"clarification": f"индекс нагрузки {value}"}
+            found = self.client.post(line + "/candidates", json=detail).json()
+            self.assertEqual([c["code"] for c in found["candidates"]], [code])
+            return {**detail, "code": code, "answers": [found["question"]["options"][0]["value"]]}
+
+        original = choice(121)
+        self.client.put(line + "/choice", json=original).raise_for_status()
+        body = {"inputs": {"hs_code": code, "customs_value": 30000, "duty_rate": 10}, "measure_source": "unused"}
+        binding = self.client.post(line + "/quote-binding", json=body).json()
+        replay = {**body, "proof": binding["proof"]}
+        updated = choice(120)
+        stale = {**updated, "answers": original["answers"]}
+        self.assertEqual(self.client.put(line + "/choice", json=stale).status_code, 422)
+        self.assertEqual(self.client.post(line + "/quote-binding", json=replay).json(), binding)
+        saved = self.client.put(line + "/choice", json=updated).json()["lines"][0]
+        self.assertEqual((saved["selected_code"], saved["clarification"]), (code, updated["clarification"]))
+        self.assertEqual(self.client.post(line + "/quote-binding", json=replay).status_code, 409)
+        fresh = self.client.post(line + "/quote-binding", json=body).json()
+        self.assertNotEqual(fresh["line_ref"], binding["line_ref"])
+        self.assertNotEqual(fresh["proof"], binding["proof"])
+        self.client.put(line + "/choice", json=original).raise_for_status()
+        self.assertEqual(self.client.post(line + "/quote-binding", json=replay).json(), binding)
 
     def test_tyre_clarification_and_source_confirmation_before_save(self):
         from app.services.local_catalog_candidates import CatalogCandidateIndex
