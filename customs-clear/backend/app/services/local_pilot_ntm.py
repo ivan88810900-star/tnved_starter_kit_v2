@@ -201,17 +201,20 @@ def _tableware_review(positions: tuple[str, ...], permits: list[dict] | None) ->
     }
 
 
+def _metal_tableware_gap(review, question):
+    # A rejected or unresolved source row cannot supply a laboratory or document requirement.
+    review["questions"] = [question]
+    review["edition"] = {
+        "status": "PARTIALLY_RECONSTRUCTED", "review_date": review["edition"]["review_date"],
+        "decisions": [], "limit": "Для выбранных сведений документ по рассмотренной строке не установлен. "
+                                 "Другие основания и фактические документы поставки требуют отдельной проверки.",
+    }
+    return review
+
+
 def _enamel_tableware_review(code, use, age, direction, operation, permits, matches):
     review = _tableware_review((), permits)
     review["edition"]["review_date"] = "2026-12-14"
-    review["edition"]["scope"]["locator"] = "ПП РФ № 642, подп. 65, сноска 2, PDF с. 670"
-    review["edition"]["scope_limit"] = (
-        "Сноска 2 требует у изготовителя или продавца протокол исследований, испытаний и измерений "
-        "лаборатории, аккредитованной в национальной системе. ПП РФ № 63, п. 1, изменило заголовок "
-        "графы и исключило сноску 3. По желанию заявителя декларирование может заменяться сертификацией "
-        "по эквивалентной схеме. Это отдельное основание."
-    )
-    review["edition"]["limit"] += " Сверены сохранённые тексты. Полнота редакции на дату операции требует проверки."
     if use == "other_household_item":
         question = "Изготовитель указал иное хозяйственное изделие. Для п. 2.1 нужна именно хозяйственная посуда."
     elif use in ENAMEL_CODES and not tableware_code_agrees(code, use):
@@ -228,15 +231,27 @@ def _enamel_tableware_review(code, use, age, direction, operation, permits, matc
         question = "Укажите дату ввоза. Рассмотрена строка с 01.09.2025 по дату просмотра сохранённых источников 14.12.2026."
     else:
         row = next((r for r in matches if metal_tableware_position(r) == "2.1"), None)
-        if row:
-            review["source_routes"].append({
-                "document_type": "Декларация о соответствии",
-                "condition": row["description"] + ". При выпуске в обращение в России сверяют модель, применимые стандарты и протокол аккредитованной лаборатории. Для противопригарного покрытия в строке перечислены отдельные стандарты.",
-                "locator": row["locator"], "source_url": row["source_url"] + "?index=219",
-            })
-        question = "Есть ли у конкретной модели противопригарное покрытие? ПП № 642, PDF с. 219–221: ГОСТ 24788-2018; для посуды с противопригарным покрытием также перечислены ГОСТ Р 52223-2018 и ГОСТ 32584-2013."
-    review["questions"] = [question, review["questions"][3]]
-    return review
+        if not row:
+            return _metal_tableware_gap(review, "Для даты и выбранных характеристик соответствующая строка в локальном корпусе не найдена.")
+        review["source_routes"].append({
+            "document_type": "Декларация о соответствии",
+            "condition": row["description"] + ". При выпуске в обращение в России сверяют модель, применимые стандарты и протокол аккредитованной лаборатории. Для противопригарного покрытия в строке перечислены отдельные стандарты.",
+            "locator": row["locator"], "source_url": row["source_url"] + "?index=219",
+        })
+        review["questions"] = [
+            "Есть ли у конкретной модели противопригарное покрытие? ПП № 642, PDF с. 219–221: ГОСТ 24788-2018; для посуды с противопригарным покрытием также перечислены ГОСТ Р 52223-2018 и ГОСТ 32584-2013.",
+            review["questions"][3],
+        ]
+        review["edition"]["scope"]["locator"] = "ПП РФ № 642, подп. 65, сноска 2, PDF с. 670"
+        review["edition"]["scope_limit"] = (
+            "Для строки 2.1 сноска 2 требует у изготовителя или продавца протокол исследований, испытаний и измерений "
+            "лаборатории, аккредитованной в национальной системе. ПП РФ № 63, п. 1, изменило заголовок "
+            "графы и исключило сноску 3. По желанию заявителя декларирование может заменяться сертификацией "
+            "по эквивалентной схеме. Это отдельное основание."
+        )
+        review["edition"]["limit"] += " Сверены сохранённые тексты. Полнота редакции на дату операции требует проверки."
+        return review
+    return _metal_tableware_gap(review, question)
 
 
 _CHILD_TR = "https://docs.eaeunion.org/documents/201/670/"
@@ -621,7 +636,11 @@ def archive_normative_block(
                                                        operation_direction, permits, block["rule_corpus"]["matches"])
     elif positions:
         matched = {metal_tableware_position(r) for r in block["rule_corpus"]["matches"]}
-        block["product_review"] = _tableware_review(tuple(p for p in positions if p in matched), permits)
+        selected = tuple(p for p in positions if p in matched)
+        review = _tableware_review(selected, permits)
+        block["product_review"] = review if selected else _metal_tableware_gap(
+            review, "Сверьте материал, назначение, возраст, дату и направление операции для выбранной строки посуды."
+        )
     elif any(act["act_code"] == "009/2011" for act in block["archive_acts"]):
         block["product_review"] = _cosmetics_review(description, country, permits)
     return {**result, "normative_block": block}

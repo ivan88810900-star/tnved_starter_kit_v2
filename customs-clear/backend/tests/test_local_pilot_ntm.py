@@ -224,9 +224,8 @@ class LocalNormativeBlockTests(unittest.TestCase):
         self.assertFalse(review["product_documents"]["shipment_verified"])
         self.assertNotIn("EXAMPLE-ONLY", str(result))
         self.assertEqual(review["edition"]["status"], "PARTIALLY_RECONSTRUCTED")
-        self.assertIn("Сноска 2", review["edition"]["scope_limit"])
-        self.assertIn("заголовок", review["edition"]["scope_limit"])
-        self.assertIn("01.09.2026", review["edition"]["limit"])
+        self.assertNotIn("scope", review["edition"])
+        self.assertNotIn("лаборатор", str(review))
 
     @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
     def test_enameled_household_tableware_uses_the_dated_row_and_confirmed_material(self, lookup):
@@ -238,7 +237,12 @@ class LocalNormativeBlockTests(unittest.TestCase):
             self.assertEqual(block["assessment"], "INSUFFICIENT_EVIDENCE")
             self.assertEqual((block["required_documents"], block["missing_documents"]), ([], []))
             self.assertFalse(block["product_review"]["product_documents"]["shipment_verified"])
-            return block["product_review"]
+            item = block["product_review"]
+            if not item["source_routes"]:
+                for term in ("лаборатор", "протокол", "сноска 2", "?index=670", "эквивалентн", "ГОСТ "):
+                    self.assertNotIn(term.casefold(), str(item).casefold())
+                self.assertFalse(item["edition"]["decisions"])
+            return item
 
         for day in (date(2025, 9, 1), "2026-01-29", "2026-09-01", "2026-12-14"):
             item = review(operation_date=day)
@@ -248,6 +252,10 @@ class LocalNormativeBlockTests(unittest.TestCase):
             self.assertIn("аккредитованной лаборатории", route["condition"])
             self.assertTrue(route["source_url"].endswith("?index=219"))
             self.assertIn("№ 63", item["edition"]["scope_limit"])
+            self.assertIn("строки 2.1 сноска 2", item["edition"]["scope_limit"])
+            self.assertTrue(item["edition"]["scope"]["source_url"].endswith("?index=670"))
+            self.assertIn("заголовок", item["edition"]["scope_limit"])
+            self.assertIn("01.09.2026", item["edition"]["limit"])
             self.assertIn("24788-2018", item["questions"][0])
         for facts in ({"tableware_age": "unknown"}, {"tableware_age": "exactly_3"}, {"tableware_use": "unknown"},
                       {"tableware_use": "other_household_item"}, {"tableware_use": "enameled_cast_iron_household"},
@@ -255,6 +263,7 @@ class LocalNormativeBlockTests(unittest.TestCase):
                       {"operation_direction": "export"}, {"operation_direction": "unknown"}):
             with self.subTest(facts=facts):
                 self.assertEqual(review(**facts)["source_routes"], [])
+        self.assertFalse(review("7323930000", operation_direction="export")["source_routes"])
         for use in ("unknown", "enameled_cast_iron_household", "enameled_steel_household"):
             item = review("7323920000", tableware_use=use)
             self.assertEqual(item["source_routes"], [])
