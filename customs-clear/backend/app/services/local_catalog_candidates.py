@@ -1054,6 +1054,14 @@ class CatalogCandidateIndex:
         if not _tyre_supported(text):
             if loads or re.search(_TYRE_LOAD_LABEL, text):
                 return [], _TYRE_LOAD
+            # A number attached to a speed marking cannot supply load.
+            # Ask about load only once the rest identifies a new bus/truck tyre.
+            speed = re.search(r"\bиндекс скорости\s*[:=]?\s*[0-9]+\b", text)
+            if speed:
+                rest = text[:speed.start()] + " " + text[speed.end():]
+                states, uses, _ = _tyre_facts(rest)
+                if states == {"new"} and uses == {"commercial"} and _tyre_supported(rest):
+                    return [], _TYRE_LOAD
             return [], _TYRE_SHAPE
         original_states, original_uses, original_no = _tyre_facts(original)
         detail_states, detail_uses, detail_no = _tyre_facts(detail)

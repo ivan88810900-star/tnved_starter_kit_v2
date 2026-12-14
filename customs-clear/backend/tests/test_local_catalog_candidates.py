@@ -151,6 +151,12 @@ class CatalogCandidatesTests(unittest.TestCase):
                 self.assertIsNone(pending)
                 self.assertFalse(chosen[0]["needs_branch"])
 
+        for description, detail in ((article + ", индекс скорости 122", ""),
+                                    (article, "индекс скорости: 121")):
+            rows, _, notice = find_candidates(None, description, detail, idx)
+            self.assertEqual(rows, [])
+            self.assertIn("индекс нагрузки", notice)
+
         # Read the comparison from the selected edition. A mismatched pair
         # in another snapshot cannot prove that one side is the complement.
         for bound, expected in [((125,125), [low]), ((120,125), [low,high])]:
