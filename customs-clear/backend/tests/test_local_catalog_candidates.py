@@ -108,6 +108,55 @@ class CatalogCandidatesTests(unittest.TestCase):
                     self.assertIsNone(left)
                     self.assertFalse(chosen[0]["needs_branch"])
 
+    def test_documented_load_index_uses_both_source_bounds_and_an_explicit_choice(self):
+        base = ["Группа 40", "Шины и покрышки пневматические резиновые новые:",
+                "для автобусов или моторных транспортных средств для перевозки грузов:"]
+        def test_index(low, high):
+            left = f"с индексом нагрузки не более {low}"
+            right = f"с индексом нагрузки более {high}"
+            return CatalogCandidateIndex([("4011201000", left, base+[left]),
+                                          ("4011209000", right, base+[right])], _positive_label)
+
+        idx = test_index(121, 121)
+        article = "Шина новая для автобуса 205/75 R17.5"
+        low, high = "4011201000", "4011209000"
+        for description, detail, expected in (
+            (article+", индекс нагрузки 121", "", [low]),
+            (article, "ИНДЕКС НАГРУЗКИ: 122", [high]),
+            (article, "индекс нагрузки 120; индекс скорости M", [low]),
+            (article, "", [low, high]),
+            (article, "индекс скорости M", [low, high]),
+            (article, "индекс нагрузки 122?", []),
+            (article, "индекс нагрузки 121/119", []),
+            (article, "индекс нагрузки 121–122", []),
+            (article, "индекс нагрузки 121,5", []),
+            (article, "индекс нагрузки около 121", []),
+            (article, "индекс нагрузки 999", []),
+            (article, "индекс нагрузки 122 кг", []),
+            (article+", индекс нагрузки 121", "индекс нагрузки 122", []),
+            (article+", индекс нагрузки не указан", "индекс нагрузки 122", [high]),
+            ("Новые шины для городских автобусов", "индекс нагрузки 121", [low]),
+            ("Новая шина для грузовика", "индекс нагрузки 122", [high]),
+        ):
+            with self.subTest(description=description, detail=detail):
+                rows, _, notice = find_candidates(None, description, detail, idx)
+                self.assertEqual([row["code"] for row in rows], expected)
+                self.assertTrue(all(row["needs_branch"] for row in rows))
+                if len(rows) != 1:
+                    self.assertIn(notice, PRODUCT_QUESTIONS)
+                    continue
+                self.assertEqual(rows[0]["evidence"], [v for v in (description, detail) if v])
+                _, question = narrow_candidates(rows, [])
+                chosen, pending = narrow_candidates(rows, [question["options"][0]["value"]])
+                self.assertIsNone(pending)
+                self.assertFalse(chosen[0]["needs_branch"])
+
+        # Read the comparison from the selected edition. A mismatched pair
+        # in another snapshot cannot prove that one side is the complement.
+        for bound, expected in [((125,125), [low]), ((120,125), [low,high])]:
+            rows, _, _ = find_candidates(None, article, "индекс нагрузки 122", test_index(*bound))
+            self.assertEqual([r["code"] for r in rows], expected)
+
     def test_tyre_marking_on_an_accessory_does_not_replace_the_original_article(self):
         from app.services.local_catalog_candidates import exclude_unrelated_tyres
         finished = {"code": "4012120000", "path": ["40", "Шины и покрышки...",

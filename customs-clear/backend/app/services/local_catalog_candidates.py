@@ -285,7 +285,10 @@ _TYRE_USE = ("Для какого транспорта изготовлена ш
 _TYRE_CONFLICT = "Уточните противоречащие друг другу характеристики шины по исходным документам."
 _TYRE_SHAPE = "Уточните, является ли товар готовой пневматической резиновой шиной. Для деталей и других конструкций применяются другие ветви."
 _TYRE_SIZE = "Уточните один типоразмер поставляемой шины по маркировке или документам."
-_TYRE_QUESTIONS = {_TYRE_STATE, _TYRE_USE, _TYRE_CONFLICT, _TYRE_SHAPE, _TYRE_SIZE}
+_TYRE_LOAD = ("Какой один индекс нагрузки указан для поставляемой шины? Введите, например, "
+              "«индекс нагрузки 121» по маркировке или документам. Для двойного обозначения "
+              "уточните применимое значение у изготовителя.")
+_TYRE_QUESTIONS = {_TYRE_STATE, _TYRE_USE, _TYRE_CONFLICT, _TYRE_SHAPE, _TYRE_SIZE, _TYRE_LOAD}
 # A metric radial marking specifies section width, aspect ratio and nominal
 # rim diameter in inches. It says nothing about condition, vehicle or load.
 _TYRE_SIZE_PATTERN = re.compile(
@@ -294,6 +297,14 @@ _TYRE_SIZE_PATTERN = re.compile(
     r"(?P<rim>[1-9][0-9](?:[.,][0-9])?)(?![\w/%+–—-]|[.,][0-9])"
 )
 _TYRE_RIM_LIMIT = re.compile(r"с посадочным диаметром не более (\d+(?:[.,]\d+)?) дюймов")
+_TYRE_LOAD_LABEL = r"\b(?:с\s+индексом|индекс)\s+нагрузки\b"
+# Accept a conservative subset of explicitly labelled whole-number markings.
+# Wider or composite designations require the manufacturer's clarification.
+_TYRE_LOAD_MARK = re.compile(_TYRE_LOAD_LABEL + r"\s*[:=]?\s*(0|[1-9][0-9]?|1[0-9]{2})"
+                             r"(?![\w/%+–—-]|[.,]\s*[0-9])")
+_TYRE_LOAD_UNKNOWN = re.compile(_TYRE_LOAD_LABEL + r"\s*[:=]?\s*(?:неизвестен|не указан|не установлен)\b")
+_TYRE_SPEED = re.compile(r"\bиндекс\s+скорости\s*[:=]?\s*[a-z]\b")
+_TYRE_LOAD_LIMIT = re.compile(r"с индексом нагрузки (не более|более) ([0-9]+)")
 _TYRE_NOUN = re.compile(r"\b(?:автошин[ауы]?|шин[ауы]|покрышк[аиу])\b")
 _TYRE_STATES = {
     "new": r"\bнов(?:ая|ые|ую|ых)\b",
@@ -328,6 +339,28 @@ def _tyre_size_facts(text):
     sizes = {(m["width"], m["aspect"], Decimal(m["rim"].replace(",", ".")))
              for m in _TYRE_SIZE_PATTERN.finditer(text)}
     return _TYRE_SIZE_PATTERN.sub(" ", text), sizes
+
+
+def _tyre_load_facts(text):
+    text = _TYRE_SPEED.sub(" ", text)
+    unknown = bool(_TYRE_LOAD_UNKNOWN.search(text))
+    text = _TYRE_LOAD_UNKNOWN.sub(" ", text)
+    values = {int(match[1]) for match in _TYRE_LOAD_MARK.finditer(text)}
+    return _TYRE_LOAD_MARK.sub(" ", text), values, unknown
+
+
+def _tyre_load_branch(rows, load_index):
+    if len(rows) != 2 or rows[0]["path"][:-1] != rows[1]["path"][:-1]:
+        return rows
+    bounds = {}
+    for row in rows:
+        match = _TYRE_LOAD_LIMIT.fullmatch(row["label"])
+        if not match:
+            return rows
+        bounds[match[1]] = (int(match[2]), row)
+    if set(bounds) != {"не более", "более"} or bounds["не более"][0] != bounds["более"][0]:
+        return rows
+    return [bounds["не более" if load_index <= bounds["не более"][0] else "более"][1]]
 
 
 def _tyre_rim_branch(rows, rim):
@@ -1008,11 +1041,19 @@ class CatalogCandidateIndex:
         sizes = original_sizes | detail_sizes
         if len(sizes) > 1:
             return [], _TYRE_SIZE
+        subject, original_load, original_load_unknown = _tyre_load_facts(subject)
+        details, detail_load, detail_load_unknown = _tyre_load_facts(details)
+        loads = original_load | detail_load
+        if (len(loads) > 1 or detail_load_unknown or (original_load_unknown and not detail_load)
+                or (original_load_unknown and original_load)):
+            return [], _TYRE_LOAD
         text = subject + " " + details
         # Some unrelated Russian nouns are also called a "шина".
         if _TYRE_HOMONYM.search(original):
             return None
         if not _tyre_supported(text):
+            if loads or re.search(_TYRE_LOAD_LABEL, text):
+                return [], _TYRE_LOAD
             return [], _TYRE_SHAPE
         original_states, original_uses, original_no = _tyre_facts(original)
         detail_states, detail_uses, detail_no = _tyre_facts(detail)
@@ -1049,8 +1090,14 @@ class CatalogCandidateIndex:
             return [], _TYRE_USE
         if sizes and state == "new" and use == "passenger":
             rows = _tyre_rim_branch(rows, next(iter(sizes))[2])
+        question = None
+        if state == "new" and use == "commercial":
+            if loads:
+                rows = _tyre_load_branch(rows, next(iter(loads)))
+            else:
+                question = _TYRE_LOAD
         return [{**r, "needs_branch": True, "evidence": [v for v in (description, clarification) if v]}
-                for r in rows], None
+                for r in rows], question
 
     def textile_candidates(self, description, clarification):
         thread = _rubber_thread_rows(self, description, clarification)
