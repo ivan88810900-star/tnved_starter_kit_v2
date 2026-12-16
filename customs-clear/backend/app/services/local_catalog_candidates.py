@@ -46,6 +46,60 @@ _CUTLERY_COATING = (
 _CUTLERY_MATERIAL = ("Укажите материал самих приборов и сохраните ответ о покрытии в этом же уточнении. "
                      "Например: «из коррозионностойкой стали, только часть».")
 _PRECIOUS_PLATING = r"драгоценным металлом гальваническим способом"
+_SINGLE_ARTICLE = re.compile(
+    r"(?:(?:отдельн(?:ый|ая)|столов(?:ый|ая)|чайная|десертная|кухонный) )*"
+    r"(?:ложка|вилка|половник|шумовка|нож для (?:(?:сливочного )?масла|рыбы))\b"
+)
+_FIXED_KNIFE = re.compile(r"(?:отдельный )?столовый нож с фиксированным (?:режущим )?лезвием\b")
+_KNIFE_MATERIAL = ("Из чего изготовлены ручка и лезвие столового ножа? Например: "
+                   "«ручка и лезвие из коррозионностойкой стали» или «ручка из дерева, лезвие из коррозионностойкой стали».")
+_KNIFE_COMPONENT = re.compile(r"(ручка и лезвие|ручка|лезвие) из "
+                             r"(нержавеющей стали|коррозионностойкой стали|дерева|пластмассы|пластика|углеродистой стали)")
+
+
+def _knife_materials(text):
+    parts = {}
+    text = text.strip(" ,;:.")
+    if not text:
+        return parts
+    clauses = [text] if _KNIFE_COMPONENT.fullmatch(text) else re.split(r"[,;]\s*| и (?=(?:ручка|лезвие) из )", text)
+    for clause in clauses:
+        match = _KNIFE_COMPONENT.fullmatch(clause.strip())
+        if not match:
+            return None
+        for component in match[1].split(" и "):
+            material = "stainless" if _CUTLERY_STEEL.fullmatch(match[2]) else match[2]
+            if component in parts and parts[component] != material:
+                return None
+            parts[component] = material
+    return parts
+
+
+_SINGLE_COATING = ("Уточните покрытие самого отдельного прибора: «без покрытия» или "
+                   "«покрыт драгоценным металлом гальваническим способом».")
+_SINGLE_MATERIAL = ("Укажите в одном ответе материал самого прибора и его покрытие, "
+                    "например «из коррозионностойкой стали, без покрытия».")
+_SINGLE_OTHER_METAL = re.compile(r"из (?:алюминия|алюминиевого сплава|латуни|меди)\b")
+
+
+def _single_article_facts(text):
+    text = text.strip(" ,;:–—.")
+    material = None
+    for pattern, kind in ((_CUTLERY_STEEL, "stainless"), (_SINGLE_OTHER_METAL, "other")):
+        match = pattern.match(text)
+        if match:
+            material = kind
+            text = text[match.end():].strip(" ,;:–—.")
+            break
+    if not text or text in {"покрытие неизвестно", "покрытие не указано", "неизвестно"}:
+        return material, None, True
+    if text in {"без покрытия", "без гальванического покрытия драгоценным металлом"} or re.fullmatch(
+        rf"не покрыт[ао]? {_PRECIOUS_PLATING}", text
+    ):
+        return material, "none", True
+    if re.fullmatch(rf"покрыт[ао]? {_PRECIOUS_PLATING}", text):
+        return material, "plated", True
+    return material, None, False
 
 
 def _cutlery_facts(text, *, answer):
@@ -799,6 +853,9 @@ class CatalogCandidateIndex:
         }
         self.tyre_paths = [r for r in self.rows if r["code"].startswith(("4011", "4012"))]
         self.cutlery_sets = [r for r in self.rows if _cutlery_set_path(r)]
+        self.single_cutlery = [r for r in self.rows if r["code"].startswith("8215") and not _cutlery_set_path(r)]
+        self.fixed_knives = [r for r in self.rows if r["code"].startswith("8211") and
+                             len(r["path"]) >= 4 and _normalize_title(r["path"][-2]) == "столовые ножи с фиксированными лезвиями"]
         self.thread_paths = [r for r in self.rows if r["code"].startswith(("4007", "4008", "5604"))]
         self.textile_paths = {
             heading: [r for r in self.rows if r["code"].startswith(heading)]
@@ -855,6 +912,17 @@ class CatalogCandidateIndex:
                 index.note_sources[_CUTLERY_COATING] = reference
                 index.note_sources[_CUTLERY_MATERIAL] = reference
                 break
+        if index.single_cutlery:
+            source = index.sources.get(index.single_cutlery[0]["code"])
+            if source:
+                reference = (source["url"] + f"#page={source['page']}", f"Отдельные приборы · стр. {source['page']}")
+                index.note_sources[_SINGLE_COATING] = reference
+                index.note_sources[_SINGLE_MATERIAL] = reference
+        if index.fixed_knives:
+            source = index.sources.get(index.fixed_knives[0]["code"])
+            if source:
+                index.note_sources[_KNIFE_MATERIAL] = (source["url"] + f"#page={source['page']}",
+                                                       f"Столовые ножи · стр. {source['page']}")
         for question, (chapter, checksum, page, title) in {**_TEXTILE_NOTES, **_BEVERAGE_NOTES}.items():
             original = next((s for c, s in index.sources.items() if c.startswith(chapter) and s["sha256"] == checksum), None)
             if original:
@@ -1126,6 +1194,58 @@ class CatalogCandidateIndex:
                 matches.append(row)
         if len(matches) != 1:
             return [], _CUTLERY_COATING
+        return [{**matches[0], "needs_branch": True,
+                 "evidence": [fact for fact in (description, clarification) if fact]}], None
+
+    def single_cutlery_candidates(self, description, clarification):
+        original = _normalize_title(description)
+        fixed = _FIXED_KNIFE.match(original)
+        if fixed:
+            parts = _knife_materials(original[fixed.end():])
+            more = _knife_materials(_normalize_title(clarification))
+            if parts is None or more is None or any(k in parts and parts[k] != v for k, v in more.items()):
+                return [], _KNIFE_MATERIAL
+            parts.update(more)
+            if len(parts) != 2 or parts["лезвие"] not in {"stainless", "углеродистой стали"}:
+                return [], _KNIFE_MATERIAL
+            leaf = ("столовые ножи с ручкой и лезвием из коррозионностойкой стали"
+                    if set(parts.values()) == {"stainless"} else "прочие")
+            matches = [r for r in self.fixed_knives if _normalize_title(r["label"]) == leaf]
+            if len(matches) != 1:
+                return [], _KNIFE_MATERIAL
+            return [{**matches[0], "needs_branch": True,
+                     "evidence": [fact for fact in (description, clarification) if fact]}], None
+        article = _SINGLE_ARTICLE.match(original)
+        if article is None:
+            return None
+        material, coating, valid = _single_article_facts(original[article.end():])
+        more_material, more_coating, supported = _single_article_facts(_normalize_title(clarification))
+        if not valid or not supported or (clarification and not more_material and not more_coating):
+            return [], _SINGLE_COATING
+        if material and more_material and material != more_material:
+            return [], _SINGLE_MATERIAL
+        if coating and more_coating and coating != more_coating:
+            return [], _SINGLE_COATING
+        coating = coating or more_coating
+        material = material or more_material
+        if not coating:
+            return [], _SINGLE_COATING
+        # The heading is for articles of base metal. A coating by itself
+        # does not prove that the underlying article is within the heading.
+        if not material:
+            return [], _SINGLE_MATERIAL
+        matches = []
+        for row in self.single_cutlery:
+            path = list(map(_normalize_title, row["path"][2:]))
+            if coating == "plated":
+                fits = path == ["прочие", "покрытые драгоценным металлом гальваническим способом"]
+            else:
+                leaf = "из коррозионностойкой стали" if material == "stainless" else "прочие"
+                fits = path == ["прочие", "прочие", leaf]
+            if fits:
+                matches.append(row)
+        if len(matches) != 1:
+            return [], _SINGLE_MATERIAL
         return [{**matches[0], "needs_branch": True,
                  "evidence": [fact for fact in (description, clarification) if fact]}], None
 

@@ -16,6 +16,54 @@ from tests.support_auth import login_admin, login_declarant
 
 
 class CatalogCandidatesTests(unittest.TestCase):
+    def test_single_cutlery_keeps_the_article_and_requires_its_own_coating(self):
+        base = ["Группа 82", "Ложки, вилки, половники:", "прочие:"]
+        metal = "из коррозионностойкой стали"
+        paths = {"8215910000": base + ["покрытые драгоценным металлом гальваническим способом"],
+                 "8215991000": base + ["прочие:", metal], "8215999000": base + ["прочие:", "прочие"]}
+        index = CatalogCandidateIndex([(code, path[-1], path) for code, path in paths.items()], _positive_label)
+        for item in ("Отдельная ложка", "Отдельная вилка", "Половник", "Нож для сливочного масла"):
+            for facts, code in (("", None), ("ни одно", None), ("все изделия", None),
+                                ("без покрытия", "8215991000"),
+                                ("покрыта драгоценным металлом гальваническим способом", "8215910000")):
+                original = item + " из нержавеющей стали"
+                with self.subTest(item=item, facts=facts):
+                    result, _, question = find_candidates(None, original, facts, index)
+                    self.assertEqual([r["code"] for r in result], [code] if code else [])
+                    if code:
+                        self.assertTrue(result[0]["needs_branch"])
+                        self.assertTrue(narrow_candidates(result, [])[1])
+                    else:
+                        self.assertIn(question, PRODUCT_QUESTIONS)
+        for name, response, code in (
+            ("Ложка из алюминия", "без покрытия", "8215999000"),
+            ("Вилка", "без покрытия", None),
+            ("Ложка из нержавеющей стали без покрытия", "покрыта драгоценным металлом гальваническим способом", None),
+            ("Вилка из нержавеющей стали", "из латуни без покрытия", None),
+            ("Ложка из нержавеющей стали", "часть ложек покрыта", None),
+            ("Вилка электрическая из нержавеющей стали", "без покрытия", None),
+            ("Ложка из пластмассы", "без покрытия", None),
+        ):
+            result, _, _ = find_candidates(None, name, response, index)
+            self.assertEqual([r["code"] for r in result], [code] if code else [])
+        for name in ("Футляр для ложки", "Набор столовых приборов"):
+            self.assertIsNone(index.single_cutlery_candidates(name, "без покрытия"))
+        fixed = "Столовый нож с фиксированным лезвием"
+        blades = ["Группа 82", "Ножи с режущими лезвиями:", "прочие:", "столовые ножи с фиксированными лезвиями:"]
+        index = CatalogCandidateIndex([("8211910001", label, blades + [label]) for label in
+                                      ["столовые ножи с ручкой и лезвием из коррозионностойкой стали"]] +
+                                      [("8211910009", "прочие", blades + ["прочие"])], _positive_label)
+        for detail, code in (("", None), ("лезвие из коррозионностойкой стали", None),
+                             ("ручка и лезвие из дерева", None), ("ручка из дерева, лезвие из пластика", None),
+                             ("ручка и лезвие из коррозионностойкой стали", "8211910001"),
+                             ("ручка из дерева, лезвие из коррозионностойкой стали", "8211910009")):
+            rows, _, question = find_candidates(None, fixed, detail, index)
+            self.assertEqual([row["code"] for row in rows], [code] if code else [])
+            if not code:
+                self.assertIn(question, PRODUCT_QUESTIONS)
+        for article in ("Футляр для ложки", "Ручка столового ножа"):
+            self.assertFalse(find_candidates(None, article, "все изделия", index)[0])
+
     def test_cutlery_sets_require_the_plating_scope_of_the_actual_articles(self):
         other = "наборы кухонных или столовых приборов прочие:"
         plated = ("наборы кухонных или столовых приборов, содержащие, по крайней мере, "

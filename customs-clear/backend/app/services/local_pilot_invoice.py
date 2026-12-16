@@ -17,6 +17,7 @@ from fastapi import HTTPException
 
 from .tnved_recovery_store import TnvedRecoveryStore
 from .local_catalog_candidates import (exclude_unrelated_tyres, exclude_unrelated_cutlery_sets,
+                                      _SINGLE_COATING, _SINGLE_MATERIAL, _KNIFE_MATERIAL,
                                       _CUTLERY_COATING, _CUTLERY_MATERIAL, _TYRE_QUESTIONS, _FOOD_PROCESS, _FOOD_PREPARATION, _FOOD_SUBJECT, _RUBBER_THREAD_QUESTION,
                                       _DAIRY_FORM, _DAIRY_COMPOSITION, _DAIRY_FAT, _DAIRY_SIZE, _TEXTILE_FORM, _TEXTILE_ROLL, _TEXTILE_COAT, _BEVERAGE_FORM, _JUICE_FACTS, _JUICE_NET_VALUE, _WINE_FACTS)
 
@@ -168,8 +169,9 @@ def _cotton_candidates(store: TnvedRecoveryStore, text: str) -> tuple[list[dict]
     return matches, False, None if matches else COTTON_SCOPE
 
 
-PRODUCT_QUESTIONS = {_CUTLERY_COATING, _CUTLERY_MATERIAL, *_TYRE_QUESTIONS,_RUBBER_THREAD_QUESTION, _BEVERAGE_FORM, _JUICE_FACTS, _JUICE_NET_VALUE, _WINE_FACTS, _TEXTILE_FORM, _TEXTILE_ROLL, _TEXTILE_COAT, _DAIRY_FORM, _DAIRY_COMPOSITION, _DAIRY_FAT, _DAIRY_SIZE, _FOOD_PROCESS, _FOOD_PREPARATION, _FOOD_SUBJECT, PRODUCT_KIND_QUESTION, BOOK_FORM_QUESTION, NOTEBOOK_FORM_QUESTION, COTTON_QUESTION, COTTON_SCOPE}
+PRODUCT_QUESTIONS = {_SINGLE_COATING, _SINGLE_MATERIAL, _CUTLERY_COATING, _CUTLERY_MATERIAL, *_TYRE_QUESTIONS,_RUBBER_THREAD_QUESTION, _BEVERAGE_FORM, _JUICE_FACTS, _JUICE_NET_VALUE, _WINE_FACTS, _TEXTILE_FORM, _TEXTILE_ROLL, _TEXTILE_COAT, _DAIRY_FORM, _DAIRY_COMPOSITION, _DAIRY_FAT, _DAIRY_SIZE, _FOOD_PROCESS, _FOOD_PREPARATION, _FOOD_SUBJECT, PRODUCT_KIND_QUESTION, BOOK_FORM_QUESTION, NOTEBOOK_FORM_QUESTION, COTTON_QUESTION, COTTON_SCOPE}
 _NOTEBOOK_NOUN = re.compile(r"\bтетрад(?:ь|и|ка|ки)\b")
+PRODUCT_QUESTIONS.add(_KNIFE_MATERIAL)
 # In a phrase such as "обложка для школьной тетради", the noun names the
 # intended use of another item. A leading "для занятий" describes context
 # and does not govern the later "тетрадь".
@@ -223,6 +225,10 @@ def _needs_book_form(terms: list[str], description_terms: list[str]) -> bool:
 
 def _find_candidates(store: TnvedRecoveryStore, description: str, clarification: str = "", index=None) -> tuple[list[dict], bool, str | None]:
     if index is not None:
+        single_cutlery = index.single_cutlery_candidates(description, clarification)
+        if single_cutlery is not None:
+            matches, question = single_cutlery
+            return matches, False, question
         cutlery = index.cutlery_set_candidates(description, clarification)
         if cutlery is not None:
             matches, question = cutlery
@@ -253,6 +259,10 @@ def _find_candidates(store: TnvedRecoveryStore, description: str, clarification:
     if food is not None:
         matches, notice = food
         return matches, False, notice
+    if _search_text(clarification).strip(" .") in {"ни одно", "ни одного", "ни одно изделие", "только часть", "все изделия"}:
+        # These replies describe the scope within a set, not a new subject
+        # to search for across the catalogue.
+        return [], False, PRODUCT_KIND_QUESTION
     source_text = _search_text(description)
     fabric_text = source_text + " " + _search_text(clarification)
     if _FABRIC_SUBJECT.search(_GOVERNED_FABRIC.sub(" ", source_text)) and re.search(r"\bхлоп(?:чатобумажн|ков|ок\b|ка\b)", fabric_text):
