@@ -147,7 +147,7 @@ function InvoiceLine({ draftId, item, preview, onClose, onSaved }: { draftId: st
         onClick={() => closeEditor(item)}>Отменить изменения</button>
       {needsSearch ? <p role="status" className="text-sm">Примените уточнение, чтобы обновить варианты.</p> : <>
       {choices.chapter_notes_url?.startsWith('https://eec.eaeunion.org/') && <a href={choices.chapter_notes_url}
-        className="underline" target="_blank" rel="noopener noreferrer">{choices.chapter_notes_label || "Примечания к позиции"}</a>}
+        className="block w-fit text-sm underline" target="_blank" rel="noopener noreferrer">{choices.chapter_notes_label || "Примечания к позиции"}</a>}
       {clarification.trim() === submitted && choices.question && <fieldset disabled={busy}>
         <legend className="font-medium">{choices.question.text}</legend>
         {choices.question.kind === 'unresolved_use' && <button type="button" className="cc-btn-secondary" onClick={() => void save(null)}>Сохранить без выбранного кода</button>}
