@@ -1,8 +1,8 @@
 {
   "acquisition_note": "Reconcile verified cycle 450 PR270 adjudication into persistent state",
-  "expires_at": "2026-12-14T14:22:54.574926Z",
+  "expires_at": null,
   "generation": 510,
-  "holder": "/root/01a1b044-0f10-7941-b8a5-999cf67f41cc/01a274c0-c556-7c63-84ac-b740fa1d4ed4",
+  "holder": null,
   "lease_repair": {
     "corrupt_commit_sha": "3e9bf171fbcabe9df78eb6bef34cda11e46bf4fa",
     "defect": "release serialization replacer omitted nested lease metadata",
@@ -13,12 +13,12 @@
     "work_generation": 412
   },
   "owner_recovery_release": {
-    "confirmed_at": "2026-10-27T19:44:12Z",
+    "confirmed_at": "2026-12-16T11:38:03Z",
     "decision": "release_stale_holder",
-    "evidence_ref": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/214#issuecomment-6451880898",
-    "generation": 407,
-    "holder": "/root/scheduled-cycle407-20261023T161418Z",
-    "lease_blob_sha": "95836643430299d8c99b706ec834faee3f4d18d9",
+    "evidence_ref": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7769267756",
+    "generation": 510,
+    "holder": "/root/01a1b044-0f10-7941-b8a5-999cf67f41cc/01a274c0-c556-7c63-84ac-b740fa1d4ed4",
+    "lease_blob_sha": "2c05e397ae5adcff5572a1e7cd5eeb5d598718d1",
     "owner_login": "ivan88810900-star",
     "source": "github_owner_receipt",
     "verified_by_connector": true
@@ -43,7 +43,7 @@
     "repaired_at": "2026-11-01T16:21:10Z",
     "state_preserved": "active"
   },
-  "state": "active",
-  "token": "3a518be21ae240f78224be1f0f4870fd",
-  "updated_at": "2026-12-14T13:32:54.574926Z"
+  "state": "released",
+  "token": null,
+  "updated_at": "2026-12-16T11:38:27.829212Z"
 }
