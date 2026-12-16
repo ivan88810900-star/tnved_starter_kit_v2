@@ -22,7 +22,8 @@ class CatalogCandidatesTests(unittest.TestCase):
         paths = {"8215910000": base + ["покрытые драгоценным металлом гальваническим способом"],
                  "8215991000": base + ["прочие:", metal], "8215999000": base + ["прочие:", "прочие"]}
         index = CatalogCandidateIndex([(code, path[-1], path) for code, path in paths.items()], _positive_label)
-        for item in ("Отдельная ложка", "Отдельная вилка", "Половник", "Нож для сливочного масла"):
+        for item in ("Отдельная ложка", "Отдельная вилка", "Половник", "Нож для сливочного масла",
+                     "Одна чайная ложка", "Лопатка для торта", "Щипцы для сахара"):
             for facts, code in (("", None), ("ни одно", None), ("все изделия", None),
                                 ("без покрытия", "8215991000"),
                                 ("покрыта драгоценным металлом гальваническим способом", "8215910000")):
@@ -63,6 +64,24 @@ class CatalogCandidatesTests(unittest.TestCase):
                 self.assertIn(question, PRODUCT_QUESTIONS)
         for article in ("Футляр для ложки", "Ручка столового ножа"):
             self.assertFalse(find_candidates(None, article, "все изделия", index)[0])
+        evidence = "ручка и лезвие из коррозионностойкой стали"
+        for desc, detail, positive in (
+            ("Нож столовый с фиксированным лезвием", evidence, True),
+            ("Столовый нож", evidence, False),
+            ("Столовый нож", "с фиксированным лезвием, " + evidence, True),
+            ("Нож столовый складной", "с фиксированным лезвием, " + evidence, False),
+        ):
+            matches, _, notice = find_candidates(None, desc, detail, index)
+            self.assertEqual(bool(matches), positive)
+            if positive:
+                self.assertTrue(matches[0]["needs_branch"])
+                self.assertTrue(narrow_candidates(matches, [])[1])
+            else:
+                self.assertIn(notice, PRODUCT_QUESTIONS)
+        from app.services.local_catalog_candidates import exclude_unconfirmed_fixed_knives
+        for desc in ("Складной столовый нож", "Ручка для столового ножа", "Лезвие для столового ножа"):
+            self.assertEqual(exclude_unconfirmed_fixed_knives(index.rows, desc), [])
+        self.assertEqual(len(exclude_unconfirmed_fixed_knives(index.rows, "8211 91 000 1")), 1)
 
     def test_cutlery_sets_require_the_plating_scope_of_the_actual_articles(self):
         other = "наборы кухонных или столовых приборов прочие:"

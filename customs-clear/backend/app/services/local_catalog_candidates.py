@@ -47,10 +47,14 @@ _CUTLERY_MATERIAL = ("Укажите материал самих приборо�
                      "Например: «из коррозионностойкой стали, только часть».")
 _PRECIOUS_PLATING = r"драгоценным металлом гальваническим способом"
 _SINGLE_ARTICLE = re.compile(
-    r"(?:(?:отдельн(?:ый|ая)|столов(?:ый|ая)|чайная|десертная|кухонный) )*"
-    r"(?:ложка|вилка|половник|шумовка|нож для (?:(?:сливочного )?масла|рыбы))\b"
+    r"(?:(?:одна|один|одни|отдельн(?:ый|ая|ые)|столов(?:ый|ая)|чайная|десертная|кухонный) )*"
+    r"(?:ложка|вилка|половник|шумовка|лопат(?:ка|очка) для торта|щипцы для сахара|"
+    r"нож для (?:(?:сливочного )?масла|рыбы))\b"
 )
-_FIXED_KNIFE = re.compile(r"(?:отдельный )?столовый нож с фиксированным (?:режущим )?лезвием\b")
+_TABLE_KNIFE = re.compile(r"(?:(?:отдельный|один) )?(?:столовый нож|нож столовый)\b")
+_FIXED_BLADE = re.compile(r"с фиксированным (?:режущим )?лезвием\b")
+_KNIFE_BLADE = ("Уточните конструкцию столового ножа по документам. Для фиксированного лезвия "
+                "укажите в одном ответе «с фиксированным лезвием» и материалы ручки и лезвия.")
 _KNIFE_MATERIAL = ("Из чего изготовлены ручка и лезвие столового ножа? Например: "
                    "«ручка и лезвие из коррозионностойкой стали» или «ручка из дерева, лезвие из коррозионностойкой стали».")
 _KNIFE_COMPONENT = re.compile(r"(ручка и лезвие|ручка|лезвие) из "
@@ -132,6 +136,11 @@ def _cutlery_set_path(row):
     return len(path) >= 4 and path[2].casefold().startswith("наборы кухонных или столовых приборов")
 
 
+def _fixed_knife_path(row):
+    return (row["code"].startswith("8211") and len(row["path"]) >= 4
+            and _normalize_title(row["path"][-2]) == "столовые ножи с фиксированными лезвиями")
+
+
 def exclude_unrelated_cutlery_sets(rows, description):
     original = _normalize_title(description)
     if _CUTLERY_SET.match(original):
@@ -140,6 +149,11 @@ def exclude_unrelated_cutlery_sets(rows, description):
     # An answer about plating cannot turn a single article into a set.
     explicit_code = re.sub(r"\s+", "", original)
     return [row for row in rows if not _cutlery_set_path(row) or row["code"] == explicit_code]
+
+
+def exclude_unconfirmed_fixed_knives(rows, description):
+    code = re.sub(r"\s+", "", description)
+    return [r for r in rows if not _fixed_knife_path(r) or r["code"] == code or r.get("fixed_blade_confirmed")]
 
 
 def _composition_fact(text):
@@ -854,8 +868,7 @@ class CatalogCandidateIndex:
         self.tyre_paths = [r for r in self.rows if r["code"].startswith(("4011", "4012"))]
         self.cutlery_sets = [r for r in self.rows if _cutlery_set_path(r)]
         self.single_cutlery = [r for r in self.rows if r["code"].startswith("8215") and not _cutlery_set_path(r)]
-        self.fixed_knives = [r for r in self.rows if r["code"].startswith("8211") and
-                             len(r["path"]) >= 4 and _normalize_title(r["path"][-2]) == "столовые ножи с фиксированными лезвиями"]
+        self.fixed_knives = [r for r in self.rows if _fixed_knife_path(r)]
         self.thread_paths = [r for r in self.rows if r["code"].startswith(("4007", "4008", "5604"))]
         self.textile_paths = {
             heading: [r for r in self.rows if r["code"].startswith(heading)]
@@ -923,6 +936,7 @@ class CatalogCandidateIndex:
             if source:
                 index.note_sources[_KNIFE_MATERIAL] = (source["url"] + f"#page={source['page']}",
                                                        f"Столовые ножи · стр. {source['page']}")
+                index.note_sources[_KNIFE_BLADE] = index.note_sources[_KNIFE_MATERIAL]
         for question, (chapter, checksum, page, title) in {**_TEXTILE_NOTES, **_BEVERAGE_NOTES}.items():
             original = next((s for c, s in index.sources.items() if c.startswith(chapter) and s["sha256"] == checksum), None)
             if original:
@@ -1199,10 +1213,15 @@ class CatalogCandidateIndex:
 
     def single_cutlery_candidates(self, description, clarification):
         original = _normalize_title(description)
-        fixed = _FIXED_KNIFE.match(original)
-        if fixed:
-            parts = _knife_materials(original[fixed.end():])
-            more = _knife_materials(_normalize_title(clarification))
+        knife = _TABLE_KNIFE.match(original)
+        if knife:
+            suffix = original[knife.end():].strip(" ,;:.")
+            detail = _normalize_title(clarification)
+            source_blade, answer_blade = _FIXED_BLADE.match(suffix), _FIXED_BLADE.match(detail)
+            if not source_blade and not answer_blade:
+                return [], _KNIFE_BLADE
+            parts = _knife_materials(suffix[source_blade.end():] if source_blade else suffix)
+            more = _knife_materials(detail[answer_blade.end():] if answer_blade else detail)
             if parts is None or more is None or any(k in parts and parts[k] != v for k, v in more.items()):
                 return [], _KNIFE_MATERIAL
             parts.update(more)
@@ -1213,7 +1232,7 @@ class CatalogCandidateIndex:
             matches = [r for r in self.fixed_knives if _normalize_title(r["label"]) == leaf]
             if len(matches) != 1:
                 return [], _KNIFE_MATERIAL
-            return [{**matches[0], "needs_branch": True,
+            return [{**matches[0], "needs_branch": True, "fixed_blade_confirmed": True,
                      "evidence": [fact for fact in (description, clarification) if fact]}], None
         article = _SINGLE_ARTICLE.match(original)
         if article is None:
