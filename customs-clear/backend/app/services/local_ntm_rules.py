@@ -112,7 +112,7 @@ STAINLESS_USES = {
 STAINLESS_CODES = {"7323930000", "8215201000", "8215991000", "8215103000"}
 
 
-# PП РФ № 642, row 4.1 (pp. 221–223), only covers the named goods within «из 82».
+# ПП РФ № 642, row 4.1 (pp. 221–223), only covers the named goods within «из 82».
 # These chapter-82 selectors have a disjoint name or material. The remaining
 # leaves stay unresolved, including poultry shears (820150) and blades for
 # kitchen appliances or food-processing machines (820830).
@@ -123,7 +123,7 @@ _CUTLERY_EXCLUDED_PREFIXES = (
     "820510", "820520", "820530", "820540",  # drilling/threading, hammers, woodworking and screwdrivers, p. 4
     "820560", "820570",  # blow lamps, vices and clamps, p. 4
     "8207", "8209",  # interchangeable tool bits and unmounted cermet inserts, pp. 5–8
-    "820810", "820820", "820840",  # machine blades for metal, wood, agriculture and forestry, p. 8
+    "820810", "820820", "820840", "820890",  # machine blades outside the named kitchen/food subheading 820830, p. 8
     "821194", "821195", "8212", "821410", "821420",  # knife parts, razors, stationery and manicure, p. 9
 )
 _CUTLERY_EXCLUDED_CODES = {
