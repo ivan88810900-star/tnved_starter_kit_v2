@@ -553,16 +553,20 @@ export function LocalNormativeCheck({ code }: { code: string }) {
         {block.rule_corpus && <section aria-label="Совпадения с нормативными перечнями">
           {block.rule_corpus.match_count > 0 ? <details>
             <summary className="cursor-pointer">Совпадения с перечнями ({block.rule_corpus.match_count})</summary>
-            <p>Уточните описание, исключения и редакцию на дату операции.</p>
-            <ul className="space-y-2">{block.rule_corpus.matches.map(rule => <li key={rule.id}>
+            <p className="my-2 text-sm">Совпадение по коду предварительное. Сверьте назначение товара, исключения и редакцию на дату операции.</p>
+            <ul className="space-y-3">{block.rule_corpus.matches.map(rule => <li key={rule.id}>
               <strong>{rule.description}</strong> · {rule.code_expression}
-              <p>{rule.conditions}</p>{rule.exceptions && <p>Исключения · {rule.exceptions}</p>}
-              {rule.document_types.length > 0 && <p>{rule.document_expression || rule.document_types.join(', ')}</p>}
-              <p className="text-xs">{rule.edition}
-                {rule.valid_from && <> · действует с <time dateTime={rule.valid_from}>{rule.valid_from.split('-').reverse().join('.')}</time></>}
-                {rule.valid_to && <> по <time dateTime={rule.valid_to}>{rule.valid_to.split('-').reverse().join('.')}</time></>}
-                {!rule.valid_from && <> · дата вступления требует проверки</>}
-              </p>
+              {rule.exceptions && <p>Исключения · {rule.exceptions}</p>}
+              <details className="my-1">
+                <summary className="cursor-pointer">Условия и документы в источнике</summary>
+                <p>{rule.conditions}</p>
+                {rule.document_types.length > 0 && <p>В перечне указано · {rule.document_expression || rule.document_types.join(', ')}</p>}
+                <p className="text-xs">{rule.edition}
+                  {rule.valid_from && <> · с <time dateTime={rule.valid_from}>{rule.valid_from.split('-').reverse().join('.')}</time></>}
+                  {rule.valid_to && <> по <time dateTime={rule.valid_to}>{rule.valid_to.split('-').reverse().join('.')}</time></>}
+                  {!rule.valid_from && <> · дата вступления требует проверки</>}
+                </p>
+              </details>
               {rule.source_url.startsWith('https://') && <a className="underline" href={rule.source_url} target="_blank" rel="noreferrer">{rule.act_title} · {rule.locator}</a>}
             </li>)}</ul>
           </details> : <p>В подключённых перечнях совпадений по коду нет. Покрытие требований неполное.</p>}
