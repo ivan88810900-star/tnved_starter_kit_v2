@@ -1,0 +1,170 @@
+{
+  "cycle": 511,
+  "mode": "OWNER_MANUAL_CONTINUATION",
+  "date": "2026-12-16",
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7769836636",
+  "owner_release_510": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7769267756",
+  "previous_run": "interrupted",
+  "previous_completed": 509,
+  "coordinator_change": [
+    {
+      "action": "owner-release",
+      "commit_sha": "41c04556d4eeaa69c2d03a8d111bc67b77d8c9b0",
+      "readback": true,
+      "generation": 510
+    },
+    {
+      "action": "acquire",
+      "commit_sha": "d27f116307ddf85dcb58882c214555d1961ea594",
+      "readback": true,
+      "generation": 511
+    }
+  ],
+  "trusted_main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+  "local_only": {
+    "branch": "agent/local-catalog-payments-v1",
+    "resume_from": "b866499c4453a69540151cd2c4fa669f896dbc29",
+    "head": "27aabdb2d7813a1295c7539cc2bdad6e41d6f4d4",
+    "tree": "89a49d7c683b571ca548677560f5829e8ab95710",
+    "commits_since_resume": 6,
+    "changed_files_since_resume": 7,
+    "checkpoint_dir": "evidence/2026-12-16-parallel/r511",
+    "manifest": {
+      "count": 327,
+      "sha256": "a86d6253a684fd26891073f1a3edf87db9199ec0dbaaedf6ba6620d7c58bafa1",
+      "size": 11586733,
+      "notes": "97ba6d39499c8b5ec3840241c587e4eb7e819fc8a184f82f630cfe4e6cbcd9fa"
+    },
+    "bundle": {
+      "base": "75fd78170bb61d850783999cf3e12d0a01c31f7b",
+      "head": "27aabdb2d7813a1295c7539cc2bdad6e41d6f4d4",
+      "tree": "89a49d7c683b571ca548677560f5829e8ab95710",
+      "name": "Tariff-27aabdb2-from-75fd7817.bundle",
+      "sha256": "8c083b187ddb4f3b695ecbc7ae7a129aee6c913c0ec1ba6a9d6b28f0b74a3803",
+      "size": 94389,
+      "matched_files": 16,
+      "commits": 21,
+      "location": "evidence/2026-12-16-parallel/r511/sets/final/Tariff-27aabdb2-from-75fd7817.bundle",
+      "verified_in_empty_repository_with_required_base": true
+    },
+    "frontend": {
+      "asset": "index-DVpbDix0.js",
+      "sha256": "bcaaf75f67c83300ed0d047b29595bf56014fd08bc3b4b2ec3657da6b62708ee",
+      "tsc": "PASS",
+      "identical_builds": 2,
+      "warning": "Vite chunk > 500 kB"
+    },
+    "product_push": false,
+    "remote_ci": "NOT_RUN"
+  },
+  "workers": [
+    {
+      "id": "/root/ett",
+      "branches": [
+        "agent/mac-cutlery-source-511",
+        "agent/mac-sets-reader-511"
+      ],
+      "tasks": [
+        "Independent NTM source reading",
+        "Chapter 82 p.10",
+        "Final UI, two widths"
+      ]
+    },
+    {
+      "id": "/root/ntm",
+      "branches": [
+        "agent/mac-cutlery-scope-511",
+        "agent/mac-sets-review-511"
+      ],
+      "tasks": [
+        "Author row 4.1 exclusion",
+        "Independent candidate review after A3"
+      ]
+    },
+    {
+      "id": "/root/invoice",
+      "branches": [
+        "agent/mac-review-511",
+        "agent/mac-sets-511"
+      ],
+      "tasks": [
+        "Independent HTTP and UI review after A2",
+        "Author 8215 set routing and single-article guard"
+      ]
+    }
+  ],
+  "reference_inputs": {
+    "catalog_sha256": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+    "ch82_pdf_sha256": "7fb742d0c4368b9b20785b8904b4ec98eee4fbb20ec3745de0e3e1aa6672ad15",
+    "rf642_pdf_sha256": "43395ad391d66331ffd4dbfd39891e0f08567143ee15801bb41bce1332aad6a9",
+    "ett_manifest_sha256": "6aea69429396a3f764993dd9c825fe869bff7bccc909abf9de33d91e5d82d411",
+    "changes": 0,
+    "legal_status": "UNVERIFIED"
+  },
+  "ntm_scope": {
+    "checked_head": "7ce285be191a1bab8e24e5349cbcd8b1bb3cc1de",
+    "filter_and_component_unchanged_on_final": true,
+    "codes": 105,
+    "adult_unconfirmed_before": 91,
+    "adult_unconfirmed_after": 23,
+    "newly_removed": 68,
+    "physical_pdf_sqlite_controls": 38,
+    "http_items": 840,
+    "batch_requests": 72,
+    "cards": 10,
+    "independent_http": 23,
+    "independent_chrome": 11,
+    "independent_matrix_sha256": "5054b9a332ab45c68ea443f35184d97f160ec66302386bc354df90e991ed127a",
+    "shipment_documents_assigned": 0
+  },
+  "final_qa": {
+    "head": "27aabdb2d7813a1295c7539cc2bdad6e41d6f4d4",
+    "product": {
+      "passed": 175,
+      "skipped": 6,
+      "limitation": "Full app import requires fitz/PyMuPDF"
+    },
+    "offline": [
+      120,
+      4
+    ],
+    "snapshot": true,
+    "chrome": "154.0.8037.97",
+    "invoice": {
+      "rows": 8,
+      "explicit": 6,
+      "open": 2,
+      "exported": 8,
+      "negative_http_422": 12,
+      "unconfirmed_choice_controls": 6,
+      "individual_fork_wrong_set_save": [
+        200,
+        422
+      ],
+      "independent_cases": 49,
+      "review_sha256": "ee7ce7e79179c41b25f30ba8940beb7b490f056e0d8a29b6a9dec8ac67f1b4ed",
+      "source_link_gap_px": 12,
+      "independent_widths": [
+        390,
+        1440
+      ],
+      "result_sha256": "839c4f580d6ef0234e16595d5966005cf52f6cd02c9337eece640c261dcf7377"
+    },
+    "payment": {
+      "code": "8201100000",
+      "display": "9 %",
+      "manual_percent": 7.5,
+      "synthetic_base_rub": 10000,
+      "duty_rub": 750,
+      "total_payable_rub": null,
+      "receipt_reopened": true
+    }
+  },
+  "boundaries": [
+    "DB HOLD",
+    "No Neon, deployment, merge, enforcement, provider calls, private files or product uploads",
+    "All rates unverified. No legal decisions.",
+    "Single spoon still yields seven unrelated results, single fork has no appropriate candidate. Numeric-only description asks for a product name."
+  ],
+  "next_local": "Воспроизвести на 27aabdb2 в изолированном инвойсе «Отдельная ложка из нержавеющей стали» и «Отдельная вилка из нержавеющей стали» с уточнением «ни одно» и без него. Устранить подмену предмета словами уточнения, исключить посторонние товарные группы. По печатным путям 8211 и 8215 сравнить с ножом для масла, половником, футляром и контрольными наборами, затем проверить подтверждение, отмену, восстановление и экспорт."
+}
