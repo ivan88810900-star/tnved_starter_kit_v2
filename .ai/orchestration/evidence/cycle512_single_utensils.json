@@ -1,0 +1,237 @@
+{
+  "cycle": 512,
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "date": "2026-12-16",
+  "trigger_subtype": "UNKNOWN",
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7770365860",
+  "prior_receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7769836636",
+  "trusted_main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+  "lease_acquire": "924543f03764c9d3a260348f6a28a0b68686dfab",
+  "prior_state": "951133bc64ed89cdf85c77f09d0c99526d705f6a",
+  "local_only": {
+    "branch": "agent/local-catalog-payments-v1",
+    "base": "27aabdb2d7813a1295c7539cc2bdad6e41d6f4d4",
+    "integrated": [
+      "5314ce599e12d4c1e95671474e2ef6933d5ffa92",
+      "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed"
+    ],
+    "tree": "b4e30a125028ead904ef916e3f0cfefa6b16bbd0",
+    "files": [
+      "customs-clear/backend/app/services/local_catalog_candidates.py",
+      "customs-clear/backend/app/services/local_pilot_invoice.py",
+      "customs-clear/backend/tests/test_local_catalog_candidates.py"
+    ],
+    "bundle": {
+      "base": "75fd78170bb61d850783999cf3e12d0a01c31f7b",
+      "head": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+      "tree": "b4e30a125028ead904ef916e3f0cfefa6b16bbd0",
+      "name": "Tariff-1f9aa46c-from-75fd7817.bundle",
+      "sha256": "28bf423af205f250166eea58303543178c44fd20e65df4ff1b6709df81ecad1e",
+      "size": 99160,
+      "matched_files": 16,
+      "commits": 23
+    },
+    "frontend": {
+      "unchanged_since": "27aabdb2d7813a1295c7539cc2bdad6e41d6f4d4",
+      "git_tree": "7cf28a55e477a967ab044fb9070461e3b789d48f",
+      "js_sha256": "bcaaf75f67c83300ed0d047b29595bf56014fd08bc3b4b2ec3657da6b62708ee"
+    },
+    "folder": "evidence/2026-12-16-parallel/r512",
+    "manifest": {
+      "count": 158,
+      "manifest": "30176b3ac38b05801438d9e836a6cdb23f8817ae6d3680b0f599c3f34f04cfc3",
+      "report": "f7490a034479a70424373f6ebab83f7008e6e7f8ee3e79fc53a276432629f233",
+      "head": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+      "verified": true
+    }
+  },
+  "workers": [
+    {
+      "id": "/root/invoice",
+      "branch": "agent/mac-utensil-search-512",
+      "output": "invoice",
+      "files": [
+        "customs-clear/backend/app/services/local_catalog_candidates.py",
+        "customs-clear/backend/app/services/local_pilot_invoice.py",
+        "customs-clear/backend/tests/test_local_catalog_candidates.py"
+      ],
+      "author": [
+        "4ded92fd5f27c659671870d8e8cd88d809f57ca3",
+        "12738019f84f21afde6a75f0aa301d260fc9770a"
+      ],
+      "revision_cases": 49
+    },
+    {
+      "id": "/root/ett",
+      "branch": "agent/mac-utensil-source-512",
+      "output": "ett",
+      "files": [],
+      "new_checks": 10,
+      "reused_set_rows": 5,
+      "negative": 7,
+      "replay_equal": true
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-utensil-review-512",
+      "output": "review",
+      "files": [],
+      "independent_review": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+      "initial_flagged_cases": 3,
+      "final_cases": 59,
+      "explicit": 19,
+      "held_for_facts": 40,
+      "additional_checks": 22,
+      "ntm_cases": 45,
+      "ntm_unchanged_from": "27aabdb2d7813a1295c7539cc2bdad6e41d6f4d4"
+    }
+  ],
+  "input_sha256": {
+    "catalog.sqlite": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+    "chapter-82.pdf": "7fb742d0c4368b9b20785b8904b4ec98eee4fbb20ec3745de0e3e1aa6672ad15",
+    "82-0001-0086.sqlite": "1014ed549e4e7a0b8fc171633420d7ef82d5fe9de96f0dae0af25ac2eb2e9043",
+    "82-0087-0105.sqlite": "9254beadf1d49bb44a236f48932955dbd3cf472e176fdeec0fc1943ccb1d9c2c",
+    "reviewed-packages.json": "6aea69429396a3f764993dd9c825fe869bff7bccc909abf9de33d91e5d82d411"
+  },
+  "staging96": {
+    "archive": "evidence/2026-12-01-parallel/r492/ett/staging96/Tariff-ETT-staging-96-chapters.zip",
+    "sha256": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+    "codes": 13294,
+    "parts": 207,
+    "syntax_status": {
+      "PARSED": 10365,
+      "AMBIGUOUS": 2929
+    },
+    "admitted": 0,
+    "sql": "evidence/2026-12-01-parallel/r492/minimal-target-read-96.sql",
+    "sql_sha256": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def",
+    "executed_on_postgresql": false,
+    "chapters": 96,
+    "change": 0
+  },
+  "output_sha256": {
+    "app/before/probe/repro.json": "f4936a891b87696f0948182f7d47c7bbce0b39402c0249550a867652ab79a665",
+    "app/final/controls/controls.json": "3431c8a4f5d45f05349335dd4f608e279bc5b9c930102febf5ab2dcd9b773230",
+    "app/final/multi/comparison.json": "4f4203db24bf3679b7394e7f1bf2a1f250e5c41cdc6e142eadec4d960672c0ba",
+    "app/final/multi/payments.json": "99a95e8053d73a21705e879b1a734863866573b31c5308f08d2e14b97257ed3e",
+    "app/final/multi/result.xlsx": "2af904a302c2df9523f8eab38515d6efbac4365331027a4a0687290cd19e733c",
+    "app/final/multi/results.json": "1cb6cae9a1e5492c506d4926c515b99ce9bd8aa83dc23cc7ded6178aace6a018",
+    "app/final/ntm/ntm.json": "ec2cffe74b78079a78fc725749f9bb5aa73a475acca6226d9852d3842a2a9c38",
+    "app/final/physical.json": "9c86b0c36f1142fcb78293189beb3bef83ff284f4e83aa3379c2312d1cfa30d7",
+    "app/final/probe/repro.json": "ab8a942366b25831a1f832df8f36145bfb290d1057d94debee73067a60dfd9fb",
+    "app/final/tests.log": "2bb45dcc7cc8eaa5697741aff7cbbae18beb43f14d33c8af4c716d41f5792c5a",
+    "ett/source.json": "3649cd8ea032dc2df313d1e8d371195d35c7577183e9bbb9f4e3e34066e1033b",
+    "invoice/revision/result.json": "0ed229139520c5a6f90deeb45fa2839deb485add2cf40c3b9fdd995ec360b561",
+    "review/final-blades.json": "ad5e230cb83fa42dfe9d3e80ba8903d67b2c7e0377ac1cbcde578f91e48dc12f",
+    "review/final-integrated.json": "d8ee7bc6f3c9eb8f7755fa3e7f13378e25dd363d5141ee39f7f3e9073ed530fe",
+    "review/source-boundaries.json": "a3efefad87e82d47da17534a54d265489a172d453af287a42ad00f06f5d246a8"
+  },
+  "qa": {
+    "chrome": "154.0.8037.97",
+    "spoon_unrelated_selectable": [
+      7,
+      0
+    ],
+    "invoice": {
+      "lines": 10,
+      "chosen": 8,
+      "open": 2,
+      "cancel": true,
+      "reload": true,
+      "export": true
+    },
+    "controls": {
+      "cases": 18,
+      "http422": 34,
+      "unexpected_saves": 0
+    },
+    "cards": {
+      "reference_15": [
+        "8215991000",
+        "8215910000",
+        "8215999000",
+        "8211910001",
+        "8211910009"
+      ],
+      "reference_12": [
+        "8215201000"
+      ],
+      "legal": "UNVERIFIED"
+    },
+    "manual": {
+      "percent": 7.5,
+      "costs_rub": [
+        10000,
+        20000
+      ],
+      "duty_rub": [
+        750,
+        1500
+      ],
+      "reopened": 2,
+      "wrong_line_rejected": true,
+      "explicit_cross_line_comparison": true,
+      "delta": null,
+      "totals": [
+        null,
+        null
+      ]
+    },
+    "ntm": {
+      "chrome_http": 6,
+      "conditional_routes": 1,
+      "confirmed_shipment_documents": 0,
+      "review_through": "2026-12-14"
+    },
+    "intermediate_exit_1": "Тест ожидал сообщение для изменённых реквизитов вместо отдельного предупреждения о чужой строке. Оба режима проверены на итоговой версии.",
+    "final_command_exit_codes": {
+      "app/final/check-bundle.json": 0,
+      "app/final/check-controls.json": 0,
+      "app/final/check-export.json": 0,
+      "app/final/check-multi.json": 0,
+      "app/final/check-ntm.json": 0,
+      "app/final/check-probe.json": 0,
+      "app/final/check-product.json": 0,
+      "app/final/check-revision.json": 0,
+      "app/final/check-safety.json": 0
+    },
+    "product_passed": 176,
+    "skipped": 6,
+    "offline_tests": 120,
+    "snapshot_tests": 4,
+    "exact_snapshot": true,
+    "remote_ci": "OPEN"
+  },
+  "progress": {
+    "ett": "Прирост 0. В 96 главах 207 частей и 13 294 строки, из них 10 365 PARSED и 2 929 AMBIGUOUS. Без новой загрузки.",
+    "ntm": "45 проверок условий и 6 сценариев Chrome. Условная ссылка 4.1 в одном сценарии. Сведения о партии и прочие семейства остаются открыты.",
+    "legal": "Все 13 294 ставки UNVERIFIED, допущено 0. Предел обзора источников этой подсказки 14.12.2026.",
+    "payments": "Восстановлены две ручные пошлины и проверено сравнение разных строк. Общий платёж и разница сумм не определены. Следом проверить одинаковый код на разных строках.",
+    "invoice": "Инвойс из 10 строк, 8 явных выборов и 2 открытые строки. Отмена редактирования, восстановление и экспорт проверены. Дальше смешанные комплекты.",
+    "assistant": "Исправлен выбор по одному прибору. Материал перед названием обеих частей может требовать повторного ввода. Работа с фото в этот блок не входила.",
+    "sources": "Сверены десять строк главы 82 по обе стороны границы частей. Отклонены семь подмен. Предыдущие пять строк наборов использованы по прежнему протоколу. Новые редакции не загружались.",
+    "integration": "Два локальных коммита. Восстановлены 23 коммита от 75fd7817. Прошли 176 продуктовых тестов и 120 + 4 автономных. Шесть пропусков полного приложения. Удалённый CI итогового HEAD открыт."
+  },
+  "forecast": {
+    "last": [
+      507,
+      508,
+      509
+    ],
+    "interrupted": [
+      510
+    ],
+    "manual": [
+      511
+    ],
+    "native_since": [
+      512
+    ]
+  },
+  "boundaries": [
+    "DB HOLD",
+    "No changes to source data or production. No Neon, provider calls, product uploads, archive transfer, merge, deploy or enforcement.",
+    "No legal admission. No new import, rollback or PostgreSQL tests."
+  ],
+  "next_local": "На 1f9aa46c проверить смешанные комплекты по примечанию 3 на физической стр. 1 главы 82. В одном инвойсе сопоставить один столовый нож и одну ложку, два ножа и одну ложку, неизвестный состав и те же предметы отдельными строками. Запросить факт поставки набором и состав, сохранить явное подтверждение. Не выводить альтернативный код только из пропорции. Проверить отмену, повторное открытие и экспорт, привязку квитанций к разным строкам с одним кодом и границы подсказок по документам."
+}
