@@ -16,6 +16,35 @@ from tests.support_auth import login_admin, login_declarant
 
 
 class CatalogCandidatesTests(unittest.TestCase):
+    def test_mixed_table_sets_require_joint_packing_and_documented_counts(self):
+        base = ["Группа 82", "Ложки, вилки:"]
+        label = "из коррозионностойкой стали"
+        parent = "наборы кухонных или столовых приборов прочие:"
+        index = CatalogCandidateIndex([("8215201000", label, [*base, parent, label])], _positive_label)
+        finish = "из нержавеющей стали, без покрытия"
+        confirm = "один набор, 1 столовый нож и 1 ложка, " + finish
+        prefix = "Набор столовых приборов: "
+        for desc, facts, ok in (
+            (prefix + "1 столовый нож и 1 ложка", finish, True),
+            (prefix + "2 столовых ножа и 2 ложки", finish, True),
+            (prefix + "2 столовых ножа и 1 ложка", finish, False),
+            (prefix + "два столовых ножа, одна ложка и одна вилка", finish, True),
+            ("Столовый нож и ложка", confirm, True), ("Столовый нож и ложка", finish, False),
+            ("1 столовый нож и 1 ложка", finish, False), ("1 столовый нож и 1 ложка", confirm, True),
+            (prefix + "2 столовых ножа и 1 ложка", confirm, False),
+            ("Футляр для столового ножа и ложки", confirm, False),
+            (prefix + "1 столовый нож и 1 ложка для обуви", finish, False),
+            (prefix + "1 столовый нож и 1 ложка", "товары поставляются отдельно, " + finish, False),
+        ):
+            with self.subTest(description=desc, clarification=facts):
+                rows, _, question = find_candidates(None, desc, facts, index)
+                self.assertEqual([r["code"] for r in rows], ["8215201000"] if ok else [])
+                if ok:
+                    self.assertTrue(rows[0]["needs_branch"])
+                    self.assertTrue(narrow_candidates(rows, [])[1])
+                else:
+                    self.assertIn(question, PRODUCT_QUESTIONS)
+
     def test_single_cutlery_keeps_the_article_and_requires_its_own_coating(self):
         base = ["Группа 82", "Ложки, вилки, половники:", "прочие:"]
         metal = "из коррозионностойкой стали"

@@ -46,6 +46,48 @@ _CUTLERY_COATING = (
 _CUTLERY_MATERIAL = ("Укажите материал самих приборов и сохраните ответ о покрытии в этом же уточнении. "
                      "Например: «из коррозионностойкой стали, только часть».")
 _PRECIOUS_PLATING = r"драгоценным металлом гальваническим способом"
+_MIXED_COMPOSITION = ("Подтвердите поставку одним набором, число столовых ножей и число ложек и вилок "
+                      "в одном наборе. Например: «один набор, 1 столовый нож и 1 ложка, "
+                      "из нержавеющей стали, без покрытия».")
+_MIXED_RATIO = ("По примечанию 3 к группе 82 число ложек и вилок в этом наборе меньше числа столовых "
+                "ножей. Для классификации требуется отдельная проверка состава и поставки.")
+_MIXED_SET = re.compile(r"(?:(?:один |смешанный )?набор(?: столовых приборов)?|комплект столовых приборов)\b")
+_MIXED_COUNT = {"один": 1, "одна": 1, "два": 2, "две": 2, "три": 3, "четыре": 4,
+                "пять": 5, "шесть": 6, "семь": 7, "восемь": 8, "девять": 9, "десять": 10}
+_MIXED_ITEM = re.compile(
+    r"(?:(?P<count>[1-9][0-9]{0,4}|" + "|".join(_MIXED_COUNT) + r") )?"
+    r"(?:(?P<knife>столов(?:ый|ых|ые) нож(?:а|ей|и)?)|(?P<spoon>лож(?:ка|ки|ек))|(?P<fork>вил(?:ка|ки|ок)))\b"
+)
+
+
+def _mentions_mixed_cutlery(text):
+    return bool(re.search(r"\bнож(?:а|ей|и)?\b", text) and re.search(r"\b(?:лож(?:ка|ки|ек)|вил(?:ка|ки|ок))\b", text))
+
+
+def _mixed_facts(text, *, answer):
+    """Consume the complete list; numbers apply to articles in one set only."""
+    joint = _MIXED_SET.match(text)
+    remaining = text[joint.end():] if joint else text
+    remaining = remaining.strip(" ,;:.")
+    items = {}
+    while remaining:
+        match = _MIXED_ITEM.match(remaining)
+        if match is None:
+            break
+        kind = match.lastgroup
+        qty = match["count"]
+        if kind in items:
+            return None
+        items[kind] = int(qty) if qty and qty.isdecimal() else _MIXED_COUNT.get(qty)
+        remaining = remaining[match.end():].strip(" ,;:.")
+        if remaining.startswith("и "):
+            remaining = remaining[2:]
+            if not _MIXED_ITEM.match(remaining):
+                return None
+    steel, coating, supported = _cutlery_facts(remaining, answer=answer)
+    if not supported or (remaining and not (steel or coating)):
+        return None
+    return bool(joint), items, steel, coating
 _SINGLE_ARTICLE = re.compile(
     r"(?:(?:одна|один|одни|отдельн(?:ый|ая|ые)|столов(?:ый|ая)|чайная|десертная|кухонный) )*"
     r"(?:ложка|вилка|половник|шумовка|лопат(?:ка|очка) для торта|щипцы для сахара|"
@@ -143,7 +185,7 @@ def _fixed_knife_path(row):
 
 def exclude_unrelated_cutlery_sets(rows, description):
     original = _normalize_title(description)
-    if _CUTLERY_SET.match(original):
+    if _CUTLERY_SET.match(original) or any(r.get("mixed_set_confirmed") for r in rows):
         return rows
     # General retrieval can match «сталь» through the material of a set.
     # An answer about plating cannot turn a single article into a set.
@@ -924,6 +966,10 @@ class CatalogCandidateIndex:
                 reference = (source["url"] + f"#page={source['page']}", f"Наборы приборов · стр. {source['page']}")
                 index.note_sources[_CUTLERY_COATING] = reference
                 index.note_sources[_CUTLERY_MATERIAL] = reference
+                if source["sha256"] == "7fb742d0c4368b9b20785b8904b4ec98eee4fbb20ec3745de0e3e1aa6672ad15":
+                    mixed_reference = (source["url"] + "#page=1", "Группа 82 · примечание 3, стр. 1")
+                    index.note_sources[_MIXED_COMPOSITION] = mixed_reference
+                    index.note_sources[_MIXED_RATIO] = mixed_reference
                 break
         if index.single_cutlery:
             source = index.sources.get(index.single_cutlery[0]["code"])
@@ -1173,6 +1219,9 @@ class CatalogCandidateIndex:
 
     def cutlery_set_candidates(self, description, clarification):
         original = _normalize_title(description)
+        detail = _normalize_title(clarification)
+        if _mentions_mixed_cutlery(original) or (_CUTLERY_SET.match(original) and _mentions_mixed_cutlery(detail)):
+            return self.mixed_cutlery_candidates(description, clarification)
         subject = _CUTLERY_SET.match(original)
         if not subject:
             return None
@@ -1194,6 +1243,9 @@ class CatalogCandidateIndex:
         coating = coatings.pop()
         if coating != "all" and not (steel or more_steel):
             return [], _CUTLERY_MATERIAL
+        return self._select_cutlery_set(description, clarification, coating)
+
+    def _select_cutlery_set(self, description, clarification, coating):
         matches = []
         for row in self.cutlery_sets:
             parent = _normalize_title(row["path"][2])
@@ -1210,6 +1262,39 @@ class CatalogCandidateIndex:
             return [], _CUTLERY_COATING
         return [{**matches[0], "needs_branch": True,
                  "evidence": [fact for fact in (description, clarification) if fact]}], None
+
+    def mixed_cutlery_candidates(self, description, clarification):
+        # This path uses only material, packing and composition stated in the
+        # description/answer. The worksheet quantity counts commercial units.
+        original = _mixed_facts(_normalize_title(description), answer=False)
+        detail = _mixed_facts(_normalize_title(clarification), answer=True)
+        if original is None or detail is None:
+            return [], _MIXED_COMPOSITION
+        packed, original_items, steel, coating = original
+        more_packed, more_items, more_steel, more_coating = detail
+        if not (packed or more_packed):
+            return [], _MIXED_COMPOSITION
+        if original_items and more_items and original_items.keys() != more_items.keys():
+            return [], _MIXED_COMPOSITION
+        items = dict(original_items)
+        for kind, value in more_items.items():
+            if kind in items and items[kind] is not None and value != items[kind]:
+                return [], _MIXED_COMPOSITION
+            items[kind] = value
+        if "knife" not in items or len(items) < 2 or None in items.values():
+            return [], _MIXED_COMPOSITION
+        if items["knife"] > items.get("spoon", 0) + items.get("fork", 0):
+            return [], _MIXED_RATIO
+        if self.sources and _MIXED_COMPOSITION not in self.note_sources:
+            return [], _MIXED_COMPOSITION
+        if not (steel or more_steel):
+            return [], _CUTLERY_MATERIAL
+        if coating and more_coating and coating != more_coating:
+            return [], _CUTLERY_COATING
+        if not (coating or more_coating):
+            return [], _CUTLERY_COATING
+        rows, question = self._select_cutlery_set(description, clarification, coating or more_coating)
+        return [{**row, "mixed_set_confirmed": True} for row in rows], question
 
     def single_cutlery_candidates(self, description, clarification):
         original = _normalize_title(description)
