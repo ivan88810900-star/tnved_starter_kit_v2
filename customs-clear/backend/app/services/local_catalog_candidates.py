@@ -78,13 +78,14 @@ def _cutlery_set_path(row):
     return len(path) >= 4 and path[2].casefold().startswith("наборы кухонных или столовых приборов")
 
 
-def exclude_unrelated_cutlery_sets(rows, description, clarification):
+def exclude_unrelated_cutlery_sets(rows, description):
     original = _normalize_title(description)
     if _CUTLERY_SET.match(original):
         return rows
-    if "прибор" in original or _CUTLERY_SET.search(_normalize_title(clarification)):
-        return [row for row in rows if not _cutlery_set_path(row)]
-    return rows
+    # General retrieval can match «сталь» through the material of a set.
+    # An answer about plating cannot turn a single article into a set.
+    explicit_code = re.sub(r"\s+", "", original)
+    return [row for row in rows if not _cutlery_set_path(row) or row["code"] == explicit_code]
 
 
 def _composition_fact(text):

@@ -53,7 +53,11 @@ class CatalogCandidatesTests(unittest.TestCase):
                 else:
                     self.assertIn(prompt, PRODUCT_QUESTIONS)
         from app.services.local_catalog_candidates import exclude_unrelated_cutlery_sets
-        self.assertFalse(exclude_unrelated_cutlery_sets(index.rows, "Футляр для набора столовых приборов", name))
+        single = {"code": "8215991000", "label": steel, "path": ["Группа 82", "Ложки, вилки:", "прочие:", steel]}
+        for description in ("Отдельная вилка из нержавеющей стали", "Столовая ложка", "Половник",
+                            "Футляр для набора столовых приборов"):
+            self.assertEqual(exclude_unrelated_cutlery_sets([*index.rows, single], description), [single])
+        self.assertEqual([r["code"] for r in exclude_unrelated_cutlery_sets(index.rows, "8215 10 300 0")], ["8215103000"])
 
     def test_tyre_state_and_vehicle_must_belong_to_the_same_finished_article(self):
         heading = "Шины и покрышки пневматические резиновые, восстановленные или бывшие в употреблении:"

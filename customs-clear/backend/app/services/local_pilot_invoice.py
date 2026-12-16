@@ -375,7 +375,7 @@ def find_candidates(store: TnvedRecoveryStore, description: str, clarification: 
     matches, limited, notice = _find_candidates(store, description, clarification, index)
     if matches:
         matches = exclude_unrelated_tyres(matches, description, clarification)
-        matches = exclude_unrelated_cutlery_sets(matches, description, clarification)
+        matches = exclude_unrelated_cutlery_sets(matches, description)
         if not matches:
             return [], limited, PRODUCT_KIND_QUESTION
     if index is not None:
