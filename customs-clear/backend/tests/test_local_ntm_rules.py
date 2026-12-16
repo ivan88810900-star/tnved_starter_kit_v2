@@ -735,6 +735,26 @@ class LocalRuleCorpusTests(unittest.TestCase):
         self.assertFalse(matches("7323930000", "stainless_cutlery", direction="export"))
         self.assertFalse(matches("7323930000", "stainless_cutlery", day="2025-08-31"))
 
+    def test_kitchen_utensil_row_excludes_trade_tools_but_keeps_mixed_uses(self):
+        # PDF 82 pp. 2–9. Test both the default index and a caller declaring
+        # a conflicting use: the latter cannot turn a spade or hammer into cutlery.
+        excluded = (
+            "8201100000", "8205200000", "8205300000", "8205510010", "8205591000",
+            "8201900009", "8202998000", "8203400000", "8205598091", "8205901000",
+            "8207130000", "8207909900", "8208100000", "8208400000", "8209008000", "8214100000",
+        )
+        possible = (
+            "8201500000", "8202100000", "8203200001", "8205510090", "8205598099",
+            "8208300000", "8210000000", "8211910009", "8213000000", "8214900000", "8215991000",
+        )
+        for code in (*excluded, *possible):
+            for use in ("unknown", "stainless_cutlery"):
+                with self.subTest(code=code, use=use):
+                    rows = evaluate_local_rules(code, operation_date="2026-12-14", direction="import",
+                                                tableware_use=use, tableware_age="adult")["matches"]
+                    has_row = any(r["edition_id"] == "rf642.pdf" and "поз. 4.1," in r["locator"] for r in rows)
+                    self.assertEqual(has_row, code in possible)
+
     def test_tableware_editions_age_boundaries_and_specific_terminal_names(self):
         def match(code, day, age=None, use=None, direction="import"):
             rows = evaluate_local_rules(code, operation_date=day, direction=direction,

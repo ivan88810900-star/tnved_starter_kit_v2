@@ -112,14 +112,24 @@ STAINLESS_USES = {
 STAINLESS_CODES = {"7323930000", "8215201000", "8215991000", "8215103000"}
 
 
-# PDF 82, pp. 3, 4, 9 and 10. These exact names are either tools or parts
-# outside the examined finished utensils, or residual siblings of stainless steel.
-# For every other unexamined heading the published «из 82» remains unresolved.
+# PП РФ № 642, row 4.1 (pp. 221–223), only covers the named goods within «из 82».
+# These chapter-82 selectors have a disjoint name or material. The remaining
+# leaves stay unresolved, including poultry shears (820150) and blades for
+# kitchen appliances or food-processing machines (820830).
+_CUTLERY_EXCLUDED_PREFIXES = (
+    "820110", "820130", "820140", "820160", "820190",  # agricultural/forestry implements, p. 2
+    "820220", "82023", "820240", "82029",  # saw blades and their parts, pp. 2–3
+    "820310", "820330", "820340", "8204",  # files, metal shears, cutters and wrenches, p. 3
+    "820510", "820520", "820530", "820540",  # drilling/threading, hammers, woodworking and screwdrivers, p. 4
+    "820560", "820570",  # blow lamps, vices and clamps, p. 4
+    "8207", "8209",  # interchangeable tool bits and unmounted cermet inserts, pp. 5–8
+    "820810", "820820", "820840",  # machine blades for metal, wood, agriculture and forestry, p. 8
+    "821194", "821195", "8212", "821410", "821420",  # knife parts, razors, stationery and manicure, p. 9
+)
 _CUTLERY_EXCLUDED_CODES = {
-    "8205400000", "8211940000", "8211950000", "8214200000",
-    "8215108000", "8215209000", "8215999000",
+    "8205510010", "8205591000", "8205598091", "8205901000",  # glass, construction, aircraft engines and anvils, pp. 4–5
+    "8215108000", "8215209000", "8215999000",  # residual siblings of stainless steel, p. 10
 }
-_CUTLERY_EXCLUDED_HEADINGS = ("8204", "8212")  # wrenches/socket heads; razors/blades
 
 
 def metal_tableware_position(row):
@@ -157,7 +167,7 @@ def tableware_code_agrees(code, use):
 def _in_tableware_facts(code, row, use, age):
     national = metal_tableware_position(row)
     if national:
-        if national == "4.1" and (code in _CUTLERY_EXCLUDED_CODES or code.startswith(_CUTLERY_EXCLUDED_HEADINGS)):
+        if national == "4.1" and (code in _CUTLERY_EXCLUDED_CODES or code.startswith(_CUTLERY_EXCLUDED_PREFIXES)):
             return False
         if age not in (None, "unknown", "adult"):
             return False
