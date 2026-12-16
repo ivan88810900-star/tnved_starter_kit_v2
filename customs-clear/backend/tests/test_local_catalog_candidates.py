@@ -16,6 +16,45 @@ from tests.support_auth import login_admin, login_declarant
 
 
 class CatalogCandidatesTests(unittest.TestCase):
+    def test_cutlery_sets_require_the_plating_scope_of_the_actual_articles(self):
+        other = "наборы кухонных или столовых приборов прочие:"
+        plated = ("наборы кухонных или столовых приборов, содержащие, по крайней мере, "
+                  "одно изделие, покрытое драгоценным металлом гальваническим способом:")
+        steel = "из коррозионностойкой стали"
+        all_plated = "содержащие только изделия, покрытые драгоценным металлом гальваническим способом"
+        rows = [
+            ("8215201000", [other, steel]), ("8215209000", [other, "прочие"]),
+            ("8215102000", [plated, all_plated]), ("8215103000", [plated, "прочие:", steel]),
+            ("8215108000", [plated, "прочие:", "прочие"]),
+        ]
+        index = CatalogCandidateIndex([(code, path[-1], ["Группа 82", "Ложки, вилки:", *path])
+                                       for code, path in rows], _positive_label)
+        name = "Набор столовых приборов из нержавеющей стали"
+        for description, answer, expected in (
+            (name, "", None), (name, "без покрытия", "8215201000"),
+            (name, "только часть", "8215103000"), (name, "все", "8215102000"),
+            (name + ", часть изделий покрыта драгоценным металлом гальваническим способом", "", "8215103000"),
+            (name + ", все изделия покрыты драгоценным металлом гальваническим способом", "", "8215102000"),
+            ("Наборы кухонных или столовых приборов прочие из коррозионностойкой стали", "", None),
+            ("Наборы кухонных или столовых приборов прочие из коррозионностойкой стали", "ни одно", "8215201000"),
+            (name + " без покрытия", "все", None), (name, "все?", None),
+            (name, "покрытие только на футляре", None), (name, "часть покрыта лаком", None),
+            ("Набор столовых приборов", "только часть", None),
+            ("Набор столовых приборов", "из коррозионностойкой стали, только часть", "8215103000"),
+            (name, "ни одного", "8215201000"), (name, "ни одно изделие", "8215201000"),
+            (name, "все изделия", "8215102000"),
+        ):
+            with self.subTest(description=description, answer=answer):
+                matches, _, prompt = find_candidates(None, description, answer, index)
+                self.assertEqual([m["code"] for m in matches], [expected] if expected else [])
+                if matches:
+                    self.assertTrue(matches[0]["needs_branch"])
+                    self.assertIsNotNone(narrow_candidates(matches, [])[1])
+                else:
+                    self.assertIn(prompt, PRODUCT_QUESTIONS)
+        from app.services.local_catalog_candidates import exclude_unrelated_cutlery_sets
+        self.assertFalse(exclude_unrelated_cutlery_sets(index.rows, "Футляр для набора столовых приборов", name))
+
     def test_tyre_state_and_vehicle_must_belong_to_the_same_finished_article(self):
         heading = "Шины и покрышки пневматические резиновые, восстановленные или бывшие в употреблении:"
         path = ["Группа 40", heading, "шины и покрышки восстановленные:"]

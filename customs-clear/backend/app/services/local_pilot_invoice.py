@@ -16,7 +16,8 @@ from openpyxl import load_workbook
 from fastapi import HTTPException
 
 from .tnved_recovery_store import TnvedRecoveryStore
-from .local_catalog_candidates import (exclude_unrelated_tyres, _TYRE_QUESTIONS, _FOOD_PROCESS, _FOOD_PREPARATION, _FOOD_SUBJECT, _RUBBER_THREAD_QUESTION,
+from .local_catalog_candidates import (exclude_unrelated_tyres, exclude_unrelated_cutlery_sets,
+                                      _CUTLERY_COATING, _CUTLERY_MATERIAL, _TYRE_QUESTIONS, _FOOD_PROCESS, _FOOD_PREPARATION, _FOOD_SUBJECT, _RUBBER_THREAD_QUESTION,
                                       _DAIRY_FORM, _DAIRY_COMPOSITION, _DAIRY_FAT, _DAIRY_SIZE, _TEXTILE_FORM, _TEXTILE_ROLL, _TEXTILE_COAT, _BEVERAGE_FORM, _JUICE_FACTS, _JUICE_NET_VALUE, _WINE_FACTS)
 
 
@@ -167,7 +168,7 @@ def _cotton_candidates(store: TnvedRecoveryStore, text: str) -> tuple[list[dict]
     return matches, False, None if matches else COTTON_SCOPE
 
 
-PRODUCT_QUESTIONS = {*_TYRE_QUESTIONS,_RUBBER_THREAD_QUESTION, _BEVERAGE_FORM, _JUICE_FACTS, _JUICE_NET_VALUE, _WINE_FACTS, _TEXTILE_FORM, _TEXTILE_ROLL, _TEXTILE_COAT, _DAIRY_FORM, _DAIRY_COMPOSITION, _DAIRY_FAT, _DAIRY_SIZE, _FOOD_PROCESS, _FOOD_PREPARATION, _FOOD_SUBJECT, PRODUCT_KIND_QUESTION, BOOK_FORM_QUESTION, NOTEBOOK_FORM_QUESTION, COTTON_QUESTION, COTTON_SCOPE}
+PRODUCT_QUESTIONS = {_CUTLERY_COATING, _CUTLERY_MATERIAL, *_TYRE_QUESTIONS,_RUBBER_THREAD_QUESTION, _BEVERAGE_FORM, _JUICE_FACTS, _JUICE_NET_VALUE, _WINE_FACTS, _TEXTILE_FORM, _TEXTILE_ROLL, _TEXTILE_COAT, _DAIRY_FORM, _DAIRY_COMPOSITION, _DAIRY_FAT, _DAIRY_SIZE, _FOOD_PROCESS, _FOOD_PREPARATION, _FOOD_SUBJECT, PRODUCT_KIND_QUESTION, BOOK_FORM_QUESTION, NOTEBOOK_FORM_QUESTION, COTTON_QUESTION, COTTON_SCOPE}
 _NOTEBOOK_NOUN = re.compile(r"\bтетрад(?:ь|и|ка|ки)\b")
 # In a phrase such as "обложка для школьной тетради", the noun names the
 # intended use of another item. A leading "для занятий" describes context
@@ -222,6 +223,10 @@ def _needs_book_form(terms: list[str], description_terms: list[str]) -> bool:
 
 def _find_candidates(store: TnvedRecoveryStore, description: str, clarification: str = "", index=None) -> tuple[list[dict], bool, str | None]:
     if index is not None:
+        cutlery = index.cutlery_set_candidates(description, clarification)
+        if cutlery is not None:
+            matches, question = cutlery
+            return matches, False, question
         # Keep a separately documented composition attached to its own article.
         composition = index.invoice_composition(description, clarification)
         if composition is not None:
@@ -370,6 +375,7 @@ def find_candidates(store: TnvedRecoveryStore, description: str, clarification: 
     matches, limited, notice = _find_candidates(store, description, clarification, index)
     if matches:
         matches = exclude_unrelated_tyres(matches, description, clarification)
+        matches = exclude_unrelated_cutlery_sets(matches, description, clarification)
         if not matches:
             return [], limited, PRODUCT_KIND_QUESTION
     if index is not None:

@@ -35,6 +35,58 @@ def _normalize_title(text: str) -> str:
     return " ".join(text.casefold().replace("ё", "е").split()).strip(" :")
 
 
+_CUTLERY_SET = re.compile(
+    r"(?:набор(?:ы)?|комплект(?:ы)?) (?:кухонных(?: или столовых)?|столовых(?: или кухонных)?) приборов\b"
+)
+_CUTLERY_STEEL = re.compile(r"(?:из )?(?:коррозионностойкой|нержавеющей) стали\b")
+_CUTLERY_COATING = (
+    "Какие изделия в наборе покрыты драгоценным металлом гальваническим способом "
+    "по документам изготовителя: ни одно, только часть или все изделия?"
+)
+_CUTLERY_MATERIAL = ("Укажите материал самих приборов и сохраните ответ о покрытии в этом же уточнении. "
+                     "Например: «из коррозионностойкой стали, только часть».")
+_PRECIOUS_PLATING = r"драгоценным металлом гальваническим способом"
+
+
+def _cutlery_facts(text, *, answer):
+    """Only consume an asserted material and plating of the articles themselves."""
+    text = text.strip(" ,;:–—.")
+    steel = _CUTLERY_STEEL.match(text)
+    if steel:
+        text = text[steel.end():].strip(" ,;:–—.")
+    if not text or text in {"неизвестно", "покрытие неизвестно", "покрытие не указано"}:
+        return bool(steel), None, True
+    if answer:
+        short = {"ни одно": "none", "ни одного": "none", "ни одно изделие": "none",
+                 "только часть": "some", "часть": "some", "часть изделий": "some",
+                 "все": "all", "все изделия": "all"}
+        if text in short:
+            return bool(steel), short[text], True
+    if text == "без покрытия" or re.fullmatch(
+        rf"ни одно изделие не покрыто {_PRECIOUS_PLATING}", text
+    ):
+        return bool(steel), "none", True
+    if re.fullmatch(rf"(?:только )?часть (?:изделий|приборов) покрыта {_PRECIOUS_PLATING}", text):
+        return bool(steel), "some", True
+    if re.fullmatch(rf"все (?:изделия|приборы) покрыты {_PRECIOUS_PLATING}", text):
+        return bool(steel), "all", True
+    return bool(steel), None, False
+
+
+def _cutlery_set_path(row):
+    path = row["path"]
+    return len(path) >= 4 and path[2].casefold().startswith("наборы кухонных или столовых приборов")
+
+
+def exclude_unrelated_cutlery_sets(rows, description, clarification):
+    original = _normalize_title(description)
+    if _CUTLERY_SET.match(original):
+        return rows
+    if "прибор" in original or _CUTLERY_SET.search(_normalize_title(clarification)):
+        return [row for row in rows if not _cutlery_set_path(row)]
+    return rows
+
+
 def _composition_fact(text):
     normalized = _normalize_title(text.strip(" ."))
     parsed = re.fullmatch(r"(.+?)\s*[—–:=]\s*(\d{1,3}(?:[.,]\d+)?)\s*мас\.?\s*%", normalized)
@@ -745,6 +797,7 @@ class CatalogCandidateIndex:
             "frozen": [r for r in self.rows if r["code"].startswith("2105")],
         }
         self.tyre_paths = [r for r in self.rows if r["code"].startswith(("4011", "4012"))]
+        self.cutlery_sets = [r for r in self.rows if _cutlery_set_path(r)]
         self.thread_paths = [r for r in self.rows if r["code"].startswith(("4007", "4008", "5604"))]
         self.textile_paths = {
             heading: [r for r in self.rows if r["code"].startswith(heading)]
@@ -794,6 +847,13 @@ class CatalogCandidateIndex:
         if rubber_source:
             index.note_sources[_RUBBER_THREAD_QUESTION] = (rubber_source["url"] + "#page=2",
                                                           "Группа 40 · примечание 7, стр. 2")
+        for row in index.cutlery_sets:
+            source = index.sources.get(row["code"])
+            if source:
+                reference = (source["url"] + f"#page={source['page']}", f"Наборы приборов · стр. {source['page']}")
+                index.note_sources[_CUTLERY_COATING] = reference
+                index.note_sources[_CUTLERY_MATERIAL] = reference
+                break
         for question, (chapter, checksum, page, title) in {**_TEXTILE_NOTES, **_BEVERAGE_NOTES}.items():
             original = next((s for c, s in index.sources.items() if c.startswith(chapter) and s["sha256"] == checksum), None)
             if original:
@@ -1027,6 +1087,46 @@ class CatalogCandidateIndex:
         if len(matches) != 1:
             return [], question
         return [{**matches[0], "needs_branch": True, "evidence": [description, *([clarification] if clarification else [])]}], None
+
+    def cutlery_set_candidates(self, description, clarification):
+        original = _normalize_title(description)
+        subject = _CUTLERY_SET.match(original)
+        if not subject:
+            return None
+        suffix = original[subject.end():].strip(" ,;:–—.")
+        # The source uses "прочие" in both branches. A description borrowing
+        # that word cannot establish the plating of the actual articles.
+        named_other = original.startswith("наборы кухонных или столовых приборов прочие ")
+        if named_other:
+            suffix = suffix.removeprefix("прочие ")
+        steel, original_coating, supported = _cutlery_facts(suffix, answer=False)
+        more_steel, answer_coating, valid_answer = _cutlery_facts(_normalize_title(clarification), answer=True)
+        if clarification and not answer_coating and not more_steel:
+            return [], _CUTLERY_COATING
+        coatings = {c for c in (original_coating, answer_coating) if c}
+        if not supported or not valid_answer or len(coatings) > 1:
+            return [], _CUTLERY_COATING if steel or more_steel else _CUTLERY_MATERIAL
+        if not coatings:
+            return [], _CUTLERY_COATING
+        coating = coatings.pop()
+        if coating != "all" and not (steel or more_steel):
+            return [], _CUTLERY_MATERIAL
+        matches = []
+        for row in self.cutlery_sets:
+            parent = _normalize_title(row["path"][2])
+            leaf = _normalize_title(row["label"])
+            if coating == "none":
+                fits = parent.endswith("приборов прочие") and leaf == "из коррозионностойкой стали"
+            else:
+                fits = ("по крайней мере, одно изделие" in parent and
+                        (leaf.startswith("содержащие только изделия") if coating == "all"
+                         else _normalize_title(row["path"][-2]) == "прочие" and leaf == "из коррозионностойкой стали"))
+            if fits:
+                matches.append(row)
+        if len(matches) != 1:
+            return [], _CUTLERY_COATING
+        return [{**matches[0], "needs_branch": True,
+                 "evidence": [fact for fact in (description, clarification) if fact]}], None
 
     def tyre_candidates(self, description, clarification):
         original, detail = map(_normalize_title, (description, clarification))
