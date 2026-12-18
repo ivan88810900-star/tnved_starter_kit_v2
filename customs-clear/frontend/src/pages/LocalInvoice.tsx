@@ -116,7 +116,7 @@ function InvoiceLine({ draftId, item, preview, onClose, onSaved }: { draftId: st
       Предыдущий код · {previous.previous_code}. {item.edition_review && <>{item.edition_review.reason} Подтвердите новый выбор по документам. </>}
       {previous.previous_source?.url.startsWith('https://eec.eaeunion.org/') && <a className="underline"
         href={previous.previous_source.url + '#page=' + previous.previous_source.page} target="_blank" rel="noreferrer">
-        Предыдущая редакция ЕЭК · стр. {previous.previous_source.page}
+        Источник предыдущего выбора · стр. {previous.previous_source.page}
       </a>}
     </p>}
     {item.selected_code ? <div className="space-y-1">

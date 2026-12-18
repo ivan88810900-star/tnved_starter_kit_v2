@@ -130,6 +130,16 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
             missing = True
         source = item.get("selection_source")
         if not missing and (not source or source["path"] == store.lookup(code)["path"]):
+            # A historical parser could turn ".5" into five. Recheck the saved
+            # facts, even when the tariff path itself has not changed. Only the
+            # response is masked; reading a draft must never rewrite its history.
+            index = accepted_index(store) if code.startswith(("8211", "8215")) else None
+            if index is not None:
+                review = index.review_mixed_cutlery(item["description"], item["clarification"])
+                if review is not None and not any(row["code"] == code for row in review[0]):
+                    return {**item, "selected_code": None, "edition_review": {
+                        "kind": "mixed_composition", "previous_code": code, "previous_source": source,
+                        "reason": "Проверьте состав набора и целые количества в описании и уточнении."}}
             return item
         return {**item, "selected_code": None, "edition_review": {
             "previous_code": code, "previous_source": source,
@@ -151,7 +161,9 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
         item = drafts.line(owner, draft_id, line)
         with pilot_catalog_reader(catalog, check_snapshot) as store:
             current = present_line(store, item)
-        if current.get("edition_review"):
+        if review := current.get("edition_review"):
+            if review.get("kind") == "mixed_composition":
+                raise HTTPException(409, review["reason"] + " Подтвердите код в инвойсе.")
             raise HTTPException(409, "Редакция справочника изменилась. Подтвердите действующий код в инвойсе.")
         if current["selected_code"] != code:
             raise HTTPException(409, "Выбор кода для этой строки отсутствует или изменился. Откройте инвойс ещё раз.")
@@ -213,7 +225,8 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
                    item["clarification"], "Выбран" if item["selected_code"] else "Ожидает выбора"]
             pending = item.get("edition_review")
             if pending:
-                row[5] = "Требуется повторный выбор в текущей редакции"
+                row[5] = ("Уточните состав набора и выберите код заново" if pending.get("kind") == "mixed_composition"
+                          else "Требуется повторный выбор в текущей редакции")
             if with_purpose:
                 purpose = item.get("intended_use") or {}
                 labels = {"listed": "Подтверждено указанное назначение", "other": "Подтверждено другое назначение",
@@ -244,6 +257,10 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
         index = accepted_index(store)
         current = present_line(store, item)
         previous = current.get("edition_review") or (current.get("previous_selection") if not current["selected_code"] else None)
+        # A composition issue is editable through the normal clarification
+        # flow. Only catalog changes need the edition-to-edition mapping.
+        if previous and previous.get("kind") == "mixed_composition":
+            previous = None
         split = index.split_candidates(previous["previous_code"], previous.get("previous_source"), item["description"]) if index and previous else []
         if split:
             limited, notice = False, None
