@@ -27,6 +27,15 @@ class CatalogCandidatesTests(unittest.TestCase):
         for desc, facts, ok in (
             (prefix + "1 столовый нож и 1 ложка", finish, True),
             (prefix + "2 столовых ножа и 2 ложки", finish, True),
+            (prefix + "2 ножа столовых; 2 ложки", finish, True),
+            ("Нож столовый и ложка", confirm, True),
+            ("Ножи столовые и ложки", "один набор, два ножа столовых и две ложки, " + finish, True),
+            (prefix + "1 столовый нож, .5 ложки", finish, False),
+            (prefix + ".5 столовых ножей и 5 ложек", finish, False),
+            (prefix + "1 столовый нож, ,5 ложки", finish, False),
+            (prefix + "1 столовый нож,5 ложек", finish, False),
+            ("Столовый нож и ложка", "один набор, 1 столовый нож, .5 ложки, " + finish, False),
+            ("Столовый нож и ложка", "один набор, 1 столовый нож, ,5 ложки, " + finish, False),
             (prefix + "2 столовых ножа и 1 ложка", finish, False),
             (prefix + "два столовых ножа, одна ложка и одна вилка", finish, True),
             ("Столовый нож и ложка", confirm, True), ("Столовый нож и ложка", finish, False),
@@ -44,6 +53,10 @@ class CatalogCandidatesTests(unittest.TestCase):
                     self.assertTrue(narrow_candidates(rows, [])[1])
                 else:
                     self.assertIn(question, PRODUCT_QUESTIONS)
+        self.assertIsNone(index.review_mixed_cutlery("Одна чайная ложка", finish))
+        wrong, prompt = index.review_mixed_cutlery(prefix + "1 столовый нож, .5 ложки", finish)
+        self.assertEqual(wrong, [])
+        self.assertIn(prompt, PRODUCT_QUESTIONS)
 
     def test_single_cutlery_keeps_the_article_and_requires_its_own_coating(self):
         base = ["Группа 82", "Ложки, вилки, половники:", "прочие:"]

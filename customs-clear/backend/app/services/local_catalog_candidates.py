@@ -43,7 +43,8 @@ _CUTLERY_COATING = (
     "Какие изделия в наборе покрыты драгоценным металлом гальваническим способом "
     "по документам изготовителя: ни одно, только часть или все изделия?"
 )
-_CUTLERY_MATERIAL = ("Укажите материал самих приборов и сохраните ответ о покрытии в этом же уточнении. "
+_CUTLERY_MATERIAL = ("Укажите материал приборов и какие из них покрыты драгоценным металлом "
+                     "гальваническим способом. "
                      "Например: «из коррозионностойкой стали, только часть».")
 _PRECIOUS_PLATING = r"драгоценным металлом гальваническим способом"
 _MIXED_COMPOSITION = ("Подтвердите поставку одним набором, число столовых ножей и число ложек и вилок "
@@ -56,8 +57,12 @@ _MIXED_COUNT = {"один": 1, "одна": 1, "два": 2, "две": 2, "три"
                 "пять": 5, "шесть": 6, "семь": 7, "восемь": 8, "девять": 9, "десять": 10}
 _MIXED_ITEM = re.compile(
     r"(?:(?P<count>[1-9][0-9]{0,4}|" + "|".join(_MIXED_COUNT) + r") )?"
-    r"(?:(?P<knife>столов(?:ый|ых|ые) нож(?:а|ей|и)?)|(?P<spoon>лож(?:ка|ки|ек))|(?P<fork>вил(?:ка|ки|ок)))\b"
+    r"(?:(?P<knife>столов(?:ый|ых|ые) нож(?:а|ей|и)?|нож(?:а|ей|и)? столов(?:ый|ых|ые))|"
+    r"(?P<spoon>лож(?:ка|ки|ек))|(?P<fork>вил(?:ка|ки|ок)))\b"
 )
+# Consume at most one separator at a known boundary. A comma directly before
+# a digit may begin a fractional count, so only spaced commas delimit such items.
+_MIXED_SEPARATOR = re.compile(r"\s*(?:[:;]|,(?!\d))\s*|\s+")
 
 
 def _mentions_mixed_cutlery(text):
@@ -66,11 +71,23 @@ def _mentions_mixed_cutlery(text):
 
 def _mixed_facts(text, *, answer):
     """Consume the complete list; numbers apply to articles in one set only."""
+    text = text.removesuffix(".").rstrip()
     joint = _MIXED_SET.match(text)
     remaining = text[joint.end():] if joint else text
-    remaining = remaining.strip(" ,;:.")
     items = {}
+    need_separator = joint is not None
     while remaining:
+        if need_separator:
+            sep = _MIXED_SEPARATOR.match(remaining)
+            if sep is None:
+                return None
+            remaining = remaining[sep.end():]
+        if remaining.startswith("и ") and items:
+            remaining = remaining[2:]
+            if not _MIXED_ITEM.match(remaining):
+                return None
+        if not remaining or not remaining[0].isalnum():
+            return None
         match = _MIXED_ITEM.match(remaining)
         if match is None:
             break
@@ -79,15 +96,14 @@ def _mixed_facts(text, *, answer):
         if kind in items:
             return None
         items[kind] = int(qty) if qty and qty.isdecimal() else _MIXED_COUNT.get(qty)
-        remaining = remaining[match.end():].strip(" ,;:.")
-        if remaining.startswith("и "):
-            remaining = remaining[2:]
-            if not _MIXED_ITEM.match(remaining):
-                return None
+        remaining = remaining[match.end():]
+        need_separator = True
     steel, coating, supported = _cutlery_facts(remaining, answer=answer)
     if not supported or (remaining and not (steel or coating)):
         return None
     return bool(joint), items, steel, coating
+
+
 _SINGLE_ARTICLE = re.compile(
     r"(?:(?:одна|один|одни|отдельн(?:ый|ая|ые)|столов(?:ый|ая)|чайная|десертная|кухонный) )*"
     r"(?:ложка|вилка|половник|шумовка|лопат(?:ка|очка) для торта|щипцы для сахара|"
@@ -1219,9 +1235,9 @@ class CatalogCandidateIndex:
 
     def cutlery_set_candidates(self, description, clarification):
         original = _normalize_title(description)
-        detail = _normalize_title(clarification)
-        if _mentions_mixed_cutlery(original) or (_CUTLERY_SET.match(original) and _mentions_mixed_cutlery(detail)):
-            return self.mixed_cutlery_candidates(description, clarification)
+        mixed = self.review_mixed_cutlery(description, clarification)
+        if mixed is not None:
+            return mixed
         subject = _CUTLERY_SET.match(original)
         if not subject:
             return None
@@ -1263,11 +1279,15 @@ class CatalogCandidateIndex:
         return [{**matches[0], "needs_branch": True,
                  "evidence": [fact for fact in (description, clarification) if fact]}], None
 
-    def mixed_cutlery_candidates(self, description, clarification):
+    def review_mixed_cutlery(self, description, clarification):
+        """Return current candidates and question, or None for unrelated invoice lines."""
         # This path uses only material, packing and composition stated in the
         # description/answer. The worksheet quantity counts commercial units.
-        original = _mixed_facts(_normalize_title(description), answer=False)
-        detail = _mixed_facts(_normalize_title(clarification), answer=True)
+        title, answer = map(_normalize_title, (description, clarification))
+        if not (_mentions_mixed_cutlery(title) or (_CUTLERY_SET.match(title) and _mentions_mixed_cutlery(answer))):
+            return None
+        original = _mixed_facts(title, answer=False)
+        detail = _mixed_facts(answer, answer=True)
         if original is None or detail is None:
             return [], _MIXED_COMPOSITION
         packed, original_items, steel, coating = original
