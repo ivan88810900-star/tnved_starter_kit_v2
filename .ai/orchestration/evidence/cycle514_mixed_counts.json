@@ -1,0 +1,367 @@
+{
+  "cycle": 514,
+  "mode": "MANUAL_OWNER_CONFIRMED_CONTINUATION",
+  "start": "2026-12-18T11:32:37.000Z",
+  "owner_confirmation": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7839124662",
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7839369874",
+  "lease_generation": 514,
+  "recovery": [
+    {
+      "action": "owner-release",
+      "commit_sha": "31ed1c47e538b342a923a90447b164003dc281f8",
+      "generation": 513,
+      "readback": true
+    },
+    {
+      "action": "acquire",
+      "commit_sha": "b2c3e28afb647f9c215875b8a00b30678e86a978",
+      "generation": 514,
+      "readback": true
+    }
+  ],
+  "prior_checkpoint_sha": "e3b7a552ac4b78c465916f538a033f4cc41d6cd1",
+  "prior_completed": 512,
+  "interrupted": 513,
+  "base": "8e64a5ccf31835d24edf3853807df6c1a4ecc3d6",
+  "refs": {
+    "agent/local-catalog-payments-v1": "75fd78170bb61d850783999cf3e12d0a01c31f7b",
+    "agent/orchestration-state": "6edc201e7bf2f648a826ee56faef8205c6772181",
+    "main": "eeef5028d45ea14af09e0afb01f600bca5602316"
+  },
+  "branch": "agent/local-catalog-payments-v1",
+  "product": "51955a59a5e11c936efdece6f35a73599f82a76a",
+  "tree": "1e999581527b1b3e71ab42d2de9ab1db8f22aeef",
+  "integrated_commits": [
+    "bedb20ffdfac43693207ea95b09d69924f2da714",
+    "51955a59a5e11c936efdece6f35a73599f82a76a"
+  ],
+  "frontend_tree": "e31325d15a1bbf06c02b9f174f061110eb1c634b",
+  "js": "85eed1e0f365e9a1056c7474e4389286ce50354da62a6968eb886b2cb735cf3e",
+  "evidence_dir": "evidence/2026-12-18-parallel/r514",
+  "manifest": {
+    "count": 145,
+    "manifest": "c3abc70bfb6deb2df2196c9df36f158f7ce82d80aca9380af95012ca41bb2a2f",
+    "report": "71e4aa158cac67679f8ecd5fee74ace5942c2b39b5efc7d87bd3cd7de1e94b9f",
+    "head": "51955a59a5e11c936efdece6f35a73599f82a76a",
+    "verified": true
+  },
+  "inputs": {
+    "evidence/2026-11-19-integration/r466/data/catalog.sqlite": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+    "local-data/fidelity-sources/current/chapter-82.pdf": "7fb742d0c4368b9b20785b8904b4ec98eee4fbb20ec3745de0e3e1aa6672ad15",
+    "evidence/2026-12-09-parallel/r500/ett/extension93/candidate/data/82-0001-0086.sqlite": "1014ed549e4e7a0b8fc171633420d7ef82d5fe9de96f0dae0af25ac2eb2e9043",
+    "evidence/2026-12-09-parallel/r500/ett/extension93/candidate/data/82-0087-0105.sqlite": "9254beadf1d49bb44a236f48932955dbd3cf472e176fdeec0fc1943ccb1d9c2c"
+  },
+  "profile_manifest_sha256": "6aea69429396a3f764993dd9c825fe869bff7bccc909abf9de33d91e5d82d411",
+  "ownership": "f3c8a80b4d0ef39e6dd10b049259353f1187943d",
+  "trusted_helper_sha256": "d9be08d1580e3b3e0e9718ed61369f792798506c18110e6c398ff510f0719b68",
+  "local_bundle": {
+    "base": "75fd78170bb61d850783999cf3e12d0a01c31f7b",
+    "head": "51955a59a5e11c936efdece6f35a73599f82a76a",
+    "tree": "1e999581527b1b3e71ab42d2de9ab1db8f22aeef",
+    "name": "Tariff-51955a59-from-75fd7817.bundle",
+    "sha256": "c05c28968001b94dd4ac12b77bdba6f958b4bbf8cd766127c8aec690434af07f",
+    "size": 140769,
+    "matched_files": 16,
+    "commits": 26
+  },
+  "assets": {
+    "index.html": "8ee9f407ce71ff81fd2a2c8a889aa7d46601a82d98890f473ae9a6a941789b38",
+    "assets/index-DbwkizVP.js": "85eed1e0f365e9a1056c7474e4389286ce50354da62a6968eb886b2cb735cf3e",
+    "assets/index-Bz8ER0wb.css": "36fa18249133672a500f53f4b47ecee2991257458d7ab9486771288519961c3d"
+  },
+  "output_sha256": {
+    "REPORT_RU.md": "71e4aa158cac67679f8ecd5fee74ace5942c2b39b5efc7d87bd3cd7de1e94b9f",
+    "app/bundle.json": "ac540302b7bdf1af91547736a9bc9610e5e22a6b762e2b8eb78fd7c1e04b43b6",
+    "app/controls/controls.json": "71f6cfa866c9e90d8eb32672584692785e705d84610ec6b165dd330ce062c90b",
+    "app/edges/repro.json": "3b1d36b3d92a42d4baef25759555ae6ee42073f6359bdcb041302ecb57d4687b",
+    "app/history/after.xlsx": "08816479c01ff881178975c7e082e1b1838727c7e00974b2cf1ee64720340501",
+    "app/history/before.xlsx": "c614c650b05a8c56171785d66afaf32f8a5d6b688425b8fa782494099772aad0",
+    "app/history/result.json": "0cf3d0a02f366373bf82c8ba3fcb1e417eeb2ca08bb9459d7f2288ddbf49bd92",
+    "app/multi/comparison.json": "32b8c9060e9c11edbc7c766ba49653accdd3f0a5c9b8f1ee2bc3cc45809a5b69",
+    "app/multi/payments.json": "63800c52498341f884a04e7b6125f38b0e66266caaf235ac1f0360a224566438",
+    "app/multi/result.xlsx": "292736700d49ef5470b88f3786ffaee3626c09fe090a95b69204285ca6cb69a8",
+    "app/multi/results.json": "b00b18733b7f8ea865a17a2c0bf62faddb70ed432cfec14aba4d752b0509075a",
+    "app/physical.json": "8e108d93675a6f13d00b6cc73866c5bcce15f1bca74c241e2f0349c08fc64d33",
+    "app/prior-cases.xlsx": "8caa78038a545743463561914587ca7e1688907f3aeff25f9f311473cb190a6c",
+    "app/recheck/result.json": "0b0b222153fdffa80124bbbd633e6be36a7092dc36fb6d7ce86cfbf832186517",
+    "app/recheck/synthetic-export.xlsx": "e5d16e5d25d67c3468bcc424083379972ae4cc79eefd8707e8cc385f2b7a0a67",
+    "app/regression.json": "0733ad158c288ae9a01eb3007704d3eb2fa4dd3130841fed8609d81507e380ed",
+    "app/tests.log": "9922b18222c53f5343b27f3a8ceeef132e6813ece3591b5f80f4438d75a1e605",
+    "check.py": "ba2adab138ff2a6295624e68af6f86345a570fc019b82a82eeac2af7c7f9f35b",
+    "invoice/REPORT_RU.md": "e65c0fa853441fe9758a339d062b4bbd0cc9432131b130f8aeb0bd96bd88963d",
+    "review/commands.json": "85702aaa848c630345b9326ed4663ec0983a424615a79fa6a9da4c3f532bc256",
+    "review/expectations.json": "0c9b87825dc4bb2f91a4fb71869fdd34abbdc7f28a6ca419d51ac281e48574f7",
+    "review/final.json": "63185240e4796a9134585ec9e797ec68a10ee68f6a8394b81b785a6ef71b5f7f"
+  },
+  "commands": [
+    {
+      "log": "check-after-history.json",
+      "started_at": "2026-12-18T11:37:12.914593+00:00",
+      "ended_at": "2026-12-18T11:37:14.468581+00:00",
+      "seconds": 1.554,
+      "exit_code": 0
+    },
+    {
+      "log": "check-author.json",
+      "started_at": "2026-12-18T11:36:17.705362+00:00",
+      "ended_at": "2026-12-18T11:36:17.764657+00:00",
+      "seconds": 0.059,
+      "exit_code": 0
+    },
+    {
+      "log": "check-before-history.json",
+      "started_at": "2026-12-18T11:36:49.319771+00:00",
+      "ended_at": "2026-12-18T11:36:50.847683+00:00",
+      "seconds": 1.528,
+      "exit_code": 1
+    },
+    {
+      "log": "check-bundle.json",
+      "started_at": "2026-12-18T11:39:34.344152+00:00",
+      "ended_at": "2026-12-18T11:39:36.057288+00:00",
+      "seconds": 1.713,
+      "exit_code": 0
+    },
+    {
+      "log": "check-commit.json",
+      "started_at": "2026-12-18T11:37:30.789053+00:00",
+      "ended_at": "2026-12-18T11:37:30.844523+00:00",
+      "seconds": 0.055,
+      "exit_code": 0
+    },
+    {
+      "log": "check-controls.json",
+      "started_at": "2026-12-18T11:40:11.750992+00:00",
+      "ended_at": "2026-12-18T11:40:17.712982+00:00",
+      "seconds": 5.962,
+      "exit_code": 0
+    },
+    {
+      "log": "check-edges.json",
+      "started_at": "2026-12-18T11:40:03.596307+00:00",
+      "ended_at": "2026-12-18T11:40:11.704862+00:00",
+      "seconds": 8.108,
+      "exit_code": 0
+    },
+    {
+      "log": "check-export.json",
+      "started_at": "2026-12-18T11:39:54.221881+00:00",
+      "ended_at": "2026-12-18T11:39:54.410390+00:00",
+      "seconds": 0.188,
+      "exit_code": 0
+    },
+    {
+      "log": "check-frontend.json",
+      "started_at": "2026-12-18T11:37:14.530403+00:00",
+      "ended_at": "2026-12-18T11:37:20.854661+00:00",
+      "seconds": 6.324,
+      "exit_code": 0
+    },
+    {
+      "log": "check-history.json",
+      "started_at": "2026-12-18T11:40:29.679524+00:00",
+      "ended_at": "2026-12-18T11:40:36.659476+00:00",
+      "seconds": 6.98,
+      "exit_code": 0
+    },
+    {
+      "log": "check-multi.json",
+      "started_at": "2026-12-18T11:39:36.105181+00:00",
+      "ended_at": "2026-12-18T11:39:54.178350+00:00",
+      "seconds": 18.073,
+      "exit_code": 0
+    },
+    {
+      "log": "check-product.json",
+      "started_at": "2026-12-18T11:37:47.279565+00:00",
+      "ended_at": "2026-12-18T11:37:51.837568+00:00",
+      "seconds": 4.558,
+      "exit_code": 0
+    },
+    {
+      "log": "check-recheck.json",
+      "started_at": "2026-12-18T11:39:54.455198+00:00",
+      "ended_at": "2026-12-18T11:40:03.550245+00:00",
+      "seconds": 9.095,
+      "exit_code": 0
+    },
+    {
+      "log": "check-regression.json",
+      "started_at": "2026-12-18T11:37:44.434668+00:00",
+      "ended_at": "2026-12-18T11:37:47.233203+00:00",
+      "seconds": 2.798,
+      "exit_code": 0
+    },
+    {
+      "log": "check-safety.json",
+      "started_at": "2026-12-18T11:37:51.880650+00:00",
+      "ended_at": "2026-12-18T11:39:33.281387+00:00",
+      "seconds": 101.401,
+      "exit_code": 0
+    }
+  ],
+  "workers": [
+    {
+      "id": "/root/invoice",
+      "branch": "agent/mac-mixed-quantities-514",
+      "head": "d3a5a288d2401ff71ae81f9ad0389c60391550cd",
+      "task": "Mixed quantities, both fields, item order, regression coverage",
+      "before": 39,
+      "after": 69,
+      "total": 69
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-mixed-verification-514",
+      "checked": "51955a59a5e11c936efdece6f35a73599f82a76a",
+      "task": "Independent expected outcomes, handler and workbook checks on old and final builds",
+      "cases": 102,
+      "passed": 102,
+      "confirmed_saves": 13,
+      "legacy": 4,
+      "legacy_raw_preserved": 4
+    }
+  ],
+  "prior_evidence": {
+    "ett_source_sha256": "ecea8abb75e281562495b1d322cf5ace0915dacefaeb441e16ec1e838923bdca",
+    "reused_from": 513,
+    "ntm_reference_head": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+    "ntm_checks_previous_only": 58,
+    "ntm_ui_previous_only": 11,
+    "before_browser_result_sha256": "f7917a335f812cb723e57437c27347f34bde99f0bb5ad8d5cf8c32942eca3f12"
+  },
+  "chrome": {
+    "version": "154.0.8037.97",
+    "isolated_sessions_stopped": 5,
+    "recheck": {
+      "same_xlsx": 10,
+      "formerly_wrong_saved": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "now_selected_and_handed_off": [
+        6,
+        9,
+        10
+      ],
+      "rejected_422": 7,
+      "blocked_409": 7
+    },
+    "other_controls": {
+      "cases": 23,
+      "rejected_422": 39,
+      "edge_previews": 7
+    },
+    "legacy": {
+      "source_unchanged": true,
+      "before_handoff_and_binding": [
+        409,
+        409,
+        200,
+        200
+      ],
+      "after_handoff_and_binding": [
+        409,
+        200,
+        200,
+        200
+      ],
+      "source_override_rejected": 422,
+      "workbooks_checked": 2
+    },
+    "invoice": {
+      "rows": 10,
+      "confirmed": 7,
+      "open": 3,
+      "explicit_path": true,
+      "cancel": true,
+      "restored": true,
+      "export": true,
+      "rate_cards": 5
+    },
+    "payments": {
+      "code": "8215201000",
+      "lines": [
+        1,
+        2
+      ],
+      "reference": "12 %",
+      "manual_percent": 7.5,
+      "cost_rub": [
+        10000,
+        20000
+      ],
+      "duty_rub": [
+        750,
+        1500
+      ],
+      "total_payable_rub": null,
+      "delta_rub": null,
+      "reopened": 2,
+      "reopened_comparison": true,
+      "rejected": [
+        "other line",
+        "relabeled line",
+        "modified delta"
+      ]
+    }
+  },
+  "ci": {
+    "local_passed": 178,
+    "skipped_full_app": 6,
+    "reason": "ModuleNotFoundError for fitz (PyMuPDF)",
+    "isolated_passed": 120,
+    "snapshot_passed": 4,
+    "head_valid": true,
+    "expected_red": "check-before-history.json",
+    "typescript": true,
+    "identical_vite_builds": 2,
+    "remote_head_tested": false
+  },
+  "progress": {
+    "ett": "Прирост 0. Исходная опись 96 глав, 207 частей, 13 294 строки, 10 365 PARSED и 2 929 AMBIGUOUS. Без повторного импорта.",
+    "ntm": "Условия НТМ не менялись. Прежние результаты ограничены датой обзора 14.12.2026 и проверенной версией.",
+    "legal": "Ставки UNVERIFIED, правовой допуск 0.",
+    "payments": "Две отдельные квитанции с одним кодом и ручной пошлиной, ошибочные привязки и изменение разницы отклонены.",
+    "invoice": "Исправлено чтение дробных количеств в обоих полях и проверка сохранённого выбора. Чтение сохраняет историю. Ошибочный исходник требует исправления исходной строки.",
+    "assistant": "Смешанные комплекты из столовых ножей, ложек и вилок. Неясный состав требует проверки по документам.",
+    "sources": "Хеши PDF главы 82, примечания 3 по прежнему протоколу и двух частей SQLite сверены. Данные не менялись.",
+    "integration": "Два локальных коммита после 8e64a5cc. Восстановление от 75fd7817 проверено. 26 коммитов и 16 файлов."
+  },
+  "forecast": {
+    "last": [
+      507,
+      508,
+      509
+    ],
+    "interrupted": [
+      510,
+      513
+    ],
+    "manual": [
+      511,
+      514
+    ],
+    "native_since": [
+      512
+    ]
+  },
+  "guardrails": [
+    "DB HOLD",
+    "No Neon, production writes, push of product, merge, deploy, enforcement, A6 or external provider calls. No uploads of code, data or bundles."
+  ],
+  "next_local": "На 51955a59 проверить разбор одного набора «1 столовый нож и 1 половник», «1 столовый нож и 1 нож для масла» и «1 столовый нож и 1 нож для рыбы». Сверить с примечанием 3 и страницами 8, 10 сохранённой главы 82, различать 8211 и 8215 до подсчёта. Проверить неизвестный тип ножа, лишний предмет и раздельную поставку, затем выбор, восстановление и XLSX на одном учебном инвойсе. Не выводить код из одного соотношения чисел.",
+  "local_verification": {
+    "argv": [
+      ".venv-tariff/bin/python",
+      "-B",
+      "evidence/2026-12-18-parallel/r514/check.py"
+    ],
+    "exit_code": 0,
+    "clean": true,
+    "port_closed": true
+  }
+}
