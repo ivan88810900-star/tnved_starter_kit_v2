@@ -995,6 +995,65 @@ def _grape_wine(rows, text, alcohol):
 
 
 
+_SEAT_SUBJECT = ("Уточните вид и назначение самого изделия по документам: это готовое сиденье "
+                 "для автомобиля, детское кресло безопасности, часть сиденья или другое изделие?")
+_SEAT_SUPPLY = ("Для чего поставляется готовое автомобильное сиденье? Укажите, предназначено ли оно "
+                "для промышленной сборки моторных транспортных средств товарных позиций 8701–8705, "
+                "их узлов или агрегатов, либо укажите другое назначение по документам, например "
+                "«готовое сиденье для замены при ремонте».")
+_FLOOR_KIND = ("Какое напольное покрытие указано в документах изготовителя: линолеум или другое покрытие? "
+               "Для другого покрытия уточните материал и основу. Для линолеума можно указать "
+               "«натуральный линолеум в рулоне».")
+_SEAT_HEAD = re.compile(r"(?:(?:готовое|автомобильное) ){0,2}сидень[ея]\b")
+_CAR_APPLICATION = re.compile(r"(?:автомобильное|для (?:легкового |грузового )?автомобиля|"
+                              r"для автобуса|для моторного транспортного средства)\b")
+_SEAT_REPLACEMENT = re.compile(r"(?:для |на )замен[ыу] (?:при ремонте|при техническом обслуживании|"
+                               r"штатного сиденья(?: при ремонте)?)|для ремонта автомобиля")
+_SEAT_ASSEMBLY = re.compile(r"для промышленной сборки моторных транспортных средств "
+                            r"(?:товарных )?позиций 8701\s*[–—-]\s*8705,? их узлов и агрегатов")
+_LINOLEUM = re.compile(r"(?:натуральный )?линолеум(?: натуральный)?(?: (?:для пола|в рулон(?:е|ах)))?")
+_FLOOR_HEAD = re.compile(r"(?:напольное покрытие|покрытие для пола)\b")
+_LINOLEUM_HEAD = re.compile(r"(?:натуральный )?линолеум\b")
+
+
+def _vehicle_seat_facts(text, *, description):
+    """Consume only statements that describe the article, its application and its supply."""
+    head = _SEAT_HEAD.match(text)
+    if description and head is None:
+        return None
+    car = bool(head and "автомобильное" in head[0])
+    remainder = (text[head.end():] if head else text).strip(" ,;:")
+    application = _CAR_APPLICATION.match(remainder)
+    if application:
+        car = True
+        remainder = remainder[application.end():].strip(" ,;:")
+    if remainder == "в сборе" or remainder.startswith(("в сборе,", "в сборе ")):
+        remainder = remainder[len("в сборе"):].strip(" ,;:")
+    if not remainder:
+        return car, None
+    if remainder in {"назначение не указано", "назначение неизвестно", "неизвестно"}:
+        return car, "unknown"
+    if _SEAT_REPLACEMENT.fullmatch(remainder):
+        return car, "replacement"
+    if _SEAT_ASSEMBLY.fullmatch(remainder):
+        return True, "assembly"
+    return None
+
+
+def _flooring_facts(text):
+    head = _FLOOR_HEAD.match(text)
+    body = text[head.end():].strip(" ,;:") if head else text
+    if not body:
+        return "unknown"
+    return "linoleum" if _LINOLEUM.fullmatch(body) else "other"
+
+
+def exclude_unconfirmed_seat_floor(rows, description):
+    direct_code = re.sub(r"\s+", "", description)
+    return [row for row in rows if not row["code"].startswith(("590410", "940120"))
+            or row["code"] == direct_code or row.get("seat_floor_confirmed")]
+
+
 class CatalogCandidateIndex:
     """A process-local posting list derived solely from terminal nodes of the pinned SQLite."""
 
@@ -1066,6 +1125,10 @@ class CatalogCandidateIndex:
         self.tyre_paths = [r for r in self.rows if r["code"].startswith(("4011", "4012"))]
         self.cutlery_sets = [r for r in self.rows if _cutlery_set_path(r)]
         self.single_cutlery = [r for r in self.rows if r["code"].startswith("8215") and not _cutlery_set_path(r)]
+        self.vehicle_seats = [r for r in self.rows if r["code"].startswith("940120")
+                              and len(r["path"]) >= 3
+                              and _normalize_title(r["path"][-2]) == "сиденья типа используемых в моторных транспортных средствах"]
+        self.linoleum = [r for r in self.rows if r["code"].startswith("5904") and _normalize_title(r["label"]) == "линолеум"]
         self.fixed_knives = [r for r in self.rows if _fixed_knife_path(r)]
         self.thread_paths = [r for r in self.rows if r["code"].startswith(("4007", "4008", "5604"))]
         self.textile_paths = {
@@ -1116,6 +1179,10 @@ class CatalogCandidateIndex:
         if rubber_source:
             index.note_sources[_RUBBER_THREAD_QUESTION] = (rubber_source["url"] + "#page=2",
                                                           "Группа 40 · примечание 7, стр. 2")
+        for series, questions in ((index.vehicle_seats, (_SEAT_SUBJECT, _SEAT_SUPPLY)), (index.linoleum, (_FLOOR_KIND,))):
+            if series and (source := index.sources.get(series[0]["code"])):
+                reference = (source["url"] + f"#page={source['page']}", f"Группа {series[0]['code'][:2]} · стр. {source['page']}")
+                index.note_sources.update(dict.fromkeys(questions, reference))
         for row in index.cutlery_sets:
             source = index.sources.get(row["code"])
             if source:
@@ -1158,6 +1225,48 @@ class CatalogCandidateIndex:
                 siblings[parent_id].append((code, label))
         index.index_intended_use(siblings.values())
         return index
+
+    def seat_floor_candidates(self, description, clarification):
+        title, answer = map(_normalize_title, (description, clarification))
+        if _SEAT_HEAD.match(title):
+            source = _vehicle_seat_facts(title, description=True)
+            detail = _vehicle_seat_facts(answer, description=False)
+            if source is None:
+                # An explicitly different seat (aircraft, furniture, toilet)
+                # stays with the general catalogue, including its genuine leaves.
+                if not _CAR_APPLICATION.search(title) and "автомобильное" not in title:
+                    return None
+                return [], _SEAT_SUBJECT
+            if detail is None:
+                if not source[0] and _SEAT_HEAD.fullmatch(title) and not _CAR_APPLICATION.search(answer):
+                    return None
+                return [], _SEAT_SUPPLY if source[0] else _SEAT_SUBJECT
+            if not (source[0] or detail[0]):
+                return [], _SEAT_SUBJECT
+            purposes = {purpose for _, purpose in (source, detail) if purpose not in {None, "unknown"}}
+            if len(purposes) != 1 or detail[1] == "unknown":
+                return [], _SEAT_SUPPLY
+            assembly = purposes == {"assembly"}
+            rows = [r for r in self.vehicle_seats if
+                    (r["label"].startswith("для промышленной сборки моторных транспортных средств товарных позиций 8701")
+                     if assembly else _normalize_title(r["label"]) == "прочие")]
+            question = _SEAT_SUPPLY
+        elif _FLOOR_HEAD.match(title) or _LINOLEUM_HEAD.match(title):
+            original_floor, answer_floor = _flooring_facts(title), _flooring_facts(answer)
+            if original_floor == "other" and not _LINOLEUM_HEAD.match(title) and "линолеум" not in title:
+                return None
+            if original_floor == "unknown" and answer_floor == "other" and "линолеум" not in answer:
+                return None
+            facts = {original_floor, answer_floor}
+            if "other" in facts or "linoleum" not in facts:
+                return [], _FLOOR_KIND
+            rows, question = self.linoleum, _FLOOR_KIND
+        else:
+            return None
+        if len(rows) != 1 or (self.sources and question not in self.note_sources):
+            return [], question
+        return [{**rows[0], "needs_branch": True, "seat_floor_confirmed": True,
+                 "evidence": [value for value in (description, clarification) if value]}], None
 
     def invoice_composition(self, description, clarification):
         fields = re.split(r"\s*[;\n]\s*состав\s*:\s*", description, maxsplit=1, flags=re.I)

@@ -16,6 +16,39 @@ from tests.support_auth import login_admin, login_declarant
 
 
 class CatalogCandidatesTests(unittest.TestCase):
+    def test_seat_supply_and_flooring_subject_are_established_before_choice(self):
+        seating = "сиденья типа используемых в моторных транспортных средствах:"
+        industrial = "для промышленной сборки моторных транспортных средств товарных позиций 8701 – 8705, их узлов и агрегатов"
+        rows = [("9401200001", industrial, ["Группа 94", seating, industrial]),
+                ("9401200009", "прочие", ["Группа 94", seating, "прочие"]),
+                ("5904100000", "линолеум", ["Группа 59", "Напольные покрытия", "линолеум"])]
+        index = CatalogCandidateIndex(rows, _positive_label)
+        for title, detail, expected in (
+            ("Сиденье для автомобиля", "", None),
+            ("Сиденье для автомобиля", "готовое сиденье для замены при ремонте", "9401200009"),
+            ("Сиденье для автомобиля", industrial, "9401200001"),
+            ("Сиденье для автомобиля", "для промышленной сборки", None),
+            ("Сиденье для автомобиля, для замены при ремонте", industrial, None),
+            ("Сиденье для автомобиля, для замены при ремонте", "назначение не указано", None),
+            ("Сиденье для автомобиля, назначение не указано", "для замены при ремонте", "9401200009"),
+            ("Сиденье для автомобиля", "только чехол для замены при ремонте", None),
+            ("Напольное покрытие", "", None),
+            ("Напольное покрытие", "натуральный линолеум в рулоне", "5904100000"),
+            ("Линолеум на войлоке", "линолеум", None),
+            ("Линолеум", "возможно ПВХ", None),
+        ):
+            with self.subTest(title=title, detail=detail):
+                candidates, _, question = find_candidates(None, title, detail, index)
+                self.assertEqual([r["code"] for r in candidates], [expected] if expected else [])
+                if expected:
+                    self.assertIsNotNone(narrow_candidates(candidates, [])[1])
+                else:
+                    self.assertIn(question, PRODUCT_QUESTIONS)
+
+        for outside in ("Сиденье для самолёта", "Сиденье для унитаза", "Сиденье офисное",
+                        "Напольное покрытие из поливинилхлорида"):
+            self.assertIsNone(index.seat_floor_candidates(outside, ""))
+
     def test_mixed_table_sets_require_joint_packing_and_documented_counts(self):
         base = ["Группа 82", "Ложки, вилки:"]
         label = "из коррозионностойкой стали"
