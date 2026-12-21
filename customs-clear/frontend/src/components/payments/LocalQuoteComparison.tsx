@@ -62,7 +62,9 @@ function referenceLabel(result: PaymentQuoteResponse) {
   if (!row) return 'Редакция ЕТТ в квитанции не указана';
   const duty = object(row.display) ? row.display : localDutyDisplay(String(row.original_duty_text), String(row.pdf_sha256));
   const mark = duty.note ? ' · сноска ' + String(duty.note) : '';
-  const unit = String(row.original_supplementary_unit ?? '').trim();
+  // The PDF text layer may put a superscript before the unit (e.g. "2\nm").
+  // Use the same source-bound rendering as the product card, retaining raw receipt data.
+  const unit = String((object(row.display) ? row.display.unit : undefined) ?? row.original_supplementary_unit ?? '').trim();
   const quantity = unit && !/^[-–—]$/.test(unit) ? ' · доп. единица ' + unit : '';
   return String(duty.text) + mark + quantity + ' · ' + String(row.source_revision) + ', стр. ' + String(row.page_number);
 }
