@@ -73,6 +73,29 @@ class CatalogCandidatesTests(unittest.TestCase):
         self.assertEqual(wrong, [])
         self.assertIn(prompt, PRODUCT_QUESTIONS)
 
+    def test_confirmed_set_keeps_its_composition_in_material_questions(self):
+        index = CatalogCandidateIndex([], _positive_label)
+        title = "Набор столовых приборов: 1 столовый нож и 1 половник"
+        different = "столовый нож из нержавеющей стали, половник из алюминия, без покрытия"
+        for desc, detail, wording in (
+            (title, "из металла, без покрытия", "материал всех приборов по документам"),
+            (title, "из алюминия", "сохраните в том же поле"),
+            (title, different, "отдельная проверка"),
+            (title + ", из алюминия", "покрытие неизвестно", "какие изделия"),
+            (title + ", без покрытия", "из алюминия, покрытие неизвестно", "какие изделия"),
+            (title + ", без покрытия, из металла", "из алюминия, все изделия", "какие изделия"),
+            (title + ", из алюминия, материал неизвестен", "из алюминия, без покрытия", "подтвердите"),
+            (title.replace("1 половник", "половник"), different, "подтвердите поставку"),
+            (title, different.replace("половник", "ложка"), "подтвердите поставку"),
+            (title + ", из металла", "без покрытия", "материал всех приборов по документам"),
+            (title.replace("1 столовый нож", "2 столовых ножа"), different, "меньше"),
+        ):
+            with self.subTest(desc=desc, detail=detail):
+                rows, question = index.review_mixed_cutlery(desc, detail)
+                self.assertEqual(rows, [])
+                self.assertIn(question, PRODUCT_QUESTIONS)
+                self.assertIn(wording, question.lower())
+
     def test_single_cutlery_keeps_the_article_and_requires_its_own_coating(self):
         base = ["Группа 82", "Ложки, вилки, половники:", "прочие:"]
         metal = "из коррозионностойкой стали"

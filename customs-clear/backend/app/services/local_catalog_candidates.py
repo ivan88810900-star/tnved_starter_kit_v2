@@ -43,15 +43,22 @@ _SET_METAL = re.compile(
     r"(?:все (?:приборы|изделия) )?(?:(?P<steel>(?:из )?(?:коррозионностойкой|нержавеющей) стали)|"
     r"(?P<aluminium>из алюминия))\b"
 )
+_UNKNOWN_SET_COATING = re.compile(r"\bпокрытие (?:неизвестно|не указано)\.?$")
 _CUTLERY_COATING = (
     "Какие изделия в наборе покрыты драгоценным металлом гальваническим способом "
-    "по документам изготовителя: ни одно, только часть или все изделия?"
+    "по документам изготовителя: ни одно, только часть или все изделия? Сохраните в том же поле "
+    "введённые сведения о составе и материале. Допишите ответ о покрытии или замените слова «покрытие неизвестно»."
 )
 _CUTLERY_MATERIAL = ("Укажите материал всех приборов и какие из них покрыты драгоценным металлом "
                      "гальваническим способом. Например: «все приборы из алюминия, без покрытия» "
                      "или «из коррозионностойкой стали, только часть».")
 _CUTLERY_BASE = ("Из какого материала изготовлены сами приборы под покрытием? "
                  "Сохраните сведения о покрытии в том же уточнении, например «все приборы из алюминия, все изделия».")
+_CUTLERY_VERIFY_MATERIAL = ("Уточните материал всех приборов по документам изготовителя. "
+                            "Сохраните состав и уже указанное покрытие в том же поле. "
+                            "Если материал одинаковый, укажите его для всего набора.")
+_CUTLERY_DIFFERENT_METALS = ("В описании указаны разные материалы приборов. Требуется отдельная проверка "
+                             "классификации набора по документам на его изделия. Сохраните указанный состав.")
 _PRECIOUS_PLATING = r"драгоценным металлом гальваническим способом"
 _8215_COMPOSITION = ("Подтвердите, какие приборы и в каком количестве поставляются одним набором. "
                      "Например: «один набор, 1 нож для масла и 1 нож для рыбы, все приборы из алюминия, без покрытия».")
@@ -122,9 +129,55 @@ def _mixed_facts(text, *, answer):
         remaining = remaining[match.end():]
         need_separator = True
     material, coating, supported = _cutlery_facts(remaining, answer=answer)
-    if not supported or (remaining and not (material or coating)):
+    if not supported or (remaining and not (material or coating or _UNKNOWN_SET_COATING.fullmatch(remaining))):
         return None
     return bool(joint), items, material, coating, last_material, last_coating
+
+
+def _unresolved_set_material(text, *, answer):
+    """Keep composition and plating separate from ambiguous or component-specific metals."""
+    text = text.removesuffix(".").rstrip()
+    generic = re.search(r"(?:^|[,;]\s*)(?:все (?:изделия|приборы) )?"
+                        r"(?:из металла|материал (?:неизвестен|не указан))(?=$|[,;])", text)
+    if generic:
+        facts = _mixed_facts(text[:generic.start()], answer=answer)
+        suffix = text[generic.end():].lstrip(" ,;")
+        metal, coating, valid = _cutlery_facts(suffix, answer=answer)
+        if facts is not None and valid and not metal:
+            packed, items, known_metal, known_coating, last_metal, last_coating = facts
+            if known_metal or (known_coating and coating and known_coating != coating):
+                return None
+            return (packed, items, None, known_coating or coating, last_metal, last_coating), _CUTLERY_VERIFY_MATERIAL, set()
+    joint = _MIXED_SET.match(text)
+    body = text[joint.end():] if joint else text
+    if joint:
+        separator = _MIXED_SEPARATOR.match(body)
+        if not separator:
+            return None
+        body = body[separator.end():]
+    clauses = re.split(r"\s*(?:;|,(?!\d))\s*| и ", body)
+    metals = {}
+    counts = {}
+    coating = None
+    for i, clause in enumerate(clauses):
+        item = _MIXED_ITEM.match(clause)
+        if not item:
+            _, coating, valid = _cutlery_facts(clause, answer=answer)
+            if i == len(clauses) - 1 and valid and coating:
+                break
+            return None
+        metal = _SET_METAL.fullmatch(clause[item.end():].strip())
+        if item.lastgroup in metals or not metal:
+            return None
+        metals[item.lastgroup] = metal.lastgroup
+        count = item["count"]
+        counts[item.lastgroup] = int(count) if count and count.isdecimal() else _MIXED_COUNT.get(count)
+    if len(set(metals.values())) > 1:
+        # Counts must agree with the other field. Uncounted article-level
+        # specifications identify components, but never establish composition.
+        items = counts if any(value is not None for value in counts.values()) else {}
+        return (bool(joint), items, None, coating, None, None), _CUTLERY_DIFFERENT_METALS, set(metals)
+    return None
 
 
 _SINGLE_ARTICLE = re.compile(
@@ -1006,6 +1059,8 @@ class CatalogCandidateIndex:
                 reference = (source["url"] + f"#page={source['page']}", f"Наборы приборов · стр. {source['page']}")
                 index.note_sources[_CUTLERY_COATING] = reference
                 index.note_sources[_CUTLERY_MATERIAL] = reference
+                index.note_sources[_CUTLERY_VERIFY_MATERIAL] = reference
+                index.note_sources[_CUTLERY_DIFFERENT_METALS] = reference
                 index.note_sources[_8215_COMPOSITION] = reference
                 if source["sha256"] == "7fb742d0c4368b9b20785b8904b4ec98eee4fbb20ec3745de0e3e1aa6672ad15":
                     index.note_sources[_CUTLERY_BASE] = (source["url"] + "#page=1", "Группа 82 · примечание 1, стр. 1")
@@ -1274,7 +1329,10 @@ class CatalogCandidateIndex:
         if named_other:
             suffix = suffix.removeprefix("прочие ")
         material, original_coating, supported = _cutlery_facts(suffix, answer=False)
-        more_material, answer_coating, valid_answer = _cutlery_facts(_normalize_title(clarification), answer=True)
+        detail = _normalize_title(clarification)
+        more_material, answer_coating, valid_answer = _cutlery_facts(detail, answer=True)
+        if valid_answer and _UNKNOWN_SET_COATING.search(detail):
+            return [], _CUTLERY_COATING if material or more_material else _CUTLERY_MATERIAL
         if material and more_material and material != more_material:
             return [], _CUTLERY_MATERIAL
         material = material or more_material
@@ -1323,8 +1381,20 @@ class CatalogCandidateIndex:
         composition_question = _MIXED_COMPOSITION if "table_knife" in kinds or "unspecified" in kinds else _8215_COMPOSITION
         original = _mixed_facts(title, answer=False)
         detail = _mixed_facts(answer, answer=True)
+        material_issue = None
+        described_items = set()
         if original is None or detail is None:
-            return [], composition_question
+            if original is None and detail is None:
+                return [], composition_question
+            missing_title = original is None
+            recovered = _unresolved_set_material(title if missing_title else answer, answer=not missing_title)
+            if recovered is None:
+                return [], composition_question
+            facts, material_issue, described_items = recovered
+            if missing_title:
+                original = facts
+            else:
+                detail = facts
         packed, original_items, material, coating, last_material, last_coating = original
         more_packed, more_items, more_material, more_coating, last_detail_material, last_detail_coating = detail
         if (last_coating and last_detail_coating and last_coating != last_detail_coating
@@ -1339,7 +1409,7 @@ class CatalogCandidateIndex:
             if kind in items and items[kind] is not None and value != items[kind]:
                 return [], composition_question
             items[kind] = value
-        if len(items) < 2 or None in items.values():
+        if len(items) < 2 or None in items.values() or described_items - items.keys():
             return [], composition_question
         if "table_knife" in items:
             other_count = sum(count for kind, count in items.items() if kind != "table_knife")
@@ -1348,8 +1418,14 @@ class CatalogCandidateIndex:
         if self.sources and composition_question not in self.note_sources:
             return [], composition_question
         known_metals = {m for m in (material, more_material) if m}
+        if material_issue == _CUTLERY_DIFFERENT_METALS or (material_issue and not known_metals):
+            return [], material_issue
         if len(known_metals) != 1:
-            return [], _CUTLERY_BASE if not known_metals and "all" in (coating, more_coating) else _CUTLERY_MATERIAL
+            if not known_metals and (coating or more_coating):
+                return [], _CUTLERY_BASE if "all" in (coating, more_coating) else _CUTLERY_VERIFY_MATERIAL
+            return [], _CUTLERY_MATERIAL
+        if _UNKNOWN_SET_COATING.search(answer):
+            return [], _CUTLERY_COATING
         set_metal = known_metals.pop()
         for local in (last_material, last_detail_material):
             if local and local != set_metal:
