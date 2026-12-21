@@ -73,8 +73,10 @@ _MIXED_COUNT = {"один": 1, "одна": 1, "два": 2, "две": 2, "три"
                 "пять": 5, "шесть": 6, "семь": 7, "восемь": 8, "девять": 9, "десять": 10}
 _KNIFE_NOUN = r"нож(?:а|ей|и)?"
 _SKIMMER_NOUN = r"шумов(?:ка|ки|ок)"
-_CAKE_SERVER_NOUN = r"лопат(?:ка|ки|ок|очка|очки|очек) для торт(?:а|ов)"
-_SUGAR_TONGS_NOUN = r"щипц(?:ы|ов) для сахара"
+_SERVER_NOUN = r"лопат(?:ка|ки|ок|очка|очки|очек)"
+_CAKE_SERVER_NOUN = _SERVER_NOUN + r" для торт(?:а|ов)"
+_TONGS_NOUN = r"щипц(?:ы|ов)"
+_SUGAR_TONGS_NOUN = _TONGS_NOUN + r" для сахара"
 _MIXED_ARTICLES = (
     rf"(?P<table_knife>столов(?:ый|ых|ые) {_KNIFE_NOUN}|{_KNIFE_NOUN} столов(?:ый|ых|ые))|"
     rf"(?P<butter_knife>{_KNIFE_NOUN} для (?:сливочного )?масла)|(?P<fish_knife>{_KNIFE_NOUN} для рыбы)|"
@@ -89,7 +91,8 @@ _TONG_COUNTS = {"одни": 1, "двое": 2, "трое": 3, "четверо": 4
 _MIXED_ITEM_COUNT = _MIXED_QUANTITY + "|(?:" + "|".join(_TONG_COUNTS) + rf")(?= {_SUGAR_TONGS_NOUN}\b)"
 _MIXED_ITEM = re.compile(r"(?:(?P<count>" + _MIXED_ITEM_COUNT + r") )?(?:" + _MIXED_ARTICLES + r")\b")
 _COUNTED_UNSPECIFIED_ARTICLE = re.compile(
-    r"\b(?:" + _MIXED_QUANTITY + r") (?:неизвестн(?:ый|ых|ые) )?(?:прибор|предмет)(?:а|ов|ы)?\b"
+    rf"\b(?:{_MIXED_ITEM_COUNT}) (?:неизвестн(?:ый|ых|ые) )?(?:(?:прибор|предмет)(?:а|ов|ы)?|"
+    rf"{_SERVER_NOUN}\b(?! для торт(?:а|ов)\b)|(?:пар(?:а|ы)? )?{_TONGS_NOUN}\b(?! для сахара\b))"
 )
 _MIXED_SUBJECT = re.compile(r"\b(?:" + _MIXED_ARTICLES + rf"|(?P<unspecified>{_KNIFE_NOUN}))\b")
 # Consume at most one separator at a known boundary. A comma directly before
@@ -201,9 +204,9 @@ def _unresolved_set_material(text, *, answer):
 
 
 _SINGLE_ARTICLE = re.compile(
-    r"(?:(?:одна|один|одни|отдельн(?:ый|ая|ые)|столов(?:ый|ая)|чайная|десертная|кухонный) )*"
-    r"(?:ложка|вилка|половник|шумовка|лопат(?:ка|очка) для торта|щипцы для сахара|"
-    r"нож для (?:(?:сливочного )?масла|рыбы))\b"
+    rf"(?:(?:{_MIXED_ITEM_COUNT}) )?"
+    r"(?:(?:отдельн(?:ый|ая|ые)|столов(?:ый|ая|ые)|чайная|десертная|кухонный) )*"
+    r"(?:" + _MIXED_ARTICLES + r")\b"
 )
 _TABLE_KNIFE = re.compile(r"(?:(?:отдельный|один) )?(?:столовый нож|нож столовый)\b")
 _FIXED_BLADE = re.compile(r"с фиксированным (?:режущим )?лезвием\b")
@@ -242,20 +245,23 @@ _SINGLE_OTHER_METAL = re.compile(r"из (?:алюминия|алюминиево
 
 def _single_article_facts(text):
     text = text.strip(" ,;:–—.")
+    text = text.removeprefix("отдельные приборы ")
     material = None
     for pattern, kind in ((_CUTLERY_STEEL, "stainless"), (_SINGLE_OTHER_METAL, "other")):
         match = pattern.match(text)
         if match:
-            material = kind
+            # Different named metals may share a leaf, but contradict each
+            # other if the invoice and its clarification identify different ones.
+            material = match[0] if kind == "other" else kind
             text = text[match.end():].strip(" ,;:–—.")
             break
     if not text or text in {"покрытие неизвестно", "покрытие не указано", "неизвестно"}:
         return material, None, True
     if text in {"без покрытия", "без гальванического покрытия драгоценным металлом"} or re.fullmatch(
-        rf"не покрыт[ао]? {_PRECIOUS_PLATING}", text
+        rf"не покрыт[аоы]? {_PRECIOUS_PLATING}", text
     ):
         return material, "none", True
-    if re.fullmatch(rf"покрыт[ао]? {_PRECIOUS_PLATING}", text):
+    if re.fullmatch(rf"покрыт[аоы]? {_PRECIOUS_PLATING}", text):
         return material, "plated", True
     return material, None, False
 
@@ -304,6 +310,14 @@ def exclude_unrelated_cutlery_sets(rows, description):
     # An answer about plating cannot turn a single article into a set.
     explicit_code = re.sub(r"\s+", "", original)
     return [row for row in rows if not _cutlery_set_path(row) or row["code"] == explicit_code]
+
+
+def exclude_unconfirmed_single_cutlery(rows, description):
+    # A heading mentioning many articles can score well for one word («щипцы»)
+    # even when the purpose, metal or plating of this product is unestablished.
+    code = re.sub(r"\s+", "", description)
+    return [row for row in rows if not row["code"].startswith("8215") or _cutlery_set_path(row)
+            or row["code"] == code or row.get("single_cutlery_confirmed")]
 
 
 def exclude_unconfirmed_fixed_knives(rows, description):
@@ -1491,7 +1505,7 @@ class CatalogCandidateIndex:
             return [{**matches[0], "needs_branch": True, "fixed_blade_confirmed": True,
                      "evidence": [fact for fact in (description, clarification) if fact]}], None
         article = _SINGLE_ARTICLE.match(original)
-        if article is None:
+        if article is None or article.lastgroup == "table_knife":
             return None
         material, coating, valid = _single_article_facts(original[article.end():])
         more_material, more_coating, supported = _single_article_facts(_normalize_title(clarification))
@@ -1521,7 +1535,7 @@ class CatalogCandidateIndex:
                 matches.append(row)
         if len(matches) != 1:
             return [], _SINGLE_MATERIAL
-        return [{**matches[0], "needs_branch": True,
+        return [{**matches[0], "needs_branch": True, "single_cutlery_confirmed": True,
                  "evidence": [fact for fact in (description, clarification) if fact]}], None
 
     def tyre_candidates(self, description, clarification):

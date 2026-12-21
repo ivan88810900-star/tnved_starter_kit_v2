@@ -103,6 +103,29 @@ class CatalogCandidatesTests(unittest.TestCase):
                 else:
                     self.assertIn(question, PRODUCT_QUESTIONS)
 
+    def test_individual_serving_articles_enforce_material_and_plating_in_inflected_forms(self):
+        branch = ["Группа 82", "Ложки, вилки:", "прочие:", "прочие:"]
+        index = CatalogCandidateIndex([("8215999000", "прочие", [*branch, "прочие"])], _positive_label)
+        for name in ("Шумовки", "Лопаточки для тортов", "1 шумовка", "1 пара щипцов для сахара",
+                     "Две лопатки для торта", "Три ложки"):
+            for detail, expected in (("", []), ("без покрытия", []), ("из алюминия, без покрытия", ["8215999000"]),
+                                     ("отдельные приборы из алюминия, без покрытия", ["8215999000"])):
+                with self.subTest(name=name, detail=detail):
+                    hits, _, q = find_candidates(None, name, detail, index)
+                    self.assertEqual([row["code"] for row in hits], expected)
+                    if expected:
+                        self.assertIsNotNone(narrow_candidates(hits, [])[1])
+                    else:
+                        self.assertIn(q, PRODUCT_QUESTIONS)
+        self.assertEqual(index.single_cutlery_candidates(
+            "Шумовки из алюминия", "из меди, без покрытия")[0], [])
+        for title, subject in (("1 ложка и 1 щипцы", "какие приборы"),
+                               ("1 столовый нож и 1 лопатка", "число столовых ножей"),
+                               ("1 ложка и 1 щипцы для льда", "какие приборы")):
+            hits, q = index.cutlery_set_candidates("Набор столовых приборов: " + title, "из алюминия, без покрытия")
+            self.assertFalse(hits)
+            self.assertIn(subject, q)
+
     def test_confirmed_set_keeps_its_composition_in_material_questions(self):
         index = CatalogCandidateIndex([], _positive_label)
         title = "Набор столовых приборов: 1 столовый нож и 1 половник"

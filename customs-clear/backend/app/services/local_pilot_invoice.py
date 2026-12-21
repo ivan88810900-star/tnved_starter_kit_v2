@@ -17,6 +17,7 @@ from fastapi import HTTPException
 
 from .tnved_recovery_store import TnvedRecoveryStore
 from .local_catalog_candidates import (exclude_unrelated_tyres, exclude_unrelated_cutlery_sets, exclude_unconfirmed_fixed_knives,
+                                      exclude_unconfirmed_single_cutlery,
                                       _SINGLE_COATING, _SINGLE_MATERIAL, _KNIFE_MATERIAL, _KNIFE_BLADE, _MIXED_COMPOSITION, _MIXED_RATIO, _8215_COMPOSITION,
                                       _CUTLERY_COATING, _CUTLERY_MATERIAL, _CUTLERY_BASE,
                                       _CUTLERY_VERIFY_MATERIAL, _CUTLERY_DIFFERENT_METALS, _TYRE_QUESTIONS, _FOOD_PROCESS, _FOOD_PREPARATION, _FOOD_SUBJECT, _RUBBER_THREAD_QUESTION,
@@ -388,6 +389,7 @@ def find_candidates(store: TnvedRecoveryStore, description: str, clarification: 
     if matches:
         matches = exclude_unrelated_tyres(matches, description, clarification)
         matches = exclude_unrelated_cutlery_sets(matches, description)
+        matches = exclude_unconfirmed_single_cutlery(matches, description)
         matches = exclude_unconfirmed_fixed_knives(matches, description)
         if not matches:
             return [], limited, PRODUCT_KIND_QUESTION
