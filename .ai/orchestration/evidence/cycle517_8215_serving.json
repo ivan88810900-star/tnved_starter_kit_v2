@@ -1,0 +1,922 @@
+{
+  "cycle": 517,
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "start": "2026-12-21T09:47:38.000Z",
+  "check_in": "2026-12-21T09:47:38.084Z",
+  "trigger_subtype": "UNKNOWN",
+  "lease_generation": 517,
+  "lease_acquire": {
+    "action": "acquire",
+    "commit_sha": "e291a88de71ea41fa22b6dd2d4a860e58bd9fbc1",
+    "content_sha": "4d1769709ec4149b72784ef37b920516da803409",
+    "readback": true,
+    "generation": 517,
+    "state": "active",
+    "updated": "2026-12-21T09:48:41.564864Z",
+    "expiry": "2026-12-21T10:43:41.564864Z"
+  },
+  "lease_before_checkpoint": [
+    {
+      "action": "acquire",
+      "commit_sha": "e291a88de71ea41fa22b6dd2d4a860e58bd9fbc1",
+      "content_sha": "4d1769709ec4149b72784ef37b920516da803409",
+      "readback": true,
+      "generation": 517,
+      "state": "active",
+      "updated": "2026-12-21T09:48:41.564864Z",
+      "expiry": "2026-12-21T10:43:41.564864Z"
+    },
+    {
+      "action": "renew",
+      "commit_sha": "31e25f847c811b5414660523ae24d0b477e08a5c",
+      "content_sha": "71ca834f8c12dee6569ee2ac8ea1cc0eb1fd1692",
+      "readback": true,
+      "generation": 517,
+      "state": "active",
+      "updated": "2026-12-21T10:15:43.432200Z",
+      "expiry": "2026-12-21T11:10:43.432200Z"
+    }
+  ],
+  "prior_receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7908024164",
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7908927289",
+  "prior_checkpoint_sha": "bcd4642b5af4b4067498fb75ec11b0e34fc56af3",
+  "prior_completed": 516,
+  "base": "78e7dd85fcf3e093aeb77f01cb0d950a87e7e671",
+  "refs": {
+    "agent/local-catalog-payments-v1": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+    "agent/orchestration-state": "eda712970d6b5fdd3d91a0ec59b044fb952b7db3",
+    "main": "eeef5028d45ea14af09e0afb01f600bca5602316"
+  },
+  "branch": "agent/local-catalog-payments-v1",
+  "product": "77a46f2747112c29479e2e17728cd64086ba3a4b",
+  "tree": "2c99e1a5a867085f93d052e853a18d2cefeba070",
+  "integrated_commits": [
+    "b62e3ed94e609bcfd733cf0f3fefd38e967b4a4c",
+    "34080c70c3ef371da80170328f3c85904bbcca30",
+    "36812010ee903ed6c4a468fc1fca2f38b0abe5a2",
+    "cc918e00879a0d093dec6ca8315a7663cda45f7e",
+    "6519c7d81470eb324bffeb8f7c578313f0197813",
+    "dad4b6bd11bacca34c53753a937283274b18ba87",
+    "6e42d74dc495f05daa32c3c76bb2f419762c98e0",
+    "77a46f2747112c29479e2e17728cd64086ba3a4b"
+  ],
+  "frontend_tree": "be40a9f243a3609cecba71e93e20841480c0eb8a",
+  "backend_tree": "6f657f13c539e50a2b2ee9e44d60e402d90bfb87",
+  "js": "eb7926b69f1265d64ff9c4bd48b4bcb23e57a4df1231a7fc0d32b0bd9e7ee39e",
+  "evidence_dir": "evidence/2026-12-21-parallel/r517",
+  "manifest": {
+    "verified": true,
+    "files": 572,
+    "head": "77a46f2747112c29479e2e17728cd64086ba3a4b",
+    "tree": "2c99e1a5a867085f93d052e853a18d2cefeba070",
+    "bundle": "7dcf33f6ef489263613b1c58f4826030d4c1e5327feb0d0c82878e9fdba499eb",
+    "manifest": "60eec693a003460dc1a101c89b99c078be8e03c3a85f70b233249f0dafb069bb",
+    "report": "38a825cb5ecedc1474852ac7efc3ce8db8f5f479a91edc2ef59c37d04147d7b4"
+  },
+  "inputs": {
+    "evidence/2026-11-19-integration/r466/data/catalog.sqlite": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+    "local-data/fidelity-sources/current/chapter-82.pdf": "7fb742d0c4368b9b20785b8904b4ec98eee4fbb20ec3745de0e3e1aa6672ad15",
+    "evidence/2026-12-09-parallel/r500/ett/extension93/candidate/data/82-0001-0086.sqlite": "1014ed549e4e7a0b8fc171633420d7ef82d5fe9de96f0dae0af25ac2eb2e9043",
+    "evidence/2026-12-09-parallel/r500/ett/extension93/candidate/data/82-0087-0105.sqlite": "9254beadf1d49bb44a236f48932955dbd3cf472e176fdeec0fc1943ccb1d9c2c",
+    "local-data/fidelity-sources/current/chapter-72.pdf": "6581d927c6fe0e0cfae11b7411885da7aec9e73f3be28186a170f88b624f05f4",
+    "evidence/2026-11-19-integration/r466/data/public-acts.sqlite": "ab07580148d450356a8615a5a5964dc2311727d2c2c54a254c86481b5f807b78",
+    "evidence/2026-12-01-parallel/r492/ett/staging96/Tariff-ETT-staging-96-chapters.zip": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+    "evidence/2026-12-01-parallel/r492/minimal-target-read-96.sql": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def",
+    "evidence/2026-12-01-parallel/r492/ett/staging96/inner.zip": "5d94165c8c6bce40dcae36de0f82a85c4512a63ac651317a26dc6675c1d74ca3",
+    "evidence/2026-12-09-parallel/r500/ett/extension93/candidate/reviewed-packages.json": "6aea69429396a3f764993dd9c825fe869bff7bccc909abf9de33d91e5d82d411",
+    "evidence/2026-11-25-parallel/r483/ntm/sources/642.pdf": "43395ad391d66331ffd4dbfd39891e0f08567143ee15801bb41bce1332aad6a9",
+    "evidence/2026-11-25-parallel/r483/ntm/sources/63.pdf": "63305b56b8258880de1a494642d59aca6efb9dfb843f20ba5627636c1f56db6c",
+    "evidence/2026-11-25-parallel/r483/ntm/sources/1403.pdf": "6a687db5a861121074fa9091b49c760e069caf70e7a7b2bfaeb08aacd3a8ebcc",
+    "local-data/fidelity-sources/current/chapter-34.pdf": "d055b4b41bf8f72b131d08b77982a61f9231843b2e896fa61170f3f75c71532b",
+    "local-data/fidelity-sources/current/chapter-39.pdf": "b31bc592790137114e151ddd628ed54082e24b01b1c8245ecc24cb2f84413b5a",
+    "local-data/fidelity-sources/current/chapter-59.pdf": "9515bd420c1a050cbe436401d46c59e9e986ce2869af75ff3d917ebb46f9b0d4",
+    "local-data/fidelity-sources/current/chapter-94.pdf": "e87d6249bc007ce274fe3d3ffe575559c65340393100bfdb1ef4ff12c9b232bd"
+  },
+  "staging96": {
+    "archive": "evidence/2026-12-01-parallel/r492/ett/staging96/Tariff-ETT-staging-96-chapters.zip",
+    "sha256": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+    "codes": 13294,
+    "parts": 207,
+    "syntax_status": {
+      "PARSED": 10365,
+      "AMBIGUOUS": 2929
+    },
+    "admitted": 0,
+    "sql": "evidence/2026-12-01-parallel/r492/minimal-target-read-96.sql",
+    "sql_sha256": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def",
+    "executed_on_postgresql": false,
+    "chapters": 96,
+    "change": 0
+  },
+  "profile_manifest_sha256": "6aea69429396a3f764993dd9c825fe869bff7bccc909abf9de33d91e5d82d411",
+  "ownership": "f3c8a80b4d0ef39e6dd10b049259353f1187943d",
+  "task_board": "1d83ddadbffec8ba60089a2ebc9ce90765ba1e85",
+  "conflicts": [],
+  "trusted_helper_sha256": "d9be08d1580e3b3e0e9718ed61369f792798506c18110e6c398ff510f0719b68",
+  "local_bundle": {
+    "base": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+    "head": "77a46f2747112c29479e2e17728cd64086ba3a4b",
+    "tree": "2c99e1a5a867085f93d052e853a18d2cefeba070",
+    "name": "Tariff-77a46f27-from-1f9aa46c.bundle",
+    "sha256": "7dcf33f6ef489263613b1c58f4826030d4c1e5327feb0d0c82878e9fdba499eb",
+    "size": 69012,
+    "matched_files": 7,
+    "commits": 18
+  },
+  "assets": {
+    "index.html": "8cc5b91d3fc45430e1e8c4e922bdd6f31be471f8e5669506aa88d551040c68f5",
+    "assets/index-Viy7_dd4.js": "eb7926b69f1265d64ff9c4bd48b4bcb23e57a4df1231a7fc0d32b0bd9e7ee39e",
+    "assets/index-Bz8ER0wb.css": "36fa18249133672a500f53f4b47ecee2991257458d7ab9486771288519961c3d"
+  },
+  "output_sha256": {
+    "REPORT_RU.md": "38a825cb5ecedc1474852ac7efc3ce8db8f5f479a91edc2ef59c37d04147d7b4",
+    "app/baseline/results.json": "a17f05c4119c4cae7f3b49678429d9e4d3d55eeac6bde64365e140fbb72b7156",
+    "app/candidate/boundary/commands.json": "66ba1e051f6451ea4b09f410655212d601870bf4537235888c1351ee62348be0",
+    "app/candidate/boundary/ntm.json": "1e5f947276f57dee816b778f50ae3f0a3ffbf60426fe8a250a9709297f47bace",
+    "app/candidate/bundle.json": "b09ee6ff83f9248d06d6166d0e457daf0e121cfc3105a88209e69682e48800ed",
+    "app/candidate/cases.xlsx": "543ec3f60934bb545d1362e37da03bf9c17e17e847bd42482aaf35d5fed9823d",
+    "app/candidate/check-bundle.json": "6359ba989287ecd4423f792e336ff68b9da98e6fe75a17db13b396e42f0d0595",
+    "app/candidate/check-changed.json": "709a727aabc6b592572b2a26fb3165ecf721314599617fb5b182a69b022da5df",
+    "app/candidate/check-combined.json": "25feab61a54416d240b7db09fe71453298e4c12cbd3edce91528d9a6ea6c8097",
+    "app/candidate/check-recount.json": "d903fb3bd28f99ffe86095a1f076c4a13aa7a3919744e2d08966f133584b43cd",
+    "app/candidate/check-throughput.json": "113e9bb4b21615da84953d19a30eecd5b30b1b424e741128b5c3f9191b2a9fa0",
+    "app/candidate/combined/combined.json": "259d5a38fdbe894bf254e5571d06d31059747395296bb2dc53c345405c3c8343",
+    "app/candidate/combined/commands.json": "c4550528e9432053186be80bbfac6e51f48cde494aa529e56d2e846d0cf95fc0",
+    "app/candidate/confirmed/changed.json": "edb80da0c8225dab499b7f70cc0a052db72c737ef096fc50f2ddcdf0c83fa201",
+    "app/candidate/confirmed/changed.xlsx": "e8c2b90623e07134463219738d095089b019f32edec30191fb02be00d01272d4",
+    "app/candidate/confirmed/commands.json": "4eeedfe92e03e758f3eb1c69777a7fc1bd8e55a819693edbaf7bd8bf503f1d5d",
+    "app/candidate/confirmed/comparison.json": "5ae06e0eb5f725715558bae7d9bbd5cb9cdcb37689a5c58919b446cbf2843870",
+    "app/candidate/confirmed/payments.json": "5d92ce57c6f89e164de5e80eda5d67bd3f2402ea19389ae390f276be56d3f4a6",
+    "app/candidate/confirmed/recount.json": "64a1ed84947cda7b3c4e9f06ee7a784e1a7ad99ab0251ca1993ba60b120578ca",
+    "app/candidate/confirmed/recount.xlsx": "d2460e156a06aec66840069c0f9649d73caf4b285d3fc41326f8b87432b94c24",
+    "app/candidate/confirmed/result.xlsx": "9e61c12f8752ebc8fcee4556eb0eb20c8ccdc00b96cb2e3ab90dd4bd3e7dcae7",
+    "app/candidate/confirmed/results.json": "2e714f89ded2365ed1ff8f3fb30199a1284b4f3cd216080705d2b72c81edf719",
+    "app/candidate/forms/commands.json": "544be87d94f127d9af46d05837ef418ab7178fef3ec4ffa6c26831994c0c2802",
+    "app/candidate/forms/restored.xlsx": "ac4b0b3609131ea031ca1f93380ce1dc77f4dcaeae52e689f0dc209bf0d13deb",
+    "app/candidate/forms/results.json": "b6f0a3a8e90c2cda9844a4344d93c8c380730a920ff7f21dd9ce64a266e00ce0",
+    "app/candidate/forms.xlsx": "e70501b51903011d836bde0de1afdd6a42b236c192654e31cb9cd98647d7618d",
+    "app/candidate/tests.log": "90d554063485b1a64481de10db3fc487c01ad6a1af3a422a9cc5c3527211f2e5",
+    "app/candidate/throughput.json": "d7e7bba9193b3ce7dae8d86759d08e55c69a39658ec7550642610e879dd12eda",
+    "app/candidate/unresolved.json": "a2fd42d624fcb11c32959fbe39bd8f9c03e9b17f653cc7bbdc02ecd8b920ee6a",
+    "app/candidate/upgrade/commands.json": "319cb236623ad28ad6605436922bbfa13069919badeb1929bad6113902cf4ea2",
+    "app/candidate/upgrade/initial/active.xlsx": "81d2308f21e404c84fa60eea520834a68ee1cfdfc9670af180215c53cec01bb4",
+    "app/candidate/upgrade/initial/observed.json": "254414c9834c1b1ffd4b251cc9fc372b9228e4010d9ffad7352613816de09d9b",
+    "app/candidate/upgrade/proof.json": "86ed3469209ebe5d277ea2a72946076794bace38dfc5935eae6141e6cf955e91",
+    "app/candidate/upgrade/reopen/active.xlsx": "048ec0ee42de6caa9e129fda24b6ba90b4bcdd314a1023ec1d41e794f153c3ec",
+    "app/candidate/upgrade/reopen/awaiting.xlsx": "1c9cc5e594809e2c716f8408ed1fb544147c953a5e151020a72a5db84a69df4d",
+    "app/candidate/upgrade/reopen/observed.json": "2c9abbf29aece09d7a3e008781a9f7fd7bfb7bc5da88a445e90e18819b6d1442",
+    "app/release/bound/commands.json": "54c496f6766004a52f935a72c475297def9c8e0b0977f4e157a2ecfb2d552db2",
+    "app/release/bound2/commands.json": "7882ca01925bd8b9f6c22a2709c4750737da5c0cf52c0e9d4968686b0a7684dc",
+    "app/release/bound3/combined.json": "b3e55087a22dbc1bc0a8fd04e43b63df42199bb819f8dc3bd9826ee62bf98bc2",
+    "app/release/bound3/commands.json": "5cf5e0d58a0e64c7ec3438ec13a6bad7aa060b0feb017e793077bc1e9d685674",
+    "app/release/bound3/replay.json": "7621bde399021fb85dfd655edd4797f0d7fcf1a011ab84d64a43259b57bd98ce",
+    "app/release/bundle.json": "0389bd13a71316365f2caef29a8703160fd541ce76159e107e6b41c2fd32ae76",
+    "app/release/cases.xlsx": "543ec3f60934bb545d1362e37da03bf9c17e17e847bd42482aaf35d5fed9823d",
+    "app/release/check-bundle.json": "14f07e5cb6959686f37bf17f409cf413c5354084d4787dd0b5f6440eb43b3c0a",
+    "app/release/check-changed.json": "01dfa78298ec365676ec1002434604e463eada6a598d4716349798c0a81e8e6a",
+    "app/release/check-combined.json": "2077f981007128e50f9b17d98ab8beb8caf118c18fc6531c52c33b2f65371197",
+    "app/release/check-recount.json": "1eb006d5fee5a263730fad38df7a300df0c3001d52907688885e53b459e050f7",
+    "app/release/check-throughput.json": "fa91772d8f6e557dc52d6cac0719f4d0318553e61d5fbe4ba753a61960c357db",
+    "app/release/check-verify-bundle.json": "652f17160151fd38bc5bb2b772593fb8ea34592e4b3d1aa685124a5551c8a881",
+    "app/release/combined/commands.json": "4e5dc13d59d78c37d8a4c57060d04048021f384c623b2f878137c6e5b70243ed",
+    "app/release/confirmed/changed.json": "4e1933f3c25d92524bda370b890a0736ae2a73bc17892f31606530e36159f510",
+    "app/release/confirmed/changed.xlsx": "2f689cd2dfd4fb383c420eeece7da4310d2e3f475dd0f88c5b3a708c5197795e",
+    "app/release/confirmed/commands.json": "70ca38f612c799e6eab96371be924f6047c1466961bc709da99b97e7beed057a",
+    "app/release/confirmed/comparison.json": "b3f8b0e1d5e687dfdc6a84e517165bc9b9a3a362d9379aaa7abc4dae45484926",
+    "app/release/confirmed/payments.json": "156047cb20a924cdff68a39ac5cb22557fdc47f20d5b750fc7f780c3e21f74b9",
+    "app/release/confirmed/recount.json": "6ccb211de60bc058816d8bf36ddbd86429cb36ee095068ae3408c7efa1e80050",
+    "app/release/confirmed/recount.xlsx": "8213990d0d5cc80c3a2e18a8b937261d01bb5d8678f6138de5b8ca20bf6ce8cc",
+    "app/release/confirmed/result.xlsx": "ac5c01b967e5e9a505d3f7fb1fa86a93e8f4396597fb31a2a07d0a64d0013039",
+    "app/release/confirmed/results.json": "53bcb1086a2315b4dd0998764586262cc44383cdbe471abbf230e76641989af9",
+    "app/release/forms/commands.json": "b0ef03a14e49147bbbc7f838bb479a5be089427fc6341119027de52b815f9a48",
+    "app/release/forms/restored.xlsx": "a1e2517706208f7118026e5e89424bfd9834f95179e6a31d7ac41ea4c7a04101",
+    "app/release/forms/results.json": "e912f4b62895b2e86d0cd66f342edefbd0fb28d2a6c9be8df36f626f78f695f2",
+    "app/release/forms.xlsx": "e70501b51903011d836bde0de1afdd6a42b236c192654e31cb9cd98647d7618d",
+    "app/release/manual/combined.json": "86471693539d4b64d7386dff2d0840a900335555bd113130f959c4eedd2d1601",
+    "app/release/manual/commands.json": "81102ffc85dd8d91b8af3d531491eb628a16ca41f3eae854f4cd8eb934cc8dad",
+    "app/release/manual/replay.json": "6bf3876e634fcbffed8e0bd8b889df2746d1f87b75f816a61de6e86cedd4969a",
+    "app/release/second59/combined.json": "e4d839b8576fc72f221aa0b690f29f737c9b1812a485e203af7c304eac87ddc5",
+    "app/release/second59/commands.json": "d4397006930cc954b0d8144195cfe1bba8fff7bc1d932f8f5c81ccca15e1b84f",
+    "app/release/second59/replay.json": "2fb3360d63babe86948aa4c1e4844c0f8ee40ca8fd2baac441d1d4d057094d49",
+    "app/release/throughput.json": "42ef8229b706ead9f34b02773fb1950f1d360fbbe4c22a32d6ec306d73a07cee",
+    "check.py": "b9df999ef20cb78e320a0f1f5bc3fdeaf7755a44bbfec1b1b72898ac8dda3619",
+    "ett/commands.json": "bd360eaaa2495d50d936a539faa7e58728ce7dc9ac51a016222cd138a5a08bb3",
+    "ett/residual/commands.json": "3c5b08240d0908b7e030a86e257768bf7604c7401bea5c07294d8be029a31d73",
+    "ett/residual/source.json": "6bc74080637eb96ddfe0f0f42367b8b7958dec45d268efc48d5fed4ba7378194",
+    "ett/source.json": "543b7d5a8d35e3753eafdc1bdcdb349ce8a9fd27f1c3fea8e2d993f3352b7839",
+    "invoice/supply/after.json": "e8f4215f8d76537d2d1897ee23e0ed046b954c61242492cef0629f5f0b689840",
+    "invoice/supply/commands.json": "7bf388f71380d7062b4722d48f4dd6253a40ffecdeae06543cd77ef0de54f232",
+    "invoice/supply/tests.log": "b7324771efe00a43a851f4d924a1cc9f09f85fcea1974734a998e5e9483f7d56",
+    "review/ntm.json": "bea5ffd75d51950c8c6cd0ca90f608790a8e9e9ace369d5229eba385ac95407b",
+    "review/supply/CHECK_RU.md": "453627c2de07c1df16b51db713966428d4e28e6d92a63b9bc8925f6c9a088790",
+    "review/supply/a0-tests-6e42d74d.json": "20df85ddca504fda05a9da8226a0699dd9efda40d9f747dd227544840fcd586b",
+    "review/supply/binding.json": "b7a03a2010e4d3b0c1815ec725441ba60a4daa8796172122ee308304c95fde13",
+    "review/supply/commands.json": "037066b9e405b791202ebc26348423b8f762a2af1a677f6cffbb31bc581fca5f",
+    "review/supply/forms-final.json": "a9c7a52f443a9cb71cdabc6c0b105267b4904ad73c23f869de74d5403811d29b",
+    "review/supply/history-6e42d74d.json": "14a9d91a265473ed8b13d0090844646e0fd3f14d0bfeed2cd3ec73e9ef52204d",
+    "review/supply/plural-history-6e42d74d.json": "ee85be34e9f31ff29069504acb6b95e9667f981cf945e0766f3fbe33f58b5cb5",
+    "review/supply/sets-final.json": "1a10a535c786371a8c3a8c91e94c22fe01eb3f3c37cbb130a15cd345b8823abb",
+    "review/supply/supply-final.json": "b7d349c1613a3dc5f4693923f6bcd54b29fdd648ceb13033c848d1f4c0296706",
+    "review/units/CHECK_RU.md": "5d1b63b07e98e2a29fbcfb52e280ab0fa7bad558bc4d1518f234228564c681e5",
+    "review/units/commands.json": "439195de06885d529a304bfbcd68ea203dec90c1529fbf39516e49aae294ab5c",
+    "review/units/receipt-units.json": "f48e252f4dfb40542da6f137c43e98292246b05dcee1f959175ed734294e6314"
+  },
+  "commands": [
+    {
+      "log": "app/candidate/check-boundary.json",
+      "exit_code": 0,
+      "seconds": 10.794,
+      "started_at": "2026-12-21T10:04:19.971644+00:00",
+      "ended_at": "2026-12-21T10:04:30.765383+00:00"
+    },
+    {
+      "log": "app/candidate/check-bundle.json",
+      "exit_code": 0,
+      "seconds": 1.769,
+      "started_at": "2026-12-21T10:03:34.876211+00:00",
+      "ended_at": "2026-12-21T10:03:36.645743+00:00"
+    },
+    {
+      "log": "app/candidate/check-changed.json",
+      "exit_code": 0,
+      "seconds": 0.115,
+      "started_at": "2026-12-21T10:04:03.040210+00:00",
+      "ended_at": "2026-12-21T10:04:03.155231+00:00"
+    },
+    {
+      "log": "app/candidate/check-combined.json",
+      "exit_code": 0,
+      "seconds": 5.229,
+      "started_at": "2026-12-21T10:09:30.289395+00:00",
+      "ended_at": "2026-12-21T10:09:35.518194+00:00"
+    },
+    {
+      "log": "app/candidate/check-confirmed.json",
+      "exit_code": 0,
+      "seconds": 17.956,
+      "started_at": "2026-12-21T10:03:44.913651+00:00",
+      "ended_at": "2026-12-21T10:04:02.870165+00:00"
+    },
+    {
+      "log": "app/candidate/check-export.json",
+      "exit_code": 0,
+      "seconds": 0.117,
+      "started_at": "2026-12-21T10:04:02.896911+00:00",
+      "ended_at": "2026-12-21T10:04:03.014165+00:00"
+    },
+    {
+      "log": "app/candidate/check-forms.json",
+      "exit_code": 0,
+      "seconds": 7.146,
+      "started_at": "2026-12-21T10:04:12.606831+00:00",
+      "ended_at": "2026-12-21T10:04:19.753172+00:00"
+    },
+    {
+      "log": "app/candidate/check-make-forms.json",
+      "exit_code": 0,
+      "seconds": 0.111,
+      "started_at": "2026-12-21T10:01:55.078269+00:00",
+      "ended_at": "2026-12-21T10:01:55.189433+00:00"
+    },
+    {
+      "log": "app/candidate/check-probe.json",
+      "exit_code": 0,
+      "seconds": 2.599,
+      "started_at": "2026-12-21T10:03:42.289513+00:00",
+      "ended_at": "2026-12-21T10:03:44.888417+00:00"
+    },
+    {
+      "log": "app/candidate/check-product.json",
+      "exit_code": 0,
+      "seconds": 3.896,
+      "started_at": "2026-12-21T10:03:36.708972+00:00",
+      "ended_at": "2026-12-21T10:03:40.606222+00:00"
+    },
+    {
+      "log": "app/candidate/check-recount.json",
+      "exit_code": 0,
+      "seconds": 0.115,
+      "started_at": "2026-12-21T10:04:03.181124+00:00",
+      "ended_at": "2026-12-21T10:04:03.296161+00:00"
+    },
+    {
+      "log": "app/candidate/check-regression.json",
+      "exit_code": 0,
+      "seconds": 1.63,
+      "started_at": "2026-12-21T10:03:40.633514+00:00",
+      "ended_at": "2026-12-21T10:03:42.263325+00:00"
+    },
+    {
+      "log": "app/candidate/check-residual.json",
+      "exit_code": 0,
+      "seconds": 0.517,
+      "started_at": "2026-12-21T10:08:11.876367+00:00",
+      "ended_at": "2026-12-21T10:08:12.393749+00:00"
+    },
+    {
+      "log": "app/candidate/check-safety.json",
+      "exit_code": 0,
+      "seconds": 67.602,
+      "started_at": "2026-12-21T10:03:46.294924+00:00",
+      "ended_at": "2026-12-21T10:04:53.897475+00:00"
+    },
+    {
+      "log": "app/candidate/check-throughput.json",
+      "exit_code": 0,
+      "seconds": 0.026,
+      "started_at": "2026-12-21T10:04:19.920491+00:00",
+      "ended_at": "2026-12-21T10:04:19.946238+00:00"
+    },
+    {
+      "log": "app/candidate/check-upgrade.json",
+      "exit_code": 0,
+      "seconds": 9.258,
+      "started_at": "2026-12-21T10:04:03.322086+00:00",
+      "ended_at": "2026-12-21T10:04:12.580443+00:00"
+    },
+    {
+      "log": "app/candidate/check-verify-forms.json",
+      "exit_code": 0,
+      "seconds": 0.114,
+      "started_at": "2026-12-21T10:04:19.779796+00:00",
+      "ended_at": "2026-12-21T10:04:19.894390+00:00"
+    },
+    {
+      "log": "app/check-after-api.json",
+      "exit_code": 0,
+      "seconds": 0.862,
+      "started_at": "2026-12-21T09:53:13.300808+00:00",
+      "ended_at": "2026-12-21T09:53:14.162664+00:00"
+    },
+    {
+      "log": "app/check-after-forms.json",
+      "exit_code": 0,
+      "seconds": 0.871,
+      "started_at": "2026-12-21T09:58:32.553755+00:00",
+      "ended_at": "2026-12-21T09:58:33.425235+00:00"
+    },
+    {
+      "log": "app/check-after-supply.json",
+      "exit_code": 0,
+      "seconds": 0.959,
+      "started_at": "2026-12-21T10:03:10.937626+00:00",
+      "ended_at": "2026-12-21T10:03:11.896563+00:00"
+    },
+    {
+      "log": "app/check-baseline.json",
+      "exit_code": 0,
+      "seconds": 9.315,
+      "started_at": "2026-12-21T09:52:11.948059+00:00",
+      "ended_at": "2026-12-21T09:52:21.263101+00:00"
+    },
+    {
+      "log": "app/check-before-api.json",
+      "exit_code": 1,
+      "seconds": 0.889,
+      "started_at": "2026-12-21T09:51:55.318768+00:00",
+      "ended_at": "2026-12-21T09:51:56.207924+00:00"
+    },
+    {
+      "log": "app/check-before-forms.json",
+      "exit_code": 1,
+      "seconds": 0.856,
+      "started_at": "2026-12-21T09:57:39.162635+00:00",
+      "ended_at": "2026-12-21T09:57:40.019170+00:00"
+    },
+    {
+      "log": "app/check-before-supply.json",
+      "exit_code": 1,
+      "seconds": 0.858,
+      "started_at": "2026-12-21T10:00:53.588450+00:00",
+      "ended_at": "2026-12-21T10:00:54.446751+00:00"
+    },
+    {
+      "log": "app/check-changed.json",
+      "exit_code": 0,
+      "seconds": 0.116,
+      "started_at": "2026-12-21T09:55:05.957056+00:00",
+      "ended_at": "2026-12-21T09:55:06.073055+00:00"
+    },
+    {
+      "log": "app/check-commit-forms.json",
+      "exit_code": 0,
+      "seconds": 0.028,
+      "started_at": "2026-12-21T09:58:33.460283+00:00",
+      "ended_at": "2026-12-21T09:58:33.488241+00:00"
+    },
+    {
+      "log": "app/check-commit-supply.json",
+      "exit_code": 0,
+      "seconds": 0.032,
+      "started_at": "2026-12-21T10:03:11.933988+00:00",
+      "ended_at": "2026-12-21T10:03:11.966004+00:00"
+    },
+    {
+      "log": "app/check-commit.json",
+      "exit_code": 0,
+      "seconds": 0.026,
+      "started_at": "2026-12-21T09:53:14.196990+00:00",
+      "ended_at": "2026-12-21T09:53:14.222921+00:00"
+    },
+    {
+      "log": "app/check-confirmed.json",
+      "exit_code": 0,
+      "seconds": 17.668,
+      "started_at": "2026-12-21T09:54:17.797120+00:00",
+      "ended_at": "2026-12-21T09:54:35.464754+00:00"
+    },
+    {
+      "log": "app/check-export.json",
+      "exit_code": 0,
+      "seconds": 0.12,
+      "started_at": "2026-12-21T09:55:05.809657+00:00",
+      "ended_at": "2026-12-21T09:55:05.929913+00:00"
+    },
+    {
+      "log": "app/check-fixture.json",
+      "exit_code": 1,
+      "seconds": 0.023,
+      "started_at": "2026-12-21T09:51:44.176995+00:00",
+      "ended_at": "2026-12-21T09:51:44.200557+00:00"
+    },
+    {
+      "log": "app/check-integrate-forms.json",
+      "exit_code": 0,
+      "seconds": 0.023,
+      "started_at": "2026-12-21T09:58:32.507498+00:00",
+      "ended_at": "2026-12-21T09:58:32.530355+00:00"
+    },
+    {
+      "log": "app/check-integrate-supply.json",
+      "exit_code": 0,
+      "seconds": 0.036,
+      "started_at": "2026-12-21T10:03:10.867855+00:00",
+      "ended_at": "2026-12-21T10:03:10.904003+00:00"
+    },
+    {
+      "log": "app/check-integrate.json",
+      "exit_code": 0,
+      "seconds": 0.03,
+      "started_at": "2026-12-21T09:53:13.247070+00:00",
+      "ended_at": "2026-12-21T09:53:13.276705+00:00"
+    },
+    {
+      "log": "app/check-make.json",
+      "exit_code": 0,
+      "seconds": 0.109,
+      "started_at": "2026-12-21T09:51:55.168361+00:00",
+      "ended_at": "2026-12-21T09:51:55.277664+00:00"
+    },
+    {
+      "log": "app/check-old.json",
+      "exit_code": 1,
+      "seconds": 4.102,
+      "started_at": "2026-12-21T09:56:11.283925+00:00",
+      "ended_at": "2026-12-21T09:56:15.385649+00:00"
+    },
+    {
+      "log": "app/check-product.json",
+      "exit_code": 0,
+      "seconds": 2.982,
+      "started_at": "2026-12-21T09:53:30.918331+00:00",
+      "ended_at": "2026-12-21T09:53:33.900037+00:00"
+    },
+    {
+      "log": "app/check-recount.json",
+      "exit_code": 0,
+      "seconds": 0.111,
+      "started_at": "2026-12-21T09:55:06.098353+00:00",
+      "ended_at": "2026-12-21T09:55:06.209236+00:00"
+    },
+    {
+      "log": "app/check-regression.json",
+      "exit_code": 0,
+      "seconds": 1.573,
+      "started_at": "2026-12-21T09:53:33.924496+00:00",
+      "ended_at": "2026-12-21T09:53:35.497245+00:00"
+    },
+    {
+      "log": "app/check-single.json",
+      "exit_code": 0,
+      "seconds": 4.096,
+      "started_at": "2026-12-21T09:55:06.235926+00:00",
+      "ended_at": "2026-12-21T09:55:10.332273+00:00"
+    },
+    {
+      "log": "app/final/check-changed.json",
+      "exit_code": 0,
+      "seconds": 0.117,
+      "started_at": "2026-12-21T09:59:38.314840+00:00",
+      "ended_at": "2026-12-21T09:59:38.431702+00:00"
+    },
+    {
+      "log": "app/final/check-confirmed.json",
+      "exit_code": 0,
+      "seconds": 17.606,
+      "started_at": "2026-12-21T09:59:20.527930+00:00",
+      "ended_at": "2026-12-21T09:59:38.134193+00:00"
+    },
+    {
+      "log": "app/final/check-export.json",
+      "exit_code": 0,
+      "seconds": 0.124,
+      "started_at": "2026-12-21T09:59:38.164248+00:00",
+      "ended_at": "2026-12-21T09:59:38.288537+00:00"
+    },
+    {
+      "log": "app/final/check-forms.json",
+      "exit_code": 0,
+      "seconds": 2.532,
+      "started_at": "2026-12-21T09:59:17.971848+00:00",
+      "ended_at": "2026-12-21T09:59:20.503577+00:00"
+    },
+    {
+      "log": "app/final/check-product.json",
+      "exit_code": 0,
+      "seconds": 3.01,
+      "started_at": "2026-12-21T09:59:13.326238+00:00",
+      "ended_at": "2026-12-21T09:59:16.336413+00:00"
+    },
+    {
+      "log": "app/final/check-recount.json",
+      "exit_code": 0,
+      "seconds": 0.114,
+      "started_at": "2026-12-21T09:59:38.457398+00:00",
+      "ended_at": "2026-12-21T09:59:38.571116+00:00"
+    },
+    {
+      "log": "app/final/check-regression.json",
+      "exit_code": 0,
+      "seconds": 1.587,
+      "started_at": "2026-12-21T09:59:16.361070+00:00",
+      "ended_at": "2026-12-21T09:59:17.947901+00:00"
+    },
+    {
+      "log": "app/final/check-upgrade.json",
+      "exit_code": 0,
+      "seconds": 9.064,
+      "started_at": "2026-12-21T09:59:38.596824+00:00",
+      "ended_at": "2026-12-21T09:59:47.661080+00:00"
+    },
+    {
+      "log": "app/release/check-bound.json",
+      "exit_code": 1,
+      "seconds": 4.565,
+      "started_at": "2026-12-21T10:13:04.590184+00:00",
+      "ended_at": "2026-12-21T10:13:09.155392+00:00"
+    },
+    {
+      "log": "app/release/check-bound2.json",
+      "exit_code": 1,
+      "seconds": 4.458,
+      "started_at": "2026-12-21T10:16:18.586426+00:00",
+      "ended_at": "2026-12-21T10:16:23.044204+00:00"
+    },
+    {
+      "log": "app/release/check-bound3.json",
+      "exit_code": 0,
+      "seconds": 5.483,
+      "started_at": "2026-12-21T10:17:01.240573+00:00",
+      "ended_at": "2026-12-21T10:17:06.723668+00:00"
+    },
+    {
+      "log": "app/release/check-build.json",
+      "exit_code": 0,
+      "seconds": 4.064,
+      "started_at": "2026-12-21T10:10:41.615310+00:00",
+      "ended_at": "2026-12-21T10:10:45.679432+00:00"
+    },
+    {
+      "log": "app/release/check-bundle.json",
+      "exit_code": 1,
+      "seconds": 0.867,
+      "started_at": "2026-12-21T10:11:32.947389+00:00",
+      "ended_at": "2026-12-21T10:11:33.814057+00:00"
+    },
+    {
+      "log": "app/release/check-changed.json",
+      "exit_code": 0,
+      "seconds": 0.128,
+      "started_at": "2026-12-21T10:12:12.147460+00:00",
+      "ended_at": "2026-12-21T10:12:12.275120+00:00"
+    },
+    {
+      "log": "app/release/check-combined.json",
+      "exit_code": 1,
+      "seconds": 11.804,
+      "started_at": "2026-12-21T10:12:08.354563+00:00",
+      "ended_at": "2026-12-21T10:12:20.158644+00:00"
+    },
+    {
+      "log": "app/release/check-confirmed.json",
+      "exit_code": 0,
+      "seconds": 17.73,
+      "started_at": "2026-12-21T10:11:54.245936+00:00",
+      "ended_at": "2026-12-21T10:12:11.976125+00:00"
+    },
+    {
+      "log": "app/release/check-export.json",
+      "exit_code": 0,
+      "seconds": 0.114,
+      "started_at": "2026-12-21T10:12:12.007457+00:00",
+      "ended_at": "2026-12-21T10:12:12.121772+00:00"
+    },
+    {
+      "log": "app/release/check-forms.json",
+      "exit_code": 0,
+      "seconds": 6.959,
+      "started_at": "2026-12-21T10:12:12.442858+00:00",
+      "ended_at": "2026-12-21T10:12:19.401539+00:00"
+    },
+    {
+      "log": "app/release/check-manual.json",
+      "exit_code": 0,
+      "seconds": 5.524,
+      "started_at": "2026-12-21T10:12:59.039344+00:00",
+      "ended_at": "2026-12-21T10:13:04.563902+00:00"
+    },
+    {
+      "log": "app/release/check-recount.json",
+      "exit_code": 0,
+      "seconds": 0.114,
+      "started_at": "2026-12-21T10:12:12.303987+00:00",
+      "ended_at": "2026-12-21T10:12:12.417957+00:00"
+    },
+    {
+      "log": "app/release/check-safety.json",
+      "exit_code": 0,
+      "seconds": 59.399,
+      "started_at": "2026-12-21T10:12:34.663130+00:00",
+      "ended_at": "2026-12-21T10:13:34.062608+00:00"
+    },
+    {
+      "log": "app/release/check-second59.json",
+      "exit_code": 0,
+      "seconds": 3.635,
+      "started_at": "2026-12-21T10:17:35.159644+00:00",
+      "ended_at": "2026-12-21T10:17:38.794349+00:00"
+    },
+    {
+      "log": "app/release/check-throughput.json",
+      "exit_code": 0,
+      "seconds": 0.028,
+      "started_at": "2026-12-21T10:12:19.564952+00:00",
+      "ended_at": "2026-12-21T10:12:19.592852+00:00"
+    },
+    {
+      "log": "app/release/check-ui-commit.json",
+      "exit_code": 0,
+      "seconds": 0.027,
+      "started_at": "2026-12-21T10:10:58.723081+00:00",
+      "ended_at": "2026-12-21T10:10:58.750230+00:00"
+    },
+    {
+      "log": "app/release/check-verify-bundle.json",
+      "exit_code": 0,
+      "seconds": 0.897,
+      "started_at": "2026-12-21T10:11:53.324712+00:00",
+      "ended_at": "2026-12-21T10:11:54.221836+00:00"
+    },
+    {
+      "log": "app/release/check-verify-forms.json",
+      "exit_code": 0,
+      "seconds": 0.106,
+      "started_at": "2026-12-21T10:12:19.435272+00:00",
+      "ended_at": "2026-12-21T10:12:19.541714+00:00"
+    }
+  ],
+  "workers": [
+    {
+      "worktree": "ett-worker-worktree",
+      "id": "/root/ett",
+      "files": [],
+      "output": "ett",
+      "branch": "agent/mac-8215-serving-source-517",
+      "from": "78e7dd85fcf3e093aeb77f01cb0d950a87e7e671",
+      "assignment": "Source confirmation for 8215 serving articles and counts with and without 8211. Verify changed scope and basis, ingredients, references, decline unsupported assumptions.",
+      "completed": true,
+      "initial": "78e7dd85fcf3e093aeb77f01cb0d950a87e7e671",
+      "initial_results": {
+        "source_pages": [
+          1,
+          8,
+          10
+        ],
+        "negative": 14,
+        "set_cases": 11,
+        "individual_cases": 7
+      },
+      "additional": "6e42d74dc495f05daa32c3c76bb2f419762c98e0",
+      "ambiguous_readback": 2929,
+      "physical_pdf_checks": 36,
+      "row_digest": "1d4b7982067ea55fcd4ecf50de6be9fcc8f480b91a2360b3fd67707b2571e0ec"
+    },
+    {
+      "worktree": "invoice-worker-worktree",
+      "id": "/root/invoice",
+      "files": [
+        "customs-clear/backend/app/services/local_catalog_candidates.py",
+        "customs-clear/backend/app/services/local_pilot_invoice.py",
+        "customs-clear/backend/tests/test_local_catalog_candidates.py"
+      ],
+      "output": "invoice",
+      "branch": "agent/mac-8215-serving-517",
+      "from": "78e7dd85fcf3e093aeb77f01cb0d950a87e7e671",
+      "assignment": "Integrate serving articles into set logic. Count tongs conservatively, preserve unknown items, quantity and article scope, clarify partial responses.",
+      "completed": true,
+      "author_commits": [
+        "580925ae4496f94836e6776a25b7a9c704a54444",
+        "81eb9c8321f43c0ff7944bd54ba80eb661f5a3e9",
+        "50903a82fa611ba3b9062c1de52a42a7a604cdaf",
+        "cdcc09846e640dd80f8c6cb005e249c0a8ddc144"
+      ],
+      "integrated": [
+        "b62e3ed94e609bcfd733cf0f3fefd38e967b4a4c",
+        "34080c70c3ef371da80170328f3c85904bbcca30",
+        "cc918e00879a0d093dec6ca8315a7663cda45f7e",
+        "dad4b6bd11bacca34c53753a937283274b18ba87"
+      ],
+      "before_after": [
+        [
+          14,
+          65
+        ],
+        [
+          42,
+          105
+        ],
+        [
+          111,
+          187
+        ]
+      ],
+      "changed_expectations": 27,
+      "previous": 254,
+      "tests": 74
+    },
+    {
+      "worktree": "ntm-worker-worktree",
+      "id": "/root/ntm",
+      "files": [],
+      "output": "review",
+      "branch": "agent/mac-8215-serving-check-517",
+      "from": "78e7dd85fcf3e093aeb77f01cb0d950a87e7e671",
+      "assignment": "Source-led independent real handler review of selection including missing parts, negatives, counts, unknown/partial answers. Check NTM boundaries.",
+      "completed": true,
+      "source_checks": 50,
+      "ntm_base": "78e7dd85fcf3e093aeb77f01cb0d950a87e7e671",
+      "review": "6e42d74dc495f05daa32c3c76bb2f419762c98e0",
+      "overlapping_matrices_passed": [
+        152,
+        89,
+        114
+      ],
+      "steps": 14,
+      "reopened": 7,
+      "inactive_history": 6,
+      "retained": 5,
+      "units_review": "77a46f2747112c29479e2e17728cd64086ba3a4b",
+      "real_pairs": 12,
+      "compatibility": 9,
+      "receipts_unchanged": true
+    }
+  ],
+  "a0": {
+    "branch": "agent/local-catalog-payments-v1",
+    "files": [
+      "customs-clear/backend/tests/test_local_pilot_invoice.py",
+      "customs-clear/backend/app/api/local_pilot_invoice.py",
+      "customs-clear/frontend/src/components/payments/LocalQuoteComparison.tsx"
+    ],
+    "commits": [
+      "36812010ee903ed6c4a468fc1fca2f38b0abe5a2",
+      "6519c7d81470eb324bffeb8f7c578313f0197813",
+      "6e42d74dc495f05daa32c3c76bb2f419762c98e0",
+      "77a46f2747112c29479e2e17728cd64086ba3a4b"
+    ]
+  },
+  "chrome": {
+    "head": "77a46f2747112c29479e2e17728cd64086ba3a4b",
+    "compared_with": [
+      512,
+      515,
+      516
+    ],
+    "books": [
+      {
+        "batch": "sets",
+        "rows": 12,
+        "new": 12,
+        "selected": 9,
+        "open": 3
+      },
+      {
+        "batch": "individual",
+        "rows": 12,
+        "new": 12,
+        "selected": 7,
+        "open": 5
+      }
+    ],
+    "new_distinct": 24,
+    "receipts": 3,
+    "reopened": 2,
+    "retired": 2,
+    "version": "154.0.8037.97",
+    "baseline": "78e7dd85fcf3e093aeb77f01cb0d950a87e7e671",
+    "history_from": "36812010ee903ed6c4a468fc1fca2f38b0abe5a2",
+    "history_to": "6e42d74dc495f05daa32c3c76bb2f419762c98e0",
+    "ntm_cases": 16,
+    "ntm_conditional": 3,
+    "receipts_rub": [
+      750,
+      1500,
+      6750
+    ],
+    "formula_manual_rub": [
+      470,
+      1080,
+      1038,
+      1170
+    ],
+    "same_code_invalidated": true,
+    "other_rows_retained": 11,
+    "units_corrected": 2,
+    "read_only_without_invoice": true,
+    "invoice_linked_replay": true
+  },
+  "ci": {
+    "local_passed": 187,
+    "skipped_full_app": 6,
+    "reason": "fitz import unavailable",
+    "isolated_passed": [
+      120,
+      4
+    ],
+    "snapshot_passed": true,
+    "prior_matrix": 69,
+    "remote_ci_on_local_tip": false,
+    "github_base": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+    "base_actions": [
+      {
+        "id": 50754538061,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "a5": "Independent local review of scoped server and UI changes only. No release or legal admission.",
+    "a6": "NOT_RUN_PROHIBITED",
+    "initial_failures": [
+      "4 prior-code checks",
+      "missing openpyxl path for first fixture",
+      "obsolete six-file bundle assertion",
+      "read-only receipt expectation",
+      "bare digits in description",
+      "assumed first level contained leaf term"
+    ],
+    "resolved_in_local_evidence": true
+  },
+  "progress": {
+    "ett": "Прирост строк 0. Из 13 294 строк в 207 частях 96 глав 10 365 PARSED и 2 929 AMBIGUOUS. Для последних проверен вывод 425 написаний. 34 суммы и 2 ставки в евро/кг сверены с PDF. Машинное поле ставки у 2 929 остаётся пустым.",
+    "ntm": "50 примеров в сервисе и 16 в Chrome. Три условные ссылки для стали на 14 декабря, на 21 декабря применимость не подтверждена. Нужны актуальные редакции, документы конкретных поставок и проверка остальных семейств.",
+    "legal": "Допущено 0 из 13 294, все UNVERIFIED. Сверка исходных формул не устанавливает их юридическую применимость.",
+    "payments": "Проверены три квитанции в инвойсе и четыре ручные комбинированные формулы. Исправлены м² в квитанциях. Открыта проверка площади и штук против массы в многострочном инвойсе, окончательные суммы требуют подтверждённых ставок и условий.",
+    "invoice": "24 новых сочетания в двух XLSX, 16 явных выборов и 8 уточнений. Смена состава делает прежнюю квитанцию неактивной и при том же коде. Исторические выборы без основания исключены из активных полей. Следующая проверка охватит разные единицы и товарные группы.",
+    "assistant": "Закрыты шесть пропусков по сервировочным приборам. Уточняются назначение и способ поставки нескольких изделий. Остаются двусмысленные количества, противоречивые материалы и другие товары. Фото не проверялось.",
+    "sources": "Проверены исходные PDF для групп 34, 39, 59, 72, 82, 94, сохранённые акты, каталог, манифест, архив и SQL по контрольным суммам. Новых редакций нет. PostgreSQL не использовался.",
+    "integration": "8 локальных коммитов после №516, проверено восстановление 18 от GitHub. Две совпавшие сборки. 187 тестов прошли, 6 пропущены из-за отсутствия fitz. Изолированные проверки 120 и 4 успешны. CI GitHub подтверждён только для 1f9aa46c."
+  },
+  "forecast": {
+    "last": [
+      512,
+      515,
+      516
+    ],
+    "native_since": [
+      517
+    ],
+    "file": ".ai/orchestration/evidence/cycle516_forecast_ru.md",
+    "limited_checkpoint": "2026-12-23",
+    "full_estimate": [
+      "2027-03-15",
+      "2027-04-26"
+    ],
+    "confidence": "low",
+    "release_date": null
+  },
+  "guardrails": [
+    "DB HOLD",
+    "No product push, main edits, merge, deployment, enforcement, Neon, permanent database writes, external A6 or other provider requests, transfer of private artifacts, invoices or bundles."
+  ],
+  "next_local": "С 77a46f27 открыть app/candidate/unresolved.json и ett/residual/source.json из №517. На новом двухстрочном XLSX провести через Chrome линолеум 5904100000 (м²) и сиденье 9401200009 (шт). Сначала подтвердить точный путь по описанию, а при пробеле подбора проверить ветви и назначение по PDF. Проверить, что площадь и штуки не заполняют массу для части «евро за 1 кг», отсутствие массы не даёт суммы, а после явного ввода веса и курса обе ручные квитанции восстанавливаются только у своих строк. Затем проверить тот же принцип на 34 комбинированных и двух удельных ставках без изменения исходных данных, правового допуска и push.",
+  "local_verification": {
+    "argv": [
+      ".venv-tariff/bin/python",
+      "-B",
+      "evidence/2026-12-21-parallel/r517/check.py"
+    ],
+    "exit_code": 0,
+    "clean": true,
+    "port_closed": true
+  }
+}
