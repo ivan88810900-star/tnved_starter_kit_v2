@@ -130,16 +130,16 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
             missing = True
         source = item.get("selection_source")
         if not missing and (not source or source["path"] == store.lookup(code)["path"]):
-            # A historical parser could turn ".5" into five. Recheck the saved
-            # facts, even when the tariff path itself has not changed. Only the
-            # response is masked; reading a draft must never rewrite its history.
+            # Older drafts may have lost a fractional count or treated plating
+            # as evidence of the base material. Recheck ordinary and mixed sets
+            # against the current rules without rewriting the saved history.
             index = accepted_index(store) if code.startswith(("8211", "8215")) else None
             if index is not None:
-                review = index.review_mixed_cutlery(item["description"], item["clarification"])
+                review = index.cutlery_set_candidates(item["description"], item["clarification"])
                 if review is not None and not any(row["code"] == code for row in review[0]):
                     return {**item, "selected_code": None, "edition_review": {
                         "kind": "mixed_composition", "previous_code": code, "previous_source": source,
-                        "reason": "Проверьте состав набора и целые количества в описании и уточнении."}}
+                        "reason": "Проверьте состав набора, количество предметов, материал и покрытие каждого прибора."}}
             return item
         return {**item, "selected_code": None, "edition_review": {
             "previous_code": code, "previous_source": source,

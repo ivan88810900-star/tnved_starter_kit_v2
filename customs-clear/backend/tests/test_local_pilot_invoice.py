@@ -385,6 +385,130 @@ class LocalInvoiceTests(unittest.TestCase):
         self.assertEqual([r[3] for r in rows], expected)
         self.assertEqual([r[:3] for r in rows], [(r["description"], 12, "комплект") for r in draft["lines"]])
 
+    def test_aluminium_set_change_requires_new_path_and_retires_first_quote(self):
+        from app.services.local_catalog_candidates import CatalogCandidateIndex
+        from app.services.local_pilot_invoice import _positive_label
+
+        plain, partial = "8215209000", "8215108000"
+        heading = "Ложки, вилки, половники, ножи для рыбы, масла:"
+        plated = ("наборы кухонных или столовых приборов, содержащие, по крайней мере, "
+                  "одно изделие, покрытое драгоценным металлом гальваническим способом:")
+        leaves = [
+            row(plain, "coded", [heading, "наборы кухонных или столовых приборов прочие:", "прочие"]),
+            row(partial, "coded", [heading, plated, "прочие:", "прочие"]),
+        ]
+        index = CatalogCandidateIndex([(r["code"], r["label"], r["path"]) for r in leaves], _positive_label)
+        self.enterContext(patch.object(SmallCatalog, "rows", leaves))
+        self.enterContext(patch.object(SmallCatalog, "navigation_enabled", True, create=True))
+        self.enterContext(patch("app.api.local_pilot_invoice.TnvedRecoveryStore", SmallCatalog))
+        self.enterContext(patch.object(CatalogCandidateIndex, "open", return_value=index))
+        login_declarant(self.client)
+        title = "Набор столовых приборов: 1 нож для масла и 1 нож для рыбы"
+        draft = self.client.post(self.base, json={"description": title}).json()
+        url = self.base + "/" + draft["draft_id"]
+        line = url + "/lines/1"
+
+        def candidate(coating, code):
+            detail = {"clarification": "все приборы из алюминия, " + coating}
+            result = self.client.post(line + "/candidates", json=detail).json()
+            self.assertEqual([r["code"] for r in result["candidates"]], [code])
+            self.assertFalse(result["candidates"][0]["selectable"])
+            option = result["question"]["options"][0]
+            self.assertEqual(option["label"], " › ".join(SmallCatalog().lookup(code)["path"][1:]))
+            return {**detail, "code": code, "answers": [option["value"]]}
+
+        first = candidate("без покрытия", plain)
+        self.client.put(line + "/choice", json=first).raise_for_status()
+        quote = {"inputs": {"hs_code": plain, "customs_value": 10000, "duty_rate": 7.5}, "measure_source": "unused"}
+        proof = self.client.post(line + "/quote-binding", json=quote).json()["proof"]
+        replay = {**quote, "proof": proof}
+        changed = candidate("только часть", partial)
+        # Both leaves say «прочие» and have the same rate. Neither detail is a path confirmation.
+        for invalid in (dict(changed, answers=first["answers"]), dict(changed, code=plain),
+                        dict(first, clarification="из металла, без покрытия")):
+            self.assertEqual(self.client.put(line + "/choice", json=invalid).status_code, 422)
+        self.assertEqual(self.client.get(url).json()["lines"][0]["selected_code"], plain)
+        self.assertEqual(self.client.post(line + "/quote-binding", json=replay).status_code, 200)
+        self.client.put(line + "/choice", json=changed).raise_for_status()
+        self.assertEqual(self.client.post(line + "/quote-binding", json=replay).status_code, 409)
+        self.assertEqual(self.client.get(line + "/handoff", params={"code": plain}).status_code, 409)
+        self.assertEqual(self.client.get(line + "/handoff", params={"code": partial}).status_code, 200)
+        new_quote = {**quote, "inputs": {**quote["inputs"], "hs_code": partial}}
+        copied = {**new_quote, "proof": proof}
+        self.assertEqual(self.client.post(line + "/quote-binding", json=copied).status_code, 409)
+        self.assertNotEqual(self.client.post(line + "/quote-binding", json=new_quote).json()["proof"], proof)
+        saved = self.client.get(url).json()["lines"][0]
+        self.assertEqual((saved["selected_code"], saved["clarification"]), (partial, changed["clarification"]))
+        result = load_workbook(io.BytesIO(self.client.get(url + "/export.xlsx").content), read_only=True)
+        self.addCleanup(result.close)
+        _, exported = result.active.values
+        self.assertEqual(exported[3:6], (partial, changed["clarification"], "Выбран"))
+
+    def test_restored_plated_set_needs_evidence_of_material_before_reusing_code(self):
+        from app.services.local_catalog_candidates import CatalogCandidateIndex
+        from app.services.local_pilot_invoice import PilotDrafts, _positive_label
+
+        code = "8215102000"
+        leaf = row(code, "coded", [
+            "Ложки, вилки, половники, ножи для рыбы, масла:",
+            "наборы кухонных или столовых приборов, содержащие, по крайней мере, "
+            "одно изделие, покрытое драгоценным металлом гальваническим способом:",
+            "содержащие только изделия, покрытые драгоценным металлом гальваническим способом",
+        ])
+        index = CatalogCandidateIndex([(code, leaf["label"], leaf["path"])], _positive_label)
+        self.enterContext(patch.object(SmallCatalog, "rows", [leaf]))
+        self.enterContext(patch.object(SmallCatalog, "navigation_enabled", True, create=True))
+        self.enterContext(patch("app.api.local_pilot_invoice.TnvedRecoveryStore", SmallCatalog))
+        self.enterContext(patch.object(CatalogCandidateIndex, "open", return_value=index))
+        scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        drafts = PilotDrafts(scratch)
+        app = FastAPI()
+        app.include_router(auth_router, prefix="/api/auth")
+        app.include_router(pilot_invoice_router(Path("unused"), lambda: None, scratch, drafts=drafts))
+        client = self.enterContext(TestClient(app))
+        login_declarant(client)
+        title = "Набор столовых приборов"
+        plated = "все изделия покрыты драгоценным металлом гальваническим способом"
+        known = "из алюминия, " + plated
+        source = {"path": leaf["path"], "page": 10, "url": "https://eec.eaeunion.org/test.pdf", "sha256": "a" * 64}
+        # The previous build accepted plating alone for this path. Keep the original source in history.
+        draft = drafts.create("declarant", [
+            {"line": n, "description": title, "unit": "шт", "quantity": 1} for n in (1, 2)
+        ])["draft_id"]
+        for n, detail in enumerate((plated, known), 1):
+            drafts.choose("declarant", draft, n, code, detail, source=source)
+        original = drafts.read("declarant", draft)
+        url = self.base + "/" + draft
+        line = url + "/lines/1"
+        active, control = client.get(url).json()["lines"]
+        self.assertIsNone(active["selected_code"])
+        self.assertEqual(active["edition_review"]["previous_source"], source)
+        self.assertIn("материал", active["edition_review"]["reason"])
+        self.assertEqual(control["selected_code"], code)
+        self.assertEqual(client.get(line + "/handoff", params={"code": code}).status_code, 409)
+        quote = {"inputs": {"hs_code": code, "customs_value": 10000}, "measure_source": "unused"}
+        self.assertEqual(client.post(line + "/quote-binding", json=quote).status_code, 409)
+        batch = client.post(url + "/candidates").json()["lines"]
+        self.assertFalse(batch[0]["candidates"])
+        self.assertTrue(batch[0]["product_question"])
+        book = load_workbook(io.BytesIO(client.get(url + "/export.xlsx").content), read_only=True)
+        self.addCleanup(book.close)
+        header, pending, valid = book.active.values
+        self.assertIsNone(pending[3])
+        self.assertEqual(pending[header.index("Предыдущий код")], code)
+        self.assertEqual(valid[3], code)
+        self.assertEqual(drafts.read("declarant", draft), original)
+        change = {"clarification": known, "code": code}
+        preview = client.post(line + "/candidates", json=change).json()
+        self.assertFalse(preview["candidates"][0]["selectable"])
+        self.assertEqual(client.put(line + "/choice", json=change).status_code, 422)
+        answer = preview["question"]["options"][0]["value"]
+        saved, other = client.put(line + "/choice", json={**change, "answers": [answer]}).json()["lines"]
+        self.assertEqual((saved["selected_code"], saved["clarification"]), (code, known))
+        self.assertEqual(saved["previous_selection"]["previous_source"], source)
+        self.assertEqual(other, control)
+        self.assertEqual(client.post(line + "/quote-binding", json=quote).status_code, 200)
+
     def test_mixed_set_rechecks_old_counts_before_display_export_and_calculation(self):
         from app.services.local_catalog_candidates import CatalogCandidateIndex
         from app.services.local_pilot_invoice import PilotDrafts, _positive_label
