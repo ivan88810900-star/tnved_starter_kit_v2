@@ -19,7 +19,9 @@ from ..local_pilot_payments import LocalQuoteRequest, catalog_code_issue, pilot_
 from ..security import require_authenticated_user
 from ..services.declaration_draft_service import normalize_declaration_line
 from ..services.extractor import extract_invoice_and_packing_from_files
-from ..services.local_catalog_candidates import CatalogCandidateIndex, _FOOD_PREPARATION, _TYRE_LOAD, read_label_text
+from ..services.local_catalog_candidates import (
+    CatalogCandidateIndex, _FOOD_PREPARATION, _TYRE_LOAD, exclude_unconfirmed_seat_floor, read_label_text,
+)
 from ..services.tnved_recovery_store import TnvedRecoveryStore
 from ..services.local_pilot_invoice import MAX_CLARIFICATION, PRODUCT_QUESTIONS, _positive_label, _stored_detail, PilotDrafts, find_candidates, invoice_source_fields, narrow_candidates
 
@@ -130,11 +132,22 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
             missing = True
         source = item.get("selection_source")
         if not missing and (not source or source["path"] == store.lookup(code)["path"]):
+            # An old keyword match may identify a machine or a whole vehicle.
+            # Check the described article too, even outside the expected heading.
+            index = accepted_index(store)
+            if index is not None:
+                title = item["description"]
+                review = index.seat_floor_candidates(title, item["clarification"])
+                supported = (any(row["code"] == code for row in review[0]) if review is not None
+                             else bool(exclude_unconfirmed_seat_floor([{"code": code}], title)))
+                if not supported:
+                    return {**item, "selected_code": None, "edition_review": {
+                        "kind": "article_use", "previous_code": code, "previous_source": source,
+                        "reason": "Уточните вид товара и назначение поставки."}}
             # Older drafts may have lost a fractional count or treated plating
             # as evidence of the base material. Recheck ordinary and mixed sets
             # against the current rules without rewriting the saved history.
-            index = accepted_index(store) if code.startswith(("8211", "8215")) else None
-            if index is not None:
+            if index is not None and code.startswith(("8211", "8215")):
                 review = index.cutlery_set_candidates(item["description"], item["clarification"])
                 if review is not None and not any(row["code"] == code for row in review[0]):
                     return {**item, "selected_code": None, "edition_review": {
@@ -168,7 +181,7 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
         return present_draft(drafts.read(owner, draft_id))
 
     # These reviews can be resolved with the current product questions.
-    article_reviews = {"mixed_composition", "single_article"}
+    article_reviews = {"mixed_composition", "single_article", "article_use"}
 
     def checked_line(owner, draft_id, line, code):
         item = drafts.line(owner, draft_id, line)
@@ -245,6 +258,7 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
             pending = item.get("edition_review")
             if pending:
                 row[5] = {
+                    "article_use": "Уточните вид товара и назначение поставки. Выберите код заново",
                     "mixed_composition": "Уточните состав набора и выберите код заново",
                     "single_article": "Проверьте вид, форму поставки, материал и покрытие. Выберите код заново",
                 }.get(pending.get("kind"), "Требуется повторный выбор в текущей редакции")
