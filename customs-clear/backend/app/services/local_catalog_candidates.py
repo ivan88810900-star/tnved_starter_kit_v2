@@ -203,11 +203,34 @@ def _unresolved_set_material(text, *, answer):
     return None
 
 
-_SINGLE_ARTICLE = re.compile(
-    rf"(?:(?:{_MIXED_ITEM_COUNT}) )?"
-    r"(?:(?:отдельн(?:ый|ая|ые)|столов(?:ый|ая|ые)|чайная|десертная|кухонный) )*"
-    r"(?:" + _MIXED_ARTICLES + r")\b"
+_SINGLE_COUNT = _MIXED_QUANTITY + "|(?:" + "|".join(_TONG_COUNTS) + rf")(?= {_TONGS_NOUN}\b)"
+_SINGLE_PREFIX = (rf"(?:(?P<count>{_SINGLE_COUNT}) (?:шт\.? )?)?"
+                  r"(?:(?:отдельн(?:ый|ая|ые)|столов(?:ый|ая|ые)|чайная|десертная|кухонный) )*")
+_SINGLE_ARTICLE = re.compile(_SINGLE_PREFIX + r"(?:" + _MIXED_ARTICLES + r")\b")
+_UNQUALIFIED_TONGS = re.compile(_SINGLE_PREFIX + rf"(?P<tongs>(?:пар(?:а|ы)? )?{_TONGS_NOUN})\b")
+_SUGAR_USE = re.compile(r"(?:щипцы )?для сахара(?=$|[,;:]| из | без )")
+_ONE_ARTICLE_NOUN = re.compile(
+    r"(?:ложка|вилка|половник|шумовка|лопат(?:ка|очка) для торт(?:а|ов)|нож для (?:рыбы|(?:сливочного )?масла))"
 )
+_SEPARATE_SUPPLY = re.compile(r"(?:отдельные (?:приборы|изделия)|поставляются отдельно)(?=$|[ ,;:])")
+
+
+def _single_article_needs_supply(match):
+    stated_count = _set_item_count(match)
+    if stated_count is not None:
+        return stated_count > 1
+    noun = match[match.lastgroup]
+    if match.lastgroup in {"tongs", "sugar_tongs"}:
+        # The plural-only name refers to one implement, as does one pair.
+        return noun.startswith(("пары ", "пар "))
+    return not _ONE_ARTICLE_NOUN.fullmatch(noun)
+
+
+def _stated_piece_count(facts):
+    match = re.fullmatch(r"([1-9][0-9]{0,4}) шт\.?(?:[,;]\s*(.+))?", facts)
+    return (int(match[1]), match[2] or "") if match else (None, facts)
+
+
 _TABLE_KNIFE = re.compile(r"(?:(?:отдельный|один) )?(?:столовый нож|нож столовый)\b")
 _FIXED_BLADE = re.compile(r"с фиксированным (?:режущим )?лезвием\b")
 _KNIFE_BLADE = ("Уточните конструкцию столового ножа по документам. Для фиксированного лезвия "
@@ -240,12 +263,18 @@ _SINGLE_COATING = ("Уточните покрытие самого отдель�
                    "«покрыт драгоценным металлом гальваническим способом».")
 _SINGLE_MATERIAL = ("Укажите в одном ответе материал самого прибора и его покрытие, "
                     "например «из коррозионностойкой стали, без покрытия».")
+_SINGLE_SUPPLY = ("Как поставляются приборы: как отдельные изделия или как один набор? "
+                  "Сохраните сведения о виде, материале и покрытии в том же поле. "
+                  "Для отдельных изделий укажите, например, «отдельные приборы из алюминия, без покрытия».")
+_SINGLE_SET_SUPPLY = ("Уточните состав одного набора по документам изготовителя: "
+                      "какие изделия и в каком количестве поставляются вместе, их материал и покрытие.")
+_SINGLE_TONGS_USE = ("Уточните назначение щипцов по документам изготовителя. Для сахарных щипцов "
+                     "укажите «для сахара» и сохраните в том же поле материал и покрытие.")
 _SINGLE_OTHER_METAL = re.compile(r"из (?:алюминия|алюминиевого сплава|латуни|меди)\b")
 
 
 def _single_article_facts(text):
     text = text.strip(" ,;:–—.")
-    text = text.removeprefix("отдельные приборы ")
     material = None
     for pattern, kind in ((_CUTLERY_STEEL, "stainless"), (_SINGLE_OTHER_METAL, "other")):
         match = pattern.match(text)
@@ -1108,6 +1137,9 @@ class CatalogCandidateIndex:
                 reference = (source["url"] + f"#page={source['page']}", f"Отдельные приборы · стр. {source['page']}")
                 index.note_sources[_SINGLE_COATING] = reference
                 index.note_sources[_SINGLE_MATERIAL] = reference
+                index.note_sources[_SINGLE_SUPPLY] = reference
+                index.note_sources[_SINGLE_TONGS_USE] = reference
+                index.note_sources[_SINGLE_SET_SUPPLY] = reference
         if index.fixed_knives:
             source = index.sources.get(index.fixed_knives[0]["code"])
             if source:
@@ -1505,11 +1537,51 @@ class CatalogCandidateIndex:
             return [{**matches[0], "needs_branch": True, "fixed_blade_confirmed": True,
                      "evidence": [fact for fact in (description, clarification) if fact]}], None
         article = _SINGLE_ARTICLE.match(original)
-        if article is None or article.lastgroup == "table_knife":
+        if article is not None and article.lastgroup == "table_knife":
             return None
-        material, coating, valid = _single_article_facts(original[article.end():])
-        more_material, more_coating, supported = _single_article_facts(_normalize_title(clarification))
-        if not valid or not supported or (clarification and not more_material and not more_coating):
+        needs_purpose = article is None
+        if needs_purpose:
+            article = _UNQUALIFIED_TONGS.match(original)
+            if article is None:
+                return None
+        source_facts = original[article.end():].strip(" ,;:")
+        answer = _normalize_title(clarification)
+        separate = _SEPARATE_SUPPLY.match(answer)
+        if separate:
+            answer = answer[separate.end():].lstrip(" ,;:")
+        if needs_purpose:
+            # The clarification can add a purpose, but cannot replace an
+            # already named purpose or an unsupported article in the title.
+            if not _single_article_facts(source_facts)[2]:
+                return None
+            purpose = _SUGAR_USE.match(answer)
+            if not purpose:
+                return [], _SINGLE_TONGS_USE
+            answer = answer[purpose.end():].lstrip(" ,;:")
+            if not separate:
+                separate = _SEPARATE_SUPPLY.match(answer)
+                if separate:
+                    answer = answer[separate.end():].lstrip(" ,;:")
+        source_separate = _SEPARATE_SUPPLY.match(source_facts)
+        if source_separate:
+            source_facts = source_facts[source_separate.end():].lstrip(" ,;:")
+        if re.search(r"\bнабор(?:а|ом|е|ы)?\b", answer):
+            return [], _SINGLE_SET_SUPPLY
+        # Counts can also follow the name («щипцы для сахара, 2 шт.»).
+        # They describe physical units and do not determine their presentation.
+        source_count, source_facts = _stated_piece_count(source_facts)
+        more_count, answer = _stated_piece_count(answer)
+        counts = {n for n in (_set_item_count(article), source_count, more_count) if n is not None}
+        if len(counts) > 1:
+            return [], _SINGLE_SUPPLY
+        if ((_single_article_needs_supply(article) or any(n > 1 for n in counts)) and not (separate or source_separate)
+                and not re.search(r"\bотдельные\b", article[0])):
+            return [], _SINGLE_SUPPLY
+        material, coating, valid = _single_article_facts(source_facts)
+        more_material, more_coating, supported = _single_article_facts(answer)
+        if not valid or not supported:
+            return [], _SINGLE_MATERIAL if needs_purpose else _SINGLE_COATING
+        if answer and not more_material and not more_coating:
             return [], _SINGLE_COATING
         if material and more_material and material != more_material:
             return [], _SINGLE_MATERIAL
@@ -1518,7 +1590,7 @@ class CatalogCandidateIndex:
         coating = coating or more_coating
         material = material or more_material
         if not coating:
-            return [], _SINGLE_COATING
+            return [], _SINGLE_MATERIAL if separate and not material else _SINGLE_COATING
         # The heading is for articles of base metal. A coating by itself
         # does not prove that the underlying article is within the heading.
         if not material:

@@ -112,11 +112,28 @@ class CatalogCandidatesTests(unittest.TestCase):
                                      ("отдельные приборы из алюминия, без покрытия", ["8215999000"])):
                 with self.subTest(name=name, detail=detail):
                     hits, _, q = find_candidates(None, name, detail, index)
-                    self.assertEqual([row["code"] for row in hits], expected)
-                    if expected:
+                    plural = name in {"Шумовки", "Лопаточки для тортов", "Две лопатки для торта", "Три ложки"}
+                    accepted = expected if not plural or detail.startswith("отдельные приборы ") else []
+                    self.assertEqual([row["code"] for row in hits], accepted)
+                    if plural and not detail.startswith("отдельные приборы "):
+                        self.assertIn("поставляются", q)
+                    if accepted:
                         self.assertIsNotNone(narrow_candidates(hits, [])[1])
                     else:
                         self.assertIn(q, PRODUCT_QUESTIONS)
+        for title, facts, ok in (
+            ("Две пары щипцов для сахара", "из алюминия, без покрытия", False),
+            ("Две пары щипцов для сахара", "отдельные приборы из алюминия, без покрытия", True),
+            ("1 пара щипцов для сахара", "из алюминия, без покрытия", True),
+            ("Щипцы для сахара, 2 шт.", "из алюминия, без покрытия", False),
+            ("Щипцы для сахара, 2 шт.", "отдельные приборы из алюминия, без покрытия", True),
+            ("2 пары щипцов для сахара", "отдельные приборы, 3 шт., из алюминия, без покрытия", False),
+            ("Пара щипцов", "для сахара, из алюминия, без покрытия", True),
+            ("Щипцы для льда", "для сахара, из алюминия, без покрытия", False),
+            ("Шумовки", "набор, из алюминия, без покрытия", False),
+        ):
+            result = index.single_cutlery_candidates(title, facts)
+            self.assertEqual([r["code"] for r in result[0]] if result else [], ["8215999000"] if ok else [])
         self.assertEqual(index.single_cutlery_candidates(
             "Шумовки из алюминия", "из меди, без покрытия")[0], [])
         for title, subject in (("1 ложка и 1 щипцы", "какие приборы"),
