@@ -320,6 +320,71 @@ class LocalInvoiceTests(unittest.TestCase):
         self.assertEqual(second[-3:], ("0", None, "USD"))
         self.assertEqual([first[0], second[0]], [r[0] for r in source_rows])
 
+    def test_mixed_serving_articles_keep_choice_and_quote_scoped_to_the_xlsx_line(self):
+        from app.services.local_catalog_candidates import CatalogCandidateIndex
+        from app.services.local_pilot_invoice import _positive_label
+
+        code = "8215201000"
+        leaf = row(code, "coded", ["Ложки, вилки, половники, ножи для рыбы, масла:",
+                                   "наборы кухонных или столовых приборов прочие:",
+                                   "из коррозионностойкой стали"])
+        index = CatalogCandidateIndex([(code, leaf["label"], leaf["path"])], _positive_label)
+        self.enterContext(patch.object(SmallCatalog, "rows", [leaf]))
+        self.enterContext(patch.object(SmallCatalog, "navigation_enabled", True, create=True))
+        self.enterContext(patch("app.api.local_pilot_invoice.TnvedRecoveryStore", SmallCatalog))
+        self.enterContext(patch.object(CatalogCandidateIndex, "open", return_value=index))
+        login_declarant(self.client)
+        book = Workbook()
+        book.active.append(["Описание", "Количество", "Единица"])
+        articles = ("половник", "нож для масла", "нож для рыбы")
+        for article in articles:
+            book.active.append(["Набор столовых приборов: 1 столовый нож и 1 " + article, 12, "комплект"])
+        book.active.append(["Набор столовых приборов: 2 столовых ножа и 1 нож для рыбы", 12, "комплект"])
+        data = io.BytesIO()
+        book.save(data)
+        book.close()
+        draft = self.client.post(self.base + "/upload", files={"file": ("sets.xlsx", data.getvalue())}).json()
+        url = self.base + "/" + draft["draft_id"]
+        detail = {"clarification": "из нержавеющей стали, без покрытия"}
+        binding = {"inputs": {"hs_code": code, "customs_value": 10000}, "measure_source": "unused"}
+        first_answer = first_proof = None
+        for n in range(1, 5):
+            line = url + f"/lines/{n}"
+            preview = self.client.post(line + "/candidates", json=detail).json()
+            choice = {**detail, "code": code}
+            self.assertEqual(self.client.put(line + "/choice", json=choice).status_code, 422)
+            if n > 1:
+                # Even an identical tariff path and number of packages do not transfer confirmation.
+                wrong = {**choice, "answers": [first_answer]}
+                self.assertEqual(self.client.put(line + "/choice", json=wrong).status_code, 422)
+            if n == 4:
+                self.assertFalse(preview["candidates"])
+                self.assertRegex(preview["product_question"].lower(), r"примечани[яю] 3")
+                self.assertIn("8215", preview["product_question"])
+                self.assertIn("8211", preview["product_question"])
+                self.assertEqual(self.client.post(line + "/quote-binding", json=binding).status_code, 409)
+                continue
+            self.assertEqual([r["code"] for r in preview["candidates"]], [code])
+            self.assertFalse(preview["candidates"][0]["selectable"])
+            answer = preview["question"]["options"][0]["value"]
+            selected = self.client.put(line + "/choice", json={**choice, "answers": [answer]})
+            selected.raise_for_status()
+            quote = self.client.post(line + "/quote-binding", json=binding)
+            quote.raise_for_status()
+            if n == 1:
+                first_answer, first_proof = answer, quote.json()["proof"]
+            else:
+                copied = {**binding, "proof": first_proof}
+                self.assertEqual(self.client.post(line + "/quote-binding", json=copied).status_code, 409)
+        saved = self.client.get(url).json()["lines"]
+        expected = [code, code, code, None]
+        self.assertEqual([r["selected_code"] for r in saved], expected)
+        result = load_workbook(io.BytesIO(self.client.get(url + "/export.xlsx").content), read_only=True)
+        self.addCleanup(result.close)
+        _, *rows = result.active.values
+        self.assertEqual([r[3] for r in rows], expected)
+        self.assertEqual([r[:3] for r in rows], [(r["description"], 12, "комплект") for r in draft["lines"]])
+
     def test_mixed_set_rechecks_old_counts_before_display_export_and_calculation(self):
         from app.services.local_catalog_candidates import CatalogCandidateIndex
         from app.services.local_pilot_invoice import PilotDrafts, _positive_label
