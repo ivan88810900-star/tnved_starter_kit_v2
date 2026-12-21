@@ -96,6 +96,23 @@ class CatalogCandidatesTests(unittest.TestCase):
                 self.assertIn(question, PRODUCT_QUESTIONS)
                 self.assertIn(wording, question.lower())
 
+    def test_counted_unnamed_article_must_be_identified_in_a_set(self):
+        index = CatalogCandidateIndex([], _positive_label)
+        name = "Набор столовых приборов"
+        for title, detail, expected in (
+            (name + ": 1 столовый нож и 1 прибор", "из металла, без покрытия", "число столовых ножей"),
+            (name + ": один прибор и один столовый нож", "из алюминия, без покрытия", "число столовых ножей"),
+            (name, "один набор, 1 столовый нож и 1 прибор", "число столовых ножей"),
+            (name + ": 1 ложка и 1 предмет", "из алюминия, без покрытия", "какие приборы"),
+        ):
+            with self.subTest(title=title, detail=detail):
+                rows, question = index.cutlery_set_candidates(title, detail)
+                self.assertEqual(rows, [])
+                self.assertIn(question, PRODUCT_QUESTIONS)
+                self.assertIn(expected, question)
+        self.assertIsNone(index.review_mixed_cutlery(name, "из алюминия, без покрытия"))
+        self.assertIsNone(index.review_mixed_cutlery("Отдельная вилка", "без покрытия"))
+
     def test_single_cutlery_keeps_the_article_and_requires_its_own_coating(self):
         base = ["Группа 82", "Ложки, вилки, половники:", "прочие:"]
         metal = "из коррозионностойкой стали"

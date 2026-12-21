@@ -77,7 +77,11 @@ _MIXED_ARTICLES = (
     rf"(?P<butter_knife>{_KNIFE_NOUN} для (?:сливочного )?масла)|(?P<fish_knife>{_KNIFE_NOUN} для рыбы)|"
     r"(?P<ladle>половник(?:а|и|ов)?)|(?P<spoon>лож(?:ка|ки|ек))|(?P<fork>вил(?:ка|ки|ок))"
 )
-_MIXED_ITEM = re.compile(r"(?:(?P<count>[1-9][0-9]{0,4}|" + "|".join(_MIXED_COUNT) + r") )?(?:" + _MIXED_ARTICLES + r")\b")
+_MIXED_QUANTITY = r"[1-9][0-9]{0,4}|" + "|".join(_MIXED_COUNT)
+_MIXED_ITEM = re.compile(r"(?:(?P<count>" + _MIXED_QUANTITY + r") )?(?:" + _MIXED_ARTICLES + r")\b")
+_COUNTED_UNSPECIFIED_ARTICLE = re.compile(
+    r"\b(?:" + _MIXED_QUANTITY + r") (?:неизвестн(?:ый|ых|ые) )?(?:прибор|предмет)(?:а|ов|ы)?\b"
+)
 _MIXED_SUBJECT = re.compile(r"\b(?:" + _MIXED_ARTICLES + rf"|(?P<unspecified>{_KNIFE_NOUN}))\b")
 # Consume at most one separator at a known boundary. A comma directly before
 # a digit may begin a fractional count, so only spaced commas delimit such items.
@@ -1373,8 +1377,15 @@ class CatalogCandidateIndex:
         # description/answer. The worksheet quantity counts commercial units.
         title, answer = map(_normalize_title, (description, clarification))
         original_kinds, answer_kinds = map(_cutlery_article_kinds, (title, answer))
-        if not (len(original_kinds) >= 2 or (_CUTLERY_SET.match(title) and len(answer_kinds) >= 2)):
-            return None
+        if len(original_kinds) < 2:
+            if not _CUTLERY_SET.match(title):
+                return None
+            # A counted unnamed component is part of the composition even
+            # though it cannot establish a kind or count for the note 3 ratio.
+            incomplete = ((original_kinds and _COUNTED_UNSPECIFIED_ARTICLE.search(title))
+                          or (answer_kinds and _COUNTED_UNSPECIFIED_ARTICLE.search(answer)))
+            if len(answer_kinds) < 2 and not incomplete:
+                return None
         # Sets composed entirely of articles named in heading 8215 are read
         # directly there. Note 3 only tests sets containing knives of 8211.
         kinds = set(original_kinds + answer_kinds)
