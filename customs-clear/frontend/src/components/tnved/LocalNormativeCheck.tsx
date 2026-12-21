@@ -124,7 +124,8 @@ export function LocalNormativeCheck({ code }: { code: string }) {
   const [fruitForm, setFruitForm] = useState('unknown');
   const [fruitConsignment, setFruitConsignment] = useState('unknown');
   const [fruitOrigin, setFruitOrigin] = useState('unknown');
-  const vehicleCode = code === '8703221099' || code === '8708705009';
+  const seatCode = code === '9401200009';
+  const vehicleCode = seatCode || code === '8703221099' || code === '8708705009';
   const [vehicleKind, setVehicleKind] = useState('unknown');
   const [vehicleContext, setVehicleContext] = useState('unknown');
   const furnitureCode = code === '9403500009';
@@ -135,7 +136,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
   const [direction, setDirection] = useState('unknown');
   const [operationDate, setOperationDate] = useState('');
   const [country, setCountry] = useState('');
-  const [documentType, setDocumentType] = useState('СГР');
+  const [documentType, setDocumentType] = useState(seatCode ? '' : 'СГР');
   const [documentNumber, setDocumentNumber] = useState('');
   const [busy, setBusy] = useState(false);
   const [block, setBlock] = useState<Block>();
@@ -196,10 +197,26 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     setNeedsLogin(false);
   }
 
+  const operationFields = <>
+      <label className="mt-2 block">Направление операции<select className="cc-input mt-1 block" value={direction} disabled={busy}
+        onChange={e => {setDirection(e.target.value); clearAssessment();}}>
+        <option value="unknown">Не указано</option><option value="import">Ввоз</option><option value="export">Вывоз</option>
+      </select></label>
+      <label className="mt-2 block">Дата операции<input className="cc-input mt-1 block" type="date" value={operationDate} disabled={busy}
+        onChange={e => {setOperationDate(e.target.value); clearAssessment();}} /></label>
+  </>;
+
   return <div className="space-y-2">
     <label className="block">Характеристики товара
       <input className="cc-input mt-1 w-full" value={description} maxLength={1000} disabled={busy}
-        onChange={e => { setDescription(e.target.value); clearAssessment(); }} />
+        onChange={e => {
+          setDescription(e.target.value);
+          if (seatCode) {
+            setVehicleKind('unknown');
+            setVehicleContext('unknown');
+          }
+          clearAssessment();
+        }} />
     </label>
     {careCode && <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy}>
       <legend>{basinCandidate ? 'Назначение изделия для проверки строки 2 перечня' : 'Предмет ухода за ребёнком'}</legend>
@@ -329,24 +346,41 @@ export function LocalNormativeCheck({ code }: { code: string }) {
         </select>
       </label>
     </fieldset>}
-    {vehicleCode && <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy}>
-      <legend>Транспортное средство или запасная часть</legend>
-      <label>Товар по документации изготовителя
-        <select className="cc-input mt-1 block" value={vehicleKind} onChange={e => {setVehicleKind(e.target.value); clearAssessment();}}>
-          <option value="unknown">Не установлено</option><option value="m1_passenger">Легковой автомобиль категории M1</option>
-          <option value="replacement_wheel">Сменное колесо без шины</option><option value="other">Другой товар</option>
+    {vehicleCode && <fieldset className="grid min-w-0 gap-2 sm:grid-cols-2" disabled={busy}>
+      <legend>{seatCode ? 'Автомобильное сиденье' : 'Транспортное средство или запасная часть'}</legend>
+      <label className="min-w-0">Товар по документации изготовителя
+        <select className="cc-input mt-1 block" value={vehicleKind} onChange={e => {
+          setVehicleKind(e.target.value);
+          setVehicleContext('unknown');
+          clearAssessment();
+        }}>
+          <option value="unknown">Не установлено</option>
+          {seatCode ? <option value="vehicle_seat">Готовое сиденье автомобиля</option> : <>
+            <option value="m1_passenger">Легковой автомобиль категории M1</option>
+            <option value="replacement_wheel">Сменное колесо без шины</option>
+          </>}
+          <option value="other">{seatCode ? 'Часть сиденья или другой товар' : 'Другой товар'}</option>
         </select>
       </label>
-      <label>Условия поставки
-        <select className="cc-input mt-1 block" value={vehicleContext} onChange={e => {setVehicleContext(e.target.value); clearAssessment();}}>
-          <option value="unknown">Не установлены</option><option value="series">Серийный тип, обычный коммерческий ввоз</option>
-          <option value="single">Единичное ТС для собственных нужд физлица</option>
-          <option value="replacement">Новая отдельная запасная часть для эксплуатируемого автомобиля</option>
-          <option value="assembly">Компонент для сборки</option><option value="used_component">Бывший в употреблении компонент</option>
+      <label className="min-w-0">Условия поставки
+        <select className="cc-input mt-1 block" value={vehicleContext}
+          disabled={seatCode && vehicleKind !== 'vehicle_seat'}
+          onChange={e => {setVehicleContext(e.target.value); clearAssessment();}}>
+          <option value="unknown">Не установлены</option>
+          {!seatCode && <>
+            <option value="series">Серийный тип, обычный коммерческий ввоз</option>
+            <option value="single">Единичное ТС для собственных нужд физлица</option>
+          </>}
+          <option value="replacement">{seatCode ? 'Новое, для замены' : 'Новая отдельная запасная часть для эксплуатируемого автомобиля'}</option>
+          <option value="assembly">Компонент для сборки</option>
+          <option value="used_component">{seatCode ? 'Бывшее в употреблении или восстановленное' : 'Бывший в употреблении компонент'}</option>
           <option value="temporary">Временный ввоз</option><option value="special">Специальное назначение</option>
           <option value="other">Другой случай</option>
         </select>
       </label>
+      {seatCode && vehicleContext === 'replacement' && <p className="text-sm sm:col-span-2">
+        Отдельная запасная часть для автомобиля, который уже эксплуатируется.
+      </p>}
     </fieldset>}
     {furnitureCode && <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy}>
       <legend>Шкаф по документации изготовителя</legend>
@@ -501,26 +535,24 @@ export function LocalNormativeCheck({ code }: { code: string }) {
         </select>
       </label>}
     </fieldset>}
-    <details><summary className="cursor-pointer">Операция, страна и реквизиты для проверки</summary>
-      <label className="mt-2 block">Направление операции<select className="cc-input mt-1 block" value={direction} disabled={busy}
-        onChange={e => {setDirection(e.target.value); clearAssessment();}}>
-        <option value="unknown">Не указано</option><option value="import">Ввоз</option><option value="export">Вывоз</option>
-      </select></label>
-      <label className="mt-2 block">Дата операции<input className="cc-input mt-1 block" type="date" value={operationDate} disabled={busy}
-        onChange={e => {setOperationDate(e.target.value); clearAssessment();}} /></label>
+    {seatCode && operationFields}
+    <details>
+      <summary className="cursor-pointer">{seatCode ? 'Страна и реквизиты документа' : 'Операция, страна и реквизиты для проверки'}</summary>
+      {!seatCode && operationFields}
       <div className="mt-2 space-y-2">
         <label className="block">Страна происхождения
           <input className="cc-input mt-1 w-full" maxLength={100} value={country} disabled={busy} onChange={e => { setCountry(e.target.value); clearAssessment(); }} />
         </label>
         <label className="block">Вид документа
-          <select value={documentType} className="cc-input mt-1 block" disabled={busy} onChange={e => { setDocumentType(e.target.value); clearAssessment(); }}>
+          <select value={documentType} className="cc-input mt-1 block" disabled={busy} onChange={e => { setDocumentType(e.target.value); if (seatCode) setDocumentNumber(''); clearAssessment(); }}>
+            {seatCode && <option value="">Не указан</option>}
             <option value="СГР">Свидетельство о государственной регистрации</option>
             <option value="ДС">Декларация о соответствии</option>
             <option value="СС">Сертификат соответствия</option>
           </select>
         </label>
         <label className="block">Номер {documentType}, если известен
-          <input className="cc-input mt-1 w-full" maxLength={160} autoComplete="off" value={documentNumber} disabled={busy} onChange={e => { setDocumentNumber(e.target.value); clearAssessment(); }} />
+          <input className="cc-input mt-1 w-full" maxLength={160} autoComplete="off" value={documentNumber} disabled={busy || !documentType} onChange={e => { setDocumentNumber(e.target.value); clearAssessment(); }} />
         </label>
       </div>
     </details>
@@ -538,7 +570,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
         {block.rule_corpus?.curtain_review && <ReviewRoutes label="Документы для штор и тканей" review={block.rule_corpus.curtain_review} />}
         {block.rule_corpus?.dairy_review && <ReviewRoutes label="Документы для ввоза молочной продукции" review={block.rule_corpus.dairy_review} />}
         {block.rule_corpus?.fruit_review && <ReviewRoutes label="Фитосанитарные условия ввоза цитрусовых" review={block.rule_corpus.fruit_review} />}
-        {block.rule_corpus?.vehicle_review && <ReviewRoutes label="Условия для автомобиля и колеса" review={block.rule_corpus.vehicle_review} />}
+        {block.rule_corpus?.vehicle_review && <ReviewRoutes label={seatCode ? 'Условия для автомобильного сиденья' : 'Условия для автомобиля и колеса'} review={block.rule_corpus.vehicle_review} />}
         {block.rule_corpus?.furniture_review && <ReviewRoutes label="Условия для мебели" review={block.rule_corpus.furniture_review} />}
         {block.rule_corpus?.electrical_review && <ReviewRoutes label="Условия для электротехники" review={block.rule_corpus.electrical_review} />}
         {block.rule_corpus?.apparel_review && <section className="space-y-1" aria-label="Требования к изделию">
