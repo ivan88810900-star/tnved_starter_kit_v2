@@ -73,6 +73,36 @@ class CatalogCandidatesTests(unittest.TestCase):
         self.assertEqual(wrong, [])
         self.assertIn(prompt, PRODUCT_QUESTIONS)
 
+    def test_serving_utensils_count_as_complete_articles_in_the_same_set(self):
+        leaf = "прочие"
+        path = ["Группа 82", "Ложки, вилки:", "наборы кухонных или столовых приборов прочие:", leaf]
+        index = CatalogCandidateIndex([("8215209000", leaf, path)], _positive_label)
+        title = "Набор столовых приборов: "
+        material = "все приборы из алюминия, без покрытия"
+        for items, answer, fits in (
+            ("1 столовый нож и 1 шумовка", material, True),
+            ("2 столовых ножа и две лопаточки для тортов", material, True),
+            ("1 ложка и пять лопаток для торта", material, True),
+            ("1 ложка и 1 пара щипцов для сахара", material, True),
+            ("1 ложка и одни щипцы для сахара", material, True),
+            ("2 столовых ножа и 1 пара щипцов для сахара", material, False),
+            ("2 столовых ножа и щипцы для сахара", material, False),
+            ("2 столовых ножа и щипцы для сахара", "2 столовых ножа и 2 пары щипцов для сахара, " + material, True),
+            ("1 столовый нож и 1 пара щипцов для сахара", "1 столовый нож и 2 пары щипцов для сахара, " + material, False),
+            ("2 столовых ножа и пара щипцов для сахара", material, False),
+            ("1 столовый нож и .5 шумовки", material, False),
+            ("1 ложка и две лопатки для цемента", material, False),
+            ("1 столовый нож и пара щипцов для льда", material, False),
+            ("1 ложка и одни вилки", material, False),
+        ):
+            with self.subTest(items=items, answer=answer):
+                hits, _, question = find_candidates(None, title + items, answer, index)
+                self.assertEqual([row["code"] for row in hits], ["8215209000"] if fits else [])
+                if fits:
+                    self.assertIsNotNone(narrow_candidates(hits, [])[1])
+                else:
+                    self.assertIn(question, PRODUCT_QUESTIONS)
+
     def test_confirmed_set_keeps_its_composition_in_material_questions(self):
         index = CatalogCandidateIndex([], _positive_label)
         title = "Набор столовых приборов: 1 столовый нож и 1 половник"

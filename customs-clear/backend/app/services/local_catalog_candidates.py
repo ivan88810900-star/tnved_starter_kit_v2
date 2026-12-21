@@ -63,7 +63,7 @@ _PRECIOUS_PLATING = r"драгоценным металлом гальванич
 _8215_COMPOSITION = ("Подтвердите, какие приборы и в каком количестве поставляются одним набором. "
                      "Например: «один набор, 1 нож для масла и 1 нож для рыбы, все приборы из алюминия, без покрытия».")
 _MIXED_COMPOSITION = ("Подтвердите поставку одним набором. Укажите число столовых ножей и количество "
-                      "каждого другого вида приборов: ложек, вилок, половников, ножей для масла или рыбы. "
+                      "каждого другого вида приборов в одном наборе. Щипцы для сахара считайте как целый прибор. "
                       "Например: «один набор, 1 столовый нож и 1 половник, "
                       "из нержавеющей стали, без покрытия».")
 _MIXED_RATIO = ("Других приборов позиции 8215 в этом наборе меньше, чем столовых ножей позиции 8211. "
@@ -72,13 +72,22 @@ _MIXED_SET = re.compile(r"(?:(?:один |смешанный )?набор(?: с�
 _MIXED_COUNT = {"один": 1, "одна": 1, "два": 2, "две": 2, "три": 3, "четыре": 4,
                 "пять": 5, "шесть": 6, "семь": 7, "восемь": 8, "девять": 9, "десять": 10}
 _KNIFE_NOUN = r"нож(?:а|ей|и)?"
+_SKIMMER_NOUN = r"шумов(?:ка|ки|ок)"
+_CAKE_SERVER_NOUN = r"лопат(?:ка|ки|ок|очка|очки|очек) для торт(?:а|ов)"
+_SUGAR_TONGS_NOUN = r"щипц(?:ы|ов) для сахара"
 _MIXED_ARTICLES = (
     rf"(?P<table_knife>столов(?:ый|ых|ые) {_KNIFE_NOUN}|{_KNIFE_NOUN} столов(?:ый|ых|ые))|"
     rf"(?P<butter_knife>{_KNIFE_NOUN} для (?:сливочного )?масла)|(?P<fish_knife>{_KNIFE_NOUN} для рыбы)|"
-    r"(?P<ladle>половник(?:а|и|ов)?)|(?P<spoon>лож(?:ка|ки|ек))|(?P<fork>вил(?:ка|ки|ок))"
+    r"(?P<ladle>половник(?:а|и|ов)?)|(?P<spoon>лож(?:ка|ки|ек))|(?P<fork>вил(?:ка|ки|ок))|"
+    rf"(?P<skimmer>{_SKIMMER_NOUN})|(?P<cake_server>{_CAKE_SERVER_NOUN})|"
+    rf"(?P<sugar_tongs>(?:пар(?:а|ы)? щипцов для сахара|{_SUGAR_TONGS_NOUN}))"
 )
 _MIXED_QUANTITY = r"[1-9][0-9]{0,4}|" + "|".join(_MIXED_COUNT)
-_MIXED_ITEM = re.compile(r"(?:(?P<count>" + _MIXED_QUANTITY + r") )?(?:" + _MIXED_ARTICLES + r")\b")
+# Collective numerals describe whole sugar tongs. Keep them attached to
+# that noun so they cannot supply a count for a different article.
+_TONG_COUNTS = {"одни": 1, "двое": 2, "трое": 3, "четверо": 4}
+_MIXED_ITEM_COUNT = _MIXED_QUANTITY + "|(?:" + "|".join(_TONG_COUNTS) + rf")(?= {_SUGAR_TONGS_NOUN}\b)"
+_MIXED_ITEM = re.compile(r"(?:(?P<count>" + _MIXED_ITEM_COUNT + r") )?(?:" + _MIXED_ARTICLES + r")\b")
 _COUNTED_UNSPECIFIED_ARTICLE = re.compile(
     r"\b(?:" + _MIXED_QUANTITY + r") (?:неизвестн(?:ый|ых|ые) )?(?:прибор|предмет)(?:а|ов|ы)?\b"
 )
@@ -86,6 +95,15 @@ _MIXED_SUBJECT = re.compile(r"\b(?:" + _MIXED_ARTICLES + rf"|(?P<unspecified>{_K
 # Consume at most one separator at a known boundary. A comma directly before
 # a digit may begin a fractional count, so only spaced commas delimit such items.
 _MIXED_SEPARATOR = re.compile(r"\s*(?:[:;]|,(?!\d))\s*|\s+")
+
+
+def _set_item_count(item):
+    count = item["count"]
+    if not count:
+        return None
+    if count.isdecimal():
+        return int(count)
+    return _MIXED_COUNT.get(count) or _TONG_COUNTS.get(count)
 
 
 def _cutlery_article_kinds(text):
@@ -126,10 +144,9 @@ def _mixed_facts(text, *, answer):
                 remaining = ""
             break
         kind = match.lastgroup
-        qty = match["count"]
         if kind in items:
             return None
-        items[kind] = int(qty) if qty and qty.isdecimal() else _MIXED_COUNT.get(qty)
+        items[kind] = _set_item_count(match)
         remaining = remaining[match.end():]
         need_separator = True
     material, coating, supported = _cutlery_facts(remaining, answer=answer)
@@ -174,8 +191,7 @@ def _unresolved_set_material(text, *, answer):
         if item.lastgroup in metals or not metal:
             return None
         metals[item.lastgroup] = metal.lastgroup
-        count = item["count"]
-        counts[item.lastgroup] = int(count) if count and count.isdecimal() else _MIXED_COUNT.get(count)
+        counts[item.lastgroup] = _set_item_count(item)
     if len(set(metals.values())) > 1:
         # Counts must agree with the other field. Uncounted article-level
         # specifications identify components, but never establish composition.
