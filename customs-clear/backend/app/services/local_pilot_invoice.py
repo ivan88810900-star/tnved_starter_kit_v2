@@ -18,7 +18,7 @@ from fastapi import HTTPException
 from .tnved_recovery_store import TnvedRecoveryStore
 from .local_catalog_candidates import (exclude_unrelated_tyres, exclude_unrelated_cutlery_sets, exclude_unconfirmed_fixed_knives,
                                       _SINGLE_COATING, _SINGLE_MATERIAL, _KNIFE_MATERIAL, _KNIFE_BLADE, _MIXED_COMPOSITION, _MIXED_RATIO, _8215_COMPOSITION,
-                                      _CUTLERY_COATING, _CUTLERY_MATERIAL, _TYRE_QUESTIONS, _FOOD_PROCESS, _FOOD_PREPARATION, _FOOD_SUBJECT, _RUBBER_THREAD_QUESTION,
+                                      _CUTLERY_COATING, _CUTLERY_MATERIAL, _CUTLERY_BASE, _TYRE_QUESTIONS, _FOOD_PROCESS, _FOOD_PREPARATION, _FOOD_SUBJECT, _RUBBER_THREAD_QUESTION,
                                       _DAIRY_FORM, _DAIRY_COMPOSITION, _DAIRY_FAT, _DAIRY_SIZE, _TEXTILE_FORM, _TEXTILE_ROLL, _TEXTILE_COAT, _BEVERAGE_FORM, _JUICE_FACTS, _JUICE_NET_VALUE, _WINE_FACTS)
 
 
@@ -171,7 +171,7 @@ def _cotton_candidates(store: TnvedRecoveryStore, text: str) -> tuple[list[dict]
 
 PRODUCT_QUESTIONS = {_SINGLE_COATING, _SINGLE_MATERIAL, _CUTLERY_COATING, _CUTLERY_MATERIAL, *_TYRE_QUESTIONS,_RUBBER_THREAD_QUESTION, _BEVERAGE_FORM, _JUICE_FACTS, _JUICE_NET_VALUE, _WINE_FACTS, _TEXTILE_FORM, _TEXTILE_ROLL, _TEXTILE_COAT, _DAIRY_FORM, _DAIRY_COMPOSITION, _DAIRY_FAT, _DAIRY_SIZE, _FOOD_PROCESS, _FOOD_PREPARATION, _FOOD_SUBJECT, PRODUCT_KIND_QUESTION, BOOK_FORM_QUESTION, NOTEBOOK_FORM_QUESTION, COTTON_QUESTION, COTTON_SCOPE}
 _NOTEBOOK_NOUN = re.compile(r"\bтетрад(?:ь|и|ка|ки)\b")
-PRODUCT_QUESTIONS.update({_KNIFE_MATERIAL, _KNIFE_BLADE, _MIXED_COMPOSITION, _MIXED_RATIO, _8215_COMPOSITION})
+PRODUCT_QUESTIONS.update({_KNIFE_MATERIAL, _KNIFE_BLADE, _MIXED_COMPOSITION, _MIXED_RATIO, _8215_COMPOSITION, _CUTLERY_BASE})
 # In a phrase such as "обложка для школьной тетради", the noun names the
 # intended use of another item. A leading "для занятий" describes context
 # and does not govern the later "тетрадь".
