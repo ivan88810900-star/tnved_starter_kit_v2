@@ -57,7 +57,7 @@ function ettReference(result: PaymentQuoteResponse) {
   return result.sources?.find(source => source.component === 'ett_reference');
 }
 
-function referenceLabel(result: PaymentQuoteResponse) {
+function referenceLabel(result: PaymentQuoteResponse): React.ReactNode {
   const row = ettReference(result);
   if (!row) return 'Редакция ЕТТ в квитанции не указана';
   const duty = object(row.display) ? row.display : localDutyDisplay(String(row.original_duty_text), String(row.pdf_sha256));
@@ -66,13 +66,26 @@ function referenceLabel(result: PaymentQuoteResponse) {
   // Use the same source-bound rendering as the product card, retaining raw receipt data.
   const unit = String((object(row.display) ? row.display.unit : undefined) ?? row.original_supplementary_unit ?? '').trim();
   const quantity = unit && !/^[-–—]$/.test(unit) ? ' · доп. единица ' + unit : '';
-  return String(duty.text) + mark + quantity + ' · ' + String(row.source_revision) + ', стр. ' + String(row.page_number);
+  const revision = String(row.source_revision ?? '').trim();
+  const page = 'стр. ' + String(row.page_number);
+  const label = String(duty.text) + mark + quantity;
+  // Some editions are identified solely by the PDF digest. Keep it accessible
+  // without forcing both comparison columns to be 64 characters wide.
+  if (revision === row.pdf_sha256 && /^[a-f0-9]{64}$/i.test(revision)) {
+    return <>{label} · {page}
+      <details className="text-xs text-cargo-mid">
+        <summary className="cursor-pointer">Источник ставки</summary>
+        <span className="break-all">SHA-256 PDF · {revision}</span>
+      </details>
+    </>;
+  }
+  return [label, revision, page].filter(Boolean).join(' · ');
 }
 
 export function QuoteTariffReference({result}: {result: PaymentQuoteResponse}) {
   if (!ettReference(result)) return null;
   return <details className="mt-1 text-xs"><summary>Справочная ставка ЕТТ</summary>
-    <p>{referenceLabel(result)}</p><p>Применимость ставки требует проверки.</p></details>;
+    <div>{referenceLabel(result)}</div><p>Применимость ставки требует проверки.</p></details>;
 }
 
 function parseReceipt(value: unknown): Receipt {
@@ -99,10 +112,10 @@ function parseReceipt(value: unknown): Receipt {
 
 const number = (value: unknown) => typeof value==='number' ? value.toLocaleString('ru-RU',{maximumFractionDigits:12}) : '—';
 
-function facts(receipt: Receipt): Record<string,string> {
+function facts(receipt: Receipt): Record<string, React.ReactNode> {
   const x=receipt.inputs, f=x.formula, source=receipt.measure_source;
   const qty=f?.unit==='kg' ? x.net_weight_kg : x.extra_quantity;
-  const fields: Record<string,string> = {
+  const fields: Record<string, React.ReactNode> = {
     'Строка инвойса': receipt.invoice_line == null ? '—' : String(receipt.invoice_line),
     'Код ТН ВЭД': x.hs_code,
     'Таможенная стоимость': number(x.customs_value)+' '+(x.invoice_currency || 'RUB'),
@@ -110,7 +123,7 @@ function facts(receipt: Receipt): Record<string,string> {
     'Форма ставки': x.sugar_preview ? 'Свекловичный сахар · ставка за 1000 кг' : x.compare_motorhome_duty ? 'Сравнение двух сумм по ЕТТ для одного автодома' : kinds[f?.kind ?? 'percent'],
     'Ставка, %': number(f?.percent ?? x.duty_rate),
     'Сумма за единицу': f ? number(f.amount)+' '+f.currency+'/'+units[f.unit] : '—',
-    'Количество для ставки': f ? number(qty)+' '+units[f.unit] : '—',
+    'Количество для ставки': f ? number(qty)+' '+(f.unit === 'kg' ? 'кг нетто' : units[f.unit]) : '—',
     'Источник количества': source && Object.hasOwn(origins,source) ? origins[source] : 'В файле не указан',
   };
   if (x.sugar_preview) {
@@ -273,18 +286,18 @@ export function LocalQuoteComparison({context,current}: {context?: InvoiceQuoteC
     {archive&&<section aria-label="Квитанция для чтения" className="space-y-1 text-sm">
       <h4 className="font-medium">Квитанция для чтения · {archive.inputs.hs_code}</h4>
       <p>Сведения из файла. Привязка и результат для сравнения не подтверждены.</p>
-      {Object.entries(facts(archive)).map(([k,v])=><p key={k}>{k} · {v}</p>)}
+      {Object.entries(facts(archive)).map(([k,v])=><div key={k}>{k} · {v}</div>)}
       {archive.result.line_items.map(i=><p key={i.code}>{i.label} · {statuses[i.status]} · {money(valued(i))}</p>)}
       <p>Итого к уплате · {money(archive.result.total_payable_rub)}</p>
       {replayed && <div aria-label="Пересчёт на текущей редакции">
-        <p>Текущая справочная строка ЕТТ · {referenceLabel(replayed)}</p>
+        <div>Текущая справочная строка ЕТТ · {referenceLabel(replayed)}</div>
         {replayed.line_items.filter(i=>i.code==='duty').map(i=><p key={i.code}>Пошлина по введённым данным · {statuses[i.status]} · {money(valued(i))}</p>)}
         <p>Итого к уплате при пересчёте · {money(replayed.total_payable_rub)}</p>
       </div>}
     </section>}
     {(first||second)&&<div className="overflow-x-auto"><table className="w-full text-left text-sm">
       <thead><tr><th>Исходные данные</th><th>Вариант 1</th><th>Вариант 2</th></tr></thead>
-      <tbody>{[...new Set([...Object.keys(fa),...Object.keys(fb)])].map(k=><tr key={k}><th>{k}</th><td>{fa[k]??'—'}</td><td>{fb[k]??'—'}</td></tr>)}</tbody>
+      <tbody>{[...new Set([...Object.keys(fa),...Object.keys(fb)])].map(k=><tr key={k}><th className="pr-3 align-top">{k}</th><td className="pr-3 align-top">{fa[k]??'—'}</td><td className="align-top">{fb[k]??'—'}</td></tr>)}</tbody>
     </table></div>}
     {summary&&first&&second&&<section aria-label="Результаты сравнения" className="space-y-2">
       {first.invoice_line !== second.invoice_line && <p>Показаны отдельные товары. Суммы приведены по каждой строке.</p>}
