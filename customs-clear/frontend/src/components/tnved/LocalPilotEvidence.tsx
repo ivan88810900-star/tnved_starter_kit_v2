@@ -71,7 +71,15 @@ export function LocalPilotEvidence({ code, simplified, children, canCalculate }:
           <h3 className="font-semibold">Источник ставки</h3>
           <p>Запись в ЕТТ: {rate.original_duty_text}</p>
           {duty.note && <p>Сноска {duty.note} относится к ставке. Условия её применения не проверены.</p>}
-          <p>Редакция {rate.source_revision} · строка {rate.line_number} · {rate.legal_status}</p>
+          {rate.source_revision === rate.pdf_sha256 && /^[a-f0-9]{64}$/i.test(rate.source_revision)
+            ? <>
+              <p>Строка {rate.line_number} · {rate.legal_status}</p>
+              <details>
+                <summary className="cursor-pointer">Редакция · SHA-256 PDF</summary>
+                <code className="break-all">{rate.source_revision}</code>
+              </details>
+            </>
+            : <p className="break-words">Редакция {rate.source_revision} · строка {rate.line_number} · {rate.legal_status}</p>}
           <a className="underline" href={rate.source_url.split('#')[0] + '#page=' + rate.page_number} target="_blank" rel="noreferrer">PDF ЕЭК, стр. {rate.page_number}</a>
           {rate.display?.limitation && <p>{rate.display.limitation}</p>}
           {rate.source_notes?.map(note => <p key={note.label}>

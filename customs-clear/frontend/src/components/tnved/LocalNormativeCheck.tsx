@@ -39,14 +39,24 @@ const sourceDateLabels: Record<string, string> = {
 type Block = { rule_corpus?: RuleCorpus; hs_code: string; assessment: string; empty_message: string; notes: string[]; archive_acts: ArchiveAct[]; product_review?: { product_documents: { comparison?: string }; edition: { scope_limit?: string; scope?: {locator: string; source_url: string}; decisions: { number: number; label?: string; general_effective_date?: string | null; source_url: string }[]; limit: string }; questions: string[]; source_routes: { document_type: string; condition: string; locator: string; source_url: string }[] } };
 type Reply = { items: { normative_block: Block }[] };
 
-function ReviewRoutes({label, review}: {label: string; review: ProductRoutes}) {
+function RouteReferences({ route: r }: { route: ProductRoutes['routes'][number] }) {
+  return <>
+    {r.source_url.startsWith('https://') && <a className="underline" href={r.source_url} target="_blank" rel="noreferrer">{r.locator}</a>}
+    {r.amendment_url?.startsWith('https://') && <p><a className="underline" href={r.amendment_url} target="_blank" rel="noreferrer">{r.amendment_locator ?? 'Поправка к перечню мебели · решение № 191'}</a></p>}
+    {r.regulation_url?.startsWith('https://') && <p><a className="underline" href={r.regulation_url} target="_blank" rel="noreferrer">{r.regulation_locator}</a></p>}
+  </>;
+}
+
+function ReviewRoutes({label, review, compact = false}: {label: string; review: ProductRoutes; compact?: boolean}) {
   return <section className="space-y-1" aria-label={label}>
     {review.questions.map(q => <p key={q}>{q}</p>)}
     {review.routes.map(r => <div key={r.rule_id + r.locator}>
-      <strong>{r.label}</strong> · {r.condition}
-      {r.source_url.startsWith('https://') && <> · <a className="underline" href={r.source_url} target="_blank" rel="noreferrer">{r.locator}</a></>}
-      {r.amendment_url?.startsWith('https://') && <p><a className="underline" href={r.amendment_url} target="_blank" rel="noreferrer">{r.amendment_locator ?? 'Поправка к перечню мебели · решение № 191'}</a></p>}
-      {r.regulation_url?.startsWith('https://') && <p><a className="underline" href={r.regulation_url} target="_blank" rel="noreferrer">{r.regulation_locator}</a></p>}
+      <strong>{r.label}</strong>
+      {compact ? <details className="mt-1 space-y-1">
+        <summary className="cursor-pointer font-medium">Что сверить по документам и где найти основание</summary>
+        <p>{r.condition}</p>
+        <RouteReferences route={r} />
+      </details> : <> · {r.condition}{r.source_url.startsWith('https://') && ' · '}<RouteReferences route={r} /></>}
     </div>)}
     {review.sources?.filter(source => source.url.startsWith('https://') && !review.routes.some(r => r.source_url === source.url || r.regulation_url === source.url))
       .map(source => <p key={source.url}><a className="underline" href={source.url} target="_blank" rel="noreferrer">{source.label}</a></p>)}
@@ -198,12 +208,16 @@ export function LocalNormativeCheck({ code }: { code: string }) {
   }
 
   const operationFields = <>
-      <label className="mt-2 block">Направление операции<select className="cc-input mt-1 block" value={direction} disabled={busy}
-        onChange={e => {setDirection(e.target.value); clearAssessment();}}>
+    <label className="mt-2 block">Направление операции
+      <select className="cc-input mt-1 block" value={direction} disabled={busy}
+        onChange={e => { setDirection(e.target.value); clearAssessment(); }}>
         <option value="unknown">Не указано</option><option value="import">Ввоз</option><option value="export">Вывоз</option>
-      </select></label>
-      <label className="mt-2 block">Дата операции<input className="cc-input mt-1 block" type="date" value={operationDate} disabled={busy}
-        onChange={e => {setOperationDate(e.target.value); clearAssessment();}} /></label>
+      </select>
+    </label>
+    <label className="mt-2 block">Дата операции
+      <input className="cc-input mt-1 block" type="date" value={operationDate} disabled={busy}
+        onChange={e => { setOperationDate(e.target.value); clearAssessment(); }} />
+    </label>
   </>;
 
   return <div className="space-y-2">
@@ -544,7 +558,11 @@ export function LocalNormativeCheck({ code }: { code: string }) {
           <input className="cc-input mt-1 w-full" maxLength={100} value={country} disabled={busy} onChange={e => { setCountry(e.target.value); clearAssessment(); }} />
         </label>
         <label className="block">Вид документа
-          <select value={documentType} className="cc-input mt-1 block" disabled={busy} onChange={e => { setDocumentType(e.target.value); if (seatCode) setDocumentNumber(''); clearAssessment(); }}>
+          <select value={documentType} className="cc-input mt-1 block" disabled={busy} onChange={e => {
+              setDocumentType(e.target.value);
+              if (seatCode) setDocumentNumber('');
+              clearAssessment();
+            }}>
             {seatCode && <option value="">Не указан</option>}
             <option value="СГР">Свидетельство о государственной регистрации</option>
             <option value="ДС">Декларация о соответствии</option>
@@ -562,7 +580,9 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     <div role="status" className="space-y-1">
       {message && <p>{message}{needsLogin && <> <button type="button" className="underline" onClick={openLoginDialog}>Войти и проверить</button></>}</p>}
       {block && <>
-        <p className="font-medium">{block.empty_message}</p>
+        <p className="font-medium">{seatCode && block.rule_corpus?.vehicle_review?.status === 'CONDITIONAL_ROUTE'
+          ? 'Возможный документ по перечню. Применимость к поставке не подтверждена.'
+          : block.empty_message}</p>
         {block.rule_corpus?.child_hygiene_review && <ReviewRoutes label="Документы для детской ванночки или горшка" review={block.rule_corpus.child_hygiene_review} />}
         {block.rule_corpus?.child_care_review && <ReviewRoutes label="Основания для проверки детских сосок" review={block.rule_corpus.child_care_review} />}
         {block.rule_corpus?.toothbrush_review && <ReviewRoutes label="Документы для детской зубной щётки" review={block.rule_corpus.toothbrush_review} />}
@@ -570,7 +590,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
         {block.rule_corpus?.curtain_review && <ReviewRoutes label="Документы для штор и тканей" review={block.rule_corpus.curtain_review} />}
         {block.rule_corpus?.dairy_review && <ReviewRoutes label="Документы для ввоза молочной продукции" review={block.rule_corpus.dairy_review} />}
         {block.rule_corpus?.fruit_review && <ReviewRoutes label="Фитосанитарные условия ввоза цитрусовых" review={block.rule_corpus.fruit_review} />}
-        {block.rule_corpus?.vehicle_review && <ReviewRoutes label={seatCode ? 'Условия для автомобильного сиденья' : 'Условия для автомобиля и колеса'} review={block.rule_corpus.vehicle_review} />}
+        {block.rule_corpus?.vehicle_review && <ReviewRoutes label={seatCode ? 'Условия для автомобильного сиденья' : 'Условия для автомобиля и колеса'} review={block.rule_corpus.vehicle_review} compact={seatCode} />}
         {block.rule_corpus?.furniture_review && <ReviewRoutes label="Условия для мебели" review={block.rule_corpus.furniture_review} />}
         {block.rule_corpus?.electrical_review && <ReviewRoutes label="Условия для электротехники" review={block.rule_corpus.electrical_review} />}
         {block.rule_corpus?.apparel_review && <section className="space-y-1" aria-label="Требования к изделию">
