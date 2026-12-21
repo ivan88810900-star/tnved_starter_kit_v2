@@ -1008,11 +1008,13 @@ _SEAT_HEAD = re.compile(r"(?:(?:готовое|автомобильное) ){0,2
 _CAR_APPLICATION = re.compile(r"(?:автомобильное|для (?:легкового |грузового )?автомобиля|"
                               r"для автобуса|для моторного транспортного средства)\b")
 _SEAT_REPLACEMENT = re.compile(r"(?:для |на )замен[ыу] (?:при ремонте|при техническом обслуживании|"
-                               r"штатного сиденья(?: при ремонте)?)|для ремонта автомобиля")
+                               r"штатного сиденья(?: при ремонте)?)|для ремонта автомобиля|"
+                               r"запасная часть для замены сиденья, не для промышленной сборки")
 _SEAT_ASSEMBLY = re.compile(r"для промышленной сборки моторных транспортных средств "
-                            r"(?:товарных )?позиций 8701\s*[–—-]\s*8705,? их узлов и агрегатов")
+                            r"(?:(?:товарных )?позиций 8701\s*[–—-]\s*8705,? их узлов и агрегатов|"
+                            r"товарной позиции 870[1-5])")
 _LINOLEUM = re.compile(r"(?:натуральный )?линолеум(?: натуральный)?(?: (?:для пола|в рулон(?:е|ах)))?")
-_FLOOR_HEAD = re.compile(r"(?:напольное покрытие|покрытие для пола)\b")
+_FLOOR_HEAD = re.compile(r"(?:прочее )?(?:напольное покрытие|покрытие для пола)\b")
 _LINOLEUM_HEAD = re.compile(r"(?:натуральный )?линолеум\b")
 
 
@@ -1040,18 +1042,49 @@ def _vehicle_seat_facts(text, *, description):
     return None
 
 
+_FLOOR_BACKING = ("Уточните для покрытия на текстильной основе вид изделия и материал основы по документам. "
+                  "Для покрытия, отличного от линолеума, важно, получен ли войлок основы иглопробивным способом.")
+_FLOOR_ARTICLE = ("Уточните собственный вид изделия и его характеристики. Упоминание линолеума как назначения "
+                  "товара само по себе не подтверждает, что перед нами напольное покрытие.")
+_FELT_BACKING = re.compile(r"(?:с основой из|основа из|на основе из) войлока,? полученного иглопробивным способом")
+_OTHER_BACKING = re.compile(r"(?:с тканой основой из джута|на тканой джутовой основе|не из иглопробивного войлока)")
+_FLOOR_MACHINERY = re.compile(r"(?:машин[аы]|стан(?:ок|ки)|аппарат|оборудование|линия)\b")
+
+
 def _flooring_facts(text):
     head = _FLOOR_HEAD.match(text)
+    other = bool(head and head[0].startswith("прочее "))
     body = text[head.end():].strip(" ,;:") if head else text
+    textile = body.startswith("на текстильной основе")
+    if textile:
+        body = body.removeprefix("на текстильной основе").strip(" ,;:")
+    if body.startswith("не линолеум"):
+        other = True
+        body = body.removeprefix("не линолеум").strip(" ,;:")
     if not body:
-        return "unknown"
-    return "linoleum" if _LINOLEUM.fullmatch(body) else "other"
+        kind = None
+    elif _LINOLEUM.fullmatch(body):
+        kind = "linoleum"
+    elif _FELT_BACKING.fullmatch(body):
+        kind = "needle_felt"
+    elif _OTHER_BACKING.fullmatch(body):
+        kind = "other_backing"
+    else:
+        return None
+    return textile, other, kind
+
+
+def _foreign_floor_article(title):
+    return ("линолеум" in title and not (_FLOOR_HEAD.match(title) or _LINOLEUM_HEAD.match(title)
+            or _FLOOR_MACHINERY.match(title)))
 
 
 def exclude_unconfirmed_seat_floor(rows, description):
-    direct_code = re.sub(r"\s+", "", description)
-    return [row for row in rows if not row["code"].startswith(("590410", "940120"))
-            or row["code"] == direct_code or row.get("seat_floor_confirmed")]
+    title = _normalize_title(description)
+    direct_code = re.sub(r"\s+", "", title)
+    return [row for row in rows if row["code"] == direct_code or row.get("seat_floor_confirmed")
+            or (not row["code"].startswith(("5904", "940120"))
+                and (row["code"] != "8451801000" or _FLOOR_MACHINERY.match(title)))]
 
 
 class CatalogCandidateIndex:
@@ -1128,7 +1161,7 @@ class CatalogCandidateIndex:
         self.vehicle_seats = [r for r in self.rows if r["code"].startswith("940120")
                               and len(r["path"]) >= 3
                               and _normalize_title(r["path"][-2]) == "сиденья типа используемых в моторных транспортных средствах"]
-        self.linoleum = [r for r in self.rows if r["code"].startswith("5904") and _normalize_title(r["label"]) == "линолеум"]
+        self.floor_coverings = [r for r in self.rows if r["code"].startswith("5904")]
         self.fixed_knives = [r for r in self.rows if _fixed_knife_path(r)]
         self.thread_paths = [r for r in self.rows if r["code"].startswith(("4007", "4008", "5604"))]
         self.textile_paths = {
@@ -1179,7 +1212,7 @@ class CatalogCandidateIndex:
         if rubber_source:
             index.note_sources[_RUBBER_THREAD_QUESTION] = (rubber_source["url"] + "#page=2",
                                                           "Группа 40 · примечание 7, стр. 2")
-        for series, questions in ((index.vehicle_seats, (_SEAT_SUBJECT, _SEAT_SUPPLY)), (index.linoleum, (_FLOOR_KIND,))):
+        for series, questions in ((index.vehicle_seats, (_SEAT_SUBJECT, _SEAT_SUPPLY)), (index.floor_coverings, (_FLOOR_KIND, _FLOOR_BACKING))):
             if series and (source := index.sources.get(series[0]["code"])):
                 reference = (source["url"] + f"#page={source['page']}", f"Группа {series[0]['code'][:2]} · стр. {source['page']}")
                 index.note_sources.update(dict.fromkeys(questions, reference))
@@ -1252,15 +1285,35 @@ class CatalogCandidateIndex:
                      if assembly else _normalize_title(r["label"]) == "прочие")]
             question = _SEAT_SUPPLY
         elif _FLOOR_HEAD.match(title) or _LINOLEUM_HEAD.match(title):
-            original_floor, answer_floor = _flooring_facts(title), _flooring_facts(answer)
-            if original_floor == "other" and not _LINOLEUM_HEAD.match(title) and "линолеум" not in title:
-                return None
-            if original_floor == "unknown" and answer_floor == "other" and "линолеум" not in answer:
-                return None
-            facts = {original_floor, answer_floor}
-            if "other" in facts or "linoleum" not in facts:
+            source, detail = _flooring_facts(title), _flooring_facts(answer)
+            if source is None or detail is None:
+                # Preserve search on other clearly named materials, but reject
+                # queries that contradict the title or state no usable facts.
+                other_material = re.compile(r"(?:из )?(?:пвх|поливинилхлорида|пробки|дерева)\b")
+                body = _FLOOR_HEAD.sub("", title, count=1).strip(" ,;:")
+                if ((other_material.fullmatch(body) and not answer)
+                        or (source == (False, False, None) and other_material.fullmatch(answer))):
+                    return None
                 return [], _FLOOR_KIND
-            rows, question = self.linoleum, _FLOOR_KIND
+            textile, other = source[0] or detail[0], source[1] or detail[1]
+            kinds = {kind for _, _, kind in (source, detail) if kind}
+            if kinds == {"linoleum"} and not other:
+                rows = [r for r in self.floor_coverings if _normalize_title(r["label"]) == "линолеум"]
+                question = _FLOOR_KIND
+            elif textile and other and len(kinds) == 1 and "linoleum" not in kinds:
+                nearby = [r for r in self.floor_coverings if _normalize_title(r["path"][-2]) == "прочие"]
+                needle = kinds == {"needle_felt"}
+                rows = [r for r in nearby if ("иглопробивным способом" in r["label"] if needle else r["label"] == "прочие")]
+                question = _FLOOR_BACKING
+            else:
+                return [], _FLOOR_BACKING if textile else _FLOOR_KIND
+        elif _foreign_floor_article(title) and ("линолеум" in answer or _FLOOR_HEAD.match(answer)
+                                                 or "текстильной основе" in answer):
+            return [], _FLOOR_ARTICLE
+        elif "линолеум" in answer and not _FLOOR_MACHINERY.match(title):
+            # Never let the application of an adhesive, tool or wall covering
+            # become the subject of the invoice line.
+            return [], _FLOOR_ARTICLE
         else:
             return None
         if len(rows) != 1 or (self.sources and question not in self.note_sources):
