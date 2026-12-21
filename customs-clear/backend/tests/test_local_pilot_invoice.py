@@ -385,6 +385,65 @@ class LocalInvoiceTests(unittest.TestCase):
         self.assertEqual([r[3] for r in rows], expected)
         self.assertEqual([r[:3] for r in rows], [(r["description"], 12, "комплект") for r in draft["lines"]])
 
+    def test_sugar_tong_pairs_require_count_and_reconfirmation_even_for_the_same_code(self):
+        from app.services.local_catalog_candidates import CatalogCandidateIndex
+        from app.services.local_pilot_invoice import _positive_label
+
+        code = "8215209000"
+        leaf = row(code, "coded", ["Ложки, вилки, половники, щипцы для сахара:",
+                                   "наборы кухонных или столовых приборов прочие:", "прочие"])
+        index = CatalogCandidateIndex([(code, leaf["label"], leaf["path"])], _positive_label)
+        self.enterContext(patch.object(SmallCatalog, "rows", [leaf]))
+        self.enterContext(patch.object(SmallCatalog, "navigation_enabled", True, create=True))
+        self.enterContext(patch("app.api.local_pilot_invoice.TnvedRecoveryStore", SmallCatalog))
+        self.enterContext(patch.object(CatalogCandidateIndex, "open", return_value=index))
+        login_declarant(self.client)
+        title = "Набор столовых приборов: 2 столовых ножа и щипцы для сахара"
+        draft = self.client.post(self.base, json={"description": title}).json()
+        url = self.base + "/" + draft["draft_id"]
+        line = url + "/lines/1"
+        finish = "все приборы из алюминия, без покрытия"
+
+        def check(detail):
+            result = self.client.post(line + "/candidates", json={"clarification": detail})
+            result.raise_for_status()
+            return result.json()
+
+        for detail in (finish, "2 столовых ножа и 1 пара щипцов для сахара, " + finish):
+            pending = check(detail)
+            self.assertFalse(pending["candidates"])
+            self.assertRegex(pending["product_question"].lower(),
+                             "количеств|число" if detail == finish else "примечания 3")
+            forced = {"code": code, "clarification": detail}
+            self.assertEqual(self.client.put(line + "/choice", json=forced).status_code, 422)
+            self.assertEqual(self.client.get(line + "/handoff", params={"code": code}).status_code, 409)
+
+        def choice(n):
+            detail = f"2 столовых ножа и {n} пары щипцов для сахара, " + finish
+            result = check(detail)
+            self.assertEqual([(c["code"], c["selectable"]) for c in result["candidates"]], [(code, False)])
+            return {"code": code, "clarification": detail, "answers": [result["question"]["options"][0]["value"]]}
+
+        first = choice(2)
+        self.client.put(line + "/choice", json=first).raise_for_status()
+        quote = {"inputs": {"hs_code": code, "customs_value": 10000}, "measure_source": "unused"}
+        proof = self.client.post(line + "/quote-binding", json=quote).json()["proof"]
+        replay = {**quote, "proof": proof}
+        second = choice(3)
+        # The tariff path and rate are unchanged, but the evidence for this line changed.
+        stale = {**second, "answers": first["answers"]}
+        self.assertEqual(self.client.put(line + "/choice", json=stale).status_code, 422)
+        self.assertEqual(self.client.post(line + "/quote-binding", json=replay).status_code, 200)
+        self.client.put(line + "/choice", json=second).raise_for_status()
+        self.assertEqual(self.client.post(line + "/quote-binding", json=replay).status_code, 409)
+        self.assertNotEqual(self.client.post(line + "/quote-binding", json=quote).json()["proof"], proof)
+        current = self.client.get(url).json()["lines"][0]
+        self.assertEqual((current["selected_code"], current["clarification"]), (code, second["clarification"]))
+        exported = load_workbook(io.BytesIO(self.client.get(url + "/export.xlsx").content), read_only=True)
+        self.addCleanup(exported.close)
+        _, record = exported.active.values
+        self.assertEqual(record[3:6], (code, second["clarification"], "Выбран"))
+
     def test_aluminium_set_change_requires_new_path_and_retires_first_quote(self):
         from app.services.local_catalog_candidates import CatalogCandidateIndex
         from app.services.local_pilot_invoice import _positive_label
