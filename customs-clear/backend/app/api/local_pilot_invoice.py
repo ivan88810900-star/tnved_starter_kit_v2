@@ -149,7 +149,7 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
                     if not single or not any(row["code"] == code for row in single[0]):
                         return {**item, "selected_code": None, "edition_review": {
                             "kind": "single_article", "previous_code": code, "previous_source": source,
-                            "reason": "Уточните вид прибора, материал и покрытие."}}
+                            "reason": "Проверьте вид прибора, форму поставки, материал и покрытие."}}
             return item
         return {**item, "selected_code": None, "edition_review": {
             "previous_code": code, "previous_source": source,
@@ -240,7 +240,7 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
             if pending:
                 row[5] = {
                     "mixed_composition": "Уточните состав набора и выберите код заново",
-                    "single_article": "Уточните вид прибора, материал и покрытие и выберите код заново",
+                    "single_article": "Проверьте вид, форму поставки, материал и покрытие. Выберите код заново",
                 }.get(pending.get("kind"), "Требуется повторный выбор в текущей редакции")
             if with_purpose:
                 purpose = item.get("intended_use") or {}

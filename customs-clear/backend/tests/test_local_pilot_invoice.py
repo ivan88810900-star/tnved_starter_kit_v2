@@ -586,20 +586,22 @@ class LocalInvoiceTests(unittest.TestCase):
         app.include_router(pilot_invoice_router(Path("unused"), lambda: None, scratch, drafts=drafts))
         client = self.enterContext(TestClient(app))
         login_declarant(client)
-        alias, detail = "Шумовки", "из алюминия, без покрытия"
+        alias, metal = "Шумовки", "из алюминия, без покрытия"
+        detail = "отдельные приборы " + metal
         source = {"path": leaf["path"], "page": 10, "url": "https://eec.eaeunion.org/test.pdf", "sha256": "a" * 64}
-        titles = (alias, "Шумовка", "8215 99 900 0", alias)
+        titles = (alias, "Шумовка", "8215 99 900 0", alias, alias, alias)
         draft = drafts.create("declarant", [
             {"line": n, "description": title, "unit": "шт", "quantity": 8}
             for n, title in enumerate(titles, 1)
         ])["draft_id"]
-        for n, text in enumerate(("", detail, "", "из нержавеющей стали, без покрытия"), 1):
+        history = ("", metal, "", "отдельные приборы из нержавеющей стали, без покрытия", metal, detail)
+        for n, text in enumerate(history, 1):
             drafts.choose("declarant", draft, n, code, text, source=source)
         before = drafts.read("declarant", draft)
         url = self.base + "/" + draft
         line = url + "/lines/1"
         active = client.get(url).json()["lines"]
-        self.assertEqual([r["selected_code"] for r in active], [None, code, code, None])
+        self.assertEqual([r["selected_code"] for r in active], [None, code, code, None, None, code])
         self.assertEqual(active[0]["edition_review"]["previous_source"], source)
         self.assertIn("материал", active[0]["edition_review"]["reason"])
         quote = {"inputs": {"hs_code": code, "customs_value": 10000}, "measure_source": "unused"}
@@ -609,10 +611,12 @@ class LocalInvoiceTests(unittest.TestCase):
         result = load_workbook(io.BytesIO(client.get(url + "/export.xlsx").content), read_only=True)
         self.addCleanup(result.close)
         header, *rows = result.active.values
-        self.assertEqual([r[3] for r in rows], [None, code, code, None])
+        self.assertEqual([r[3] for r in rows], [None, code, code, None, None, code])
         self.assertEqual(rows[0][header.index("Предыдущий код")], code)
         self.assertIn("материал", rows[0][5])
         self.assertEqual(drafts.read("declarant", draft), before)
+        missing_supply = {"code": code, "clarification": metal}
+        self.assertEqual(client.put(line + "/choice", json=missing_supply).status_code, 422)
         amended = {"code": code, "clarification": detail}
         offer = client.post(line + "/candidates", json=amended).json()
         self.assertFalse(offer["candidates"][0]["selectable"])
