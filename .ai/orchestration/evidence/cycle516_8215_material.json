@@ -1,0 +1,761 @@
+{
+  "cycle": 516,
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "start": "2026-12-21T08:42:06.000Z",
+  "check_in": "2026-12-21T08:42:06.831Z",
+  "trigger_subtype": "UNKNOWN",
+  "lease_generation": 516,
+  "lease_acquire": {
+    "action": "acquire",
+    "commit_sha": "25de9159510a92fae28b061dd5e090453ca33d25",
+    "content_sha": "011587e91d168181b871e4a93a3dc9143234e62a",
+    "readback": true,
+    "generation": 516,
+    "state": "active",
+    "updated": "2026-12-21T08:43:59.508269Z",
+    "expiry": "2026-12-21T09:38:59.508269Z"
+  },
+  "lease_renew": {
+    "action": "renew",
+    "commit_sha": "bbc9562d98920b19a9472f6c997b755aedeb1232",
+    "content_sha": "1feea6c7dd0d99db83bdb6755a3b578d4324b506",
+    "readback": true,
+    "generation": 516,
+    "state": "active",
+    "updated": "2026-12-21T09:44:33.489985Z",
+    "expiry": "2026-12-21T10:39:33.489985Z"
+  },
+  "lease_timing": {
+    "receipt_created": "2026-12-21T09:44:05Z",
+    "forecast_created": "2026-12-21T09:20:23Z",
+    "renewal_commit_time": "2026-12-21T09:44:44Z",
+    "note": "The pre-publication check passed. GitHub timestamped the issue receipt after the initial TTL. Same holder, unchanged lease blob and generation verified, then renewed with the trusted CAS helper before further writes. No product changes during the gap."
+  },
+  "prior_receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7905812973",
+  "receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7908024164",
+  "prior_checkpoint_sha": "2385f030d91432c07b76816cfb8ab61a92439c5a",
+  "prior_completed": 515,
+  "base": "af1b7d50528c4363d51d796dfe48095fa201f0c8",
+  "refs_before": {
+    "agent/local-catalog-payments-v1": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+    "agent/orchestration-state": "098d5ba9b455f3b8aa14fc43da5d9580fdf78b9d",
+    "main": "eeef5028d45ea14af09e0afb01f600bca5602316"
+  },
+  "refs": {
+    "agent/local-catalog-payments-v1": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+    "agent/orchestration-state": "bbc9562d98920b19a9472f6c997b755aedeb1232",
+    "main": "eeef5028d45ea14af09e0afb01f600bca5602316"
+  },
+  "branch": "agent/local-catalog-payments-v1",
+  "product": "78e7dd85fcf3e093aeb77f01cb0d950a87e7e671",
+  "tree": "e70d4d7b3b13e7505213a848f40a4fdd406d5367",
+  "integrated_commits": [
+    "6960f9bc71f32e56501884fa7ad629615c4acef3",
+    "afc639bf4ccd1bd7eeb5952388354e70ba1f5959",
+    "61be3d973ba10da534d6c98a1883bb07647ebad8",
+    "a32e904c2feb26952292e9ed6b78feeae84ffe02",
+    "78e7dd85fcf3e093aeb77f01cb0d950a87e7e671"
+  ],
+  "frontend_tree": "e31325d15a1bbf06c02b9f174f061110eb1c634b",
+  "js": "85eed1e0f365e9a1056c7474e4389286ce50354da62a6968eb886b2cb735cf3e",
+  "evidence_dir": "evidence/2026-12-21-parallel/r516",
+  "manifest": {
+    "files": 377,
+    "manifest": "f6ec65fba4813c2777bc767b0b7ab981a3415c80de38f4ad5a7bf5efbb1a64e2",
+    "report": "f9b58901911bb47af13101bd0668852aa7670b0e2aa9b4a16627c36e7c8749e4",
+    "head": "78e7dd85fcf3e093aeb77f01cb0d950a87e7e671",
+    "tree": "e70d4d7b3b13e7505213a848f40a4fdd406d5367",
+    "bundle": "44836f80e92c80ea5049653d31466c22a9b7ae9551f65b116d6a59c7e038abe9",
+    "verified": true
+  },
+  "inputs": {
+    "evidence/2026-11-19-integration/r466/data/catalog.sqlite": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+    "local-data/fidelity-sources/current/chapter-82.pdf": "7fb742d0c4368b9b20785b8904b4ec98eee4fbb20ec3745de0e3e1aa6672ad15",
+    "evidence/2026-12-09-parallel/r500/ett/extension93/candidate/data/82-0001-0086.sqlite": "1014ed549e4e7a0b8fc171633420d7ef82d5fe9de96f0dae0af25ac2eb2e9043",
+    "evidence/2026-12-09-parallel/r500/ett/extension93/candidate/data/82-0087-0105.sqlite": "9254beadf1d49bb44a236f48932955dbd3cf472e176fdeec0fc1943ccb1d9c2c",
+    "local-data/fidelity-sources/current/chapter-72.pdf": "6581d927c6fe0e0cfae11b7411885da7aec9e73f3be28186a170f88b624f05f4",
+    "evidence/2026-11-19-integration/r466/data/public-acts.sqlite": "ab07580148d450356a8615a5a5964dc2311727d2c2c54a254c86481b5f807b78"
+  },
+  "staging96": {
+    "archive": "evidence/2026-12-01-parallel/r492/ett/staging96/Tariff-ETT-staging-96-chapters.zip",
+    "sha256": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+    "codes": 13294,
+    "parts": 207,
+    "syntax_status": {
+      "PARSED": 10365,
+      "AMBIGUOUS": 2929
+    },
+    "admitted": 0,
+    "sql": "evidence/2026-12-01-parallel/r492/minimal-target-read-96.sql",
+    "sql_sha256": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def",
+    "executed_on_postgresql": false,
+    "chapters": 96,
+    "change": 0
+  },
+  "profile_manifest_sha256": "6aea69429396a3f764993dd9c825fe869bff7bccc909abf9de33d91e5d82d411",
+  "ownership": "f3c8a80b4d0ef39e6dd10b049259353f1187943d",
+  "task_board": "1d83ddadbffec8ba60089a2ebc9ce90765ba1e85",
+  "conflicts": [],
+  "trusted_helper_sha256": "d9be08d1580e3b3e0e9718ed61369f792798506c18110e6c398ff510f0719b68",
+  "local_bundle": {
+    "base": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+    "head": "78e7dd85fcf3e093aeb77f01cb0d950a87e7e671",
+    "tree": "e70d4d7b3b13e7505213a848f40a4fdd406d5367",
+    "name": "Tariff-78e7dd85-from-1f9aa46c.bundle",
+    "sha256": "44836f80e92c80ea5049653d31466c22a9b7ae9551f65b116d6a59c7e038abe9",
+    "size": 58250,
+    "matched_files": 6,
+    "commits": 10
+  },
+  "assets": {
+    "index.html": "8ee9f407ce71ff81fd2a2c8a889aa7d46601a82d98890f473ae9a6a941789b38",
+    "assets/index-DbwkizVP.js": "85eed1e0f365e9a1056c7474e4389286ce50354da62a6968eb886b2cb735cf3e",
+    "assets/index-Bz8ER0wb.css": "36fa18249133672a500f53f4b47ecee2991257458d7ab9486771288519961c3d"
+  },
+  "output_sha256": {
+    "REPORT_RU.md": "f9b58901911bb47af13101bd0668852aa7670b0e2aa9b4a16627c36e7c8749e4",
+    "app/final/adjacent.json": "b3b52d3d96341bf4280f38c90cf6109a1e04838e27c3041fc041609936fb4a1f",
+    "app/final/boundary/commands.json": "f8f47cfb3227ac1b3a6b91c12cd261dd99228eab7457776e566904d4db9b0212",
+    "app/final/boundary/ntm.json": "3003de2066d79f0b63c30b0b9055df9a24a403248ef2c0c5deaf07632a7247a1",
+    "app/final/bundle.json": "59311f434e70270068b1452690d22056a138681913342430dd42802d6ca077da",
+    "app/final/cases.xlsx": "922fb95af0865bed7020ed59f60b9a9b8fdc633eb7a3dfaa2b8bd1a24b5ea62d",
+    "app/final/check-adjacent.json": "52ed28fed3fde61d7bea64a64c50947890c9580382b535ae5620ee1e6eaa3be1",
+    "app/final/check-bundle.json": "17fc1f6ac649040bdf222caef4300b0720eaa54e31ce1c5e287dd9c6ed7a5418",
+    "app/final/check-changed.json": "41e7931cc2a9a3b06ea11c75c1568efb557368f59c045631898e21f8985e662b",
+    "app/final/check-throughput.json": "261c35b91a38a776b9c815d55b33cd3c1c2ba9e21eeff0b4196d7b95d49cbd90",
+    "app/final/confirmed/changed.json": "2edde2e61e280027f81ce5439c59b1f11662d9cef52db8d40e5d9118aa617d58",
+    "app/final/confirmed/changed.xlsx": "e8ff69e83e8beb9402f7276b6a625451c1b4acb9ca85c677bbc695238bc881d9",
+    "app/final/confirmed/commands.json": "57160e6e82db7ebfe35a80fa1011b2c3426790e71652568080674aa68aa902b7",
+    "app/final/confirmed/comparison.json": "4df1cbaafcf145e199c1cf160b9c7646733403f33dd1102327f799bd7404032f",
+    "app/final/confirmed/payments.json": "85506c32fa4669c98cfc280199ac680a0bd17447a4e655acbf127b50a2f25687",
+    "app/final/confirmed/result.xlsx": "a7fb8de84c04f04fb52dd9917eac29fe22bc8cd6af7f2e6ee38b7ab443e8a542",
+    "app/final/confirmed/results.json": "46ed3cfd47de630fb14cead4c635dde803cb3aa1ebe8d1e30ea091f2676f6569",
+    "app/final/confirmed/unknown.json": "2dfbb41208781c57db1b8185c369735aef162c646c744cd1044b7f724b1681e5",
+    "app/final/tests.log": "95ec8f640defe47cf23ff926954e688fcb3f41daf6beb04326fc75171646eedd",
+    "app/final/throughput.json": "ce3809a8306c941d7a1fbae5ed33c1738957f83fd50ac02d123bd5bff80a5576",
+    "app/final/upgrade/commands.json": "9afdb20534ba5752c7a874329a3fd8344e081d724805b8d1e7f88b360dd255fd",
+    "app/final/upgrade/initial/active.xlsx": "bdfe2be3964034030a17e20243ca87d6309f6325606115c6efc8ad89b84432e5",
+    "app/final/upgrade/initial/observed.json": "c17eee126455b73578b54bc1d66ce780b3d399e38cf6bae5be247c4297a68d5c",
+    "app/final/upgrade/proof.json": "67702277fd342043815f4b95b8434786cd0419fabad65f470056cf015368017d",
+    "app/final/upgrade/reopen/active.xlsx": "6acc97d7babb728c09b72f8f223a0f6fd494f77299975e8c8980b9a9447a84cd",
+    "app/final/upgrade/reopen/awaiting.xlsx": "5b8b303cd10899c90621448a9e552db4dd3cc567eef5a7231f6a77133b48b6ed",
+    "app/final/upgrade/reopen/observed.json": "5c01561ad74abbe92b8edc3702e40c4523e53327c2a946778d1642ad1adbfab4",
+    "app/probe/records.json": "92007de6bef5dfe7708fff1659554aa1108bc2983e8d5649dcf9ba84c25ad1f0",
+    "check.py": "5a7a5f73dc824f5b28e85b09803abf01178bdef4d7cb02d9fe70cd89f4cffccc",
+    "cycle516_forecast_ru.md": "708eeb9bd861939166779339666a7862e0adae7fe636de9d47b724312c453852",
+    "ett/commands.json": "290bd57a8921e17e8043f967aeff3b245f3b00538763ab994d026617af604017",
+    "ett/source.json": "0274eb0a39fd065954a12606b1f3104c215ce119b700a27a8dbab7d5ea8ee420",
+    "invoice/commands.json": "6e8e4d116823a4440d19e7b64bf09f61312434a76a9fc6f2c4aa3144fe85c72f",
+    "invoice/commands3.json": "1bc28d54b8b59812d392615bf06fe27df8ada2af11d4855759c962eeb7962901",
+    "invoice/commands4.json": "732507b7926909fdd41a5b8111b29f118c3662f1ea291b51947785a596c73f4f",
+    "invoice/tests.log": "a654112d5e88c3e3ecb4e9791f91d3434539bf47aea2345461376abcbe0e704c",
+    "review/commands2.json": "d2fa4c4f65aea961b3ce5a939cd0eafa781e1888bd43403a3dc2254b794335c7",
+    "review/ntm.json": "b8e57fb94fd89111b07bd3587afbc9d6b52f98a8436fe74eb0fe022e47b672d3",
+    "review/recheck/CHECK_RU.md": "445e20988f6e7ae07dd9fcb61954c0b38299a0cb7a0317e099f3112eaf20bc15",
+    "review/recheck/commands.json": "563b2e178ff7d41ca8831bd4a7e8ef0fc47b11af95e54407df4d04918ed15a5d",
+    "review/recheck/final.json": "b8e6bad5f10a713768664114edff80b73cd069a42ef7ed0d7efe592b86de47d8",
+    "review/recheck/history.json": "a55425cfc5e897fc5c53c003f3ba1804a45187c4c955916972e5b89ec13bd045",
+    "review/recheck/questions.json": "1f6250bb98de40b5a16b8e3d0d6210117d768cb4c5bfaafbfb4444bbf85beaa7",
+    "review/recheck/scope-final.json": "ad3815b217707accf115da8a2dfa4be91a4ab8d6e9169bffd80de29285ecd94f"
+  },
+  "commands": [
+    {
+      "log": "app/candidate/check-adjacent.json",
+      "exit_code": 0,
+      "seconds": 4.029,
+      "started_at": "2026-12-21T09:09:43.094849+00:00",
+      "ended_at": "2026-12-21T09:09:47.123912+00:00"
+    },
+    {
+      "log": "app/candidate/check-bundle.json",
+      "exit_code": 0,
+      "seconds": 1.822,
+      "started_at": "2026-12-21T09:09:47.208122+00:00",
+      "ended_at": "2026-12-21T09:09:49.029929+00:00"
+    },
+    {
+      "log": "app/candidate/check-changed.json",
+      "exit_code": 0,
+      "seconds": 0.217,
+      "started_at": "2026-12-21T09:10:03.286111+00:00",
+      "ended_at": "2026-12-21T09:10:03.503093+00:00"
+    },
+    {
+      "log": "app/candidate/check-confirmed.json",
+      "exit_code": 0,
+      "seconds": 23.323,
+      "started_at": "2026-12-21T09:09:39.630681+00:00",
+      "ended_at": "2026-12-21T09:10:02.953836+00:00"
+    },
+    {
+      "log": "app/candidate/check-export.json",
+      "exit_code": 0,
+      "seconds": 0.228,
+      "started_at": "2026-12-21T09:10:03.000044+00:00",
+      "ended_at": "2026-12-21T09:10:03.227731+00:00"
+    },
+    {
+      "log": "app/candidate/check-finalize.json",
+      "exit_code": 0,
+      "seconds": 0.043,
+      "started_at": "2026-12-21T09:09:31.971938+00:00",
+      "ended_at": "2026-12-21T09:09:32.015438+00:00"
+    },
+    {
+      "log": "app/candidate/check-product.json",
+      "exit_code": 0,
+      "seconds": 6.241,
+      "started_at": "2026-12-21T09:09:32.061413+00:00",
+      "ended_at": "2026-12-21T09:09:38.302425+00:00"
+    },
+    {
+      "log": "app/candidate/check-regression.json",
+      "exit_code": 0,
+      "seconds": 4.647,
+      "started_at": "2026-12-21T09:09:38.386283+00:00",
+      "ended_at": "2026-12-21T09:09:43.033621+00:00"
+    },
+    {
+      "log": "app/candidate/check-safety.json",
+      "exit_code": 0,
+      "seconds": 120.845,
+      "started_at": "2026-12-21T09:09:49.080927+00:00",
+      "ended_at": "2026-12-21T09:11:49.926345+00:00"
+    },
+    {
+      "log": "app/candidate/check-throughput.json",
+      "exit_code": 0,
+      "seconds": 0.066,
+      "started_at": "2026-12-21T09:10:03.558143+00:00",
+      "ended_at": "2026-12-21T09:10:03.623880+00:00"
+    },
+    {
+      "log": "app/candidate/check-upgrade.json",
+      "exit_code": 0,
+      "seconds": 17.04,
+      "started_at": "2026-12-21T09:09:48.881927+00:00",
+      "ended_at": "2026-12-21T09:10:05.922436+00:00"
+    },
+    {
+      "log": "app/check-after-api.json",
+      "exit_code": 0,
+      "seconds": 1.554,
+      "started_at": "2026-12-21T08:58:17.518215+00:00",
+      "ended_at": "2026-12-21T08:58:19.072514+00:00"
+    },
+    {
+      "log": "app/check-after-restore.json",
+      "exit_code": 0,
+      "seconds": 1.521,
+      "started_at": "2026-12-21T08:58:19.118336+00:00",
+      "ended_at": "2026-12-21T08:58:20.639595+00:00"
+    },
+    {
+      "log": "app/check-before-api.json",
+      "exit_code": 1,
+      "seconds": 1.584,
+      "started_at": "2026-12-21T08:48:54.864279+00:00",
+      "ended_at": "2026-12-21T08:48:56.447970+00:00"
+    },
+    {
+      "log": "app/check-before-restore.json",
+      "exit_code": 1,
+      "seconds": 1.489,
+      "started_at": "2026-12-21T08:53:05.600610+00:00",
+      "ended_at": "2026-12-21T08:53:07.090152+00:00"
+    },
+    {
+      "log": "app/check-boundary.json",
+      "exit_code": 0,
+      "seconds": 9.493,
+      "started_at": "2026-12-21T08:59:30.265063+00:00",
+      "ended_at": "2026-12-21T08:59:39.758597+00:00"
+    },
+    {
+      "log": "app/check-changed.json",
+      "exit_code": 0,
+      "seconds": 0.191,
+      "started_at": "2026-12-21T08:59:30.032313+00:00",
+      "ended_at": "2026-12-21T08:59:30.223862+00:00"
+    },
+    {
+      "log": "app/check-commit.json",
+      "exit_code": 0,
+      "seconds": 0.052,
+      "started_at": "2026-12-21T08:58:20.706291+00:00",
+      "ended_at": "2026-12-21T08:58:20.758133+00:00"
+    },
+    {
+      "log": "app/check-export.json",
+      "exit_code": 0,
+      "seconds": 0.193,
+      "started_at": "2026-12-21T08:59:29.796489+00:00",
+      "ended_at": "2026-12-21T08:59:29.989759+00:00"
+    },
+    {
+      "log": "app/check-fixture.json",
+      "exit_code": 0,
+      "seconds": 0.194,
+      "started_at": "2026-12-21T08:47:21.814122+00:00",
+      "ended_at": "2026-12-21T08:47:22.008132+00:00"
+    },
+    {
+      "log": "app/check-integrate-incomplete.json",
+      "exit_code": 0,
+      "seconds": 0.042,
+      "started_at": "2026-12-21T09:12:04.961483+00:00",
+      "ended_at": "2026-12-21T09:12:05.004050+00:00"
+    },
+    {
+      "log": "app/check-integrate-questions.json",
+      "exit_code": 0,
+      "seconds": 0.042,
+      "started_at": "2026-12-21T09:09:18.681282+00:00",
+      "ended_at": "2026-12-21T09:09:18.723812+00:00"
+    },
+    {
+      "log": "app/check-integrate.json",
+      "exit_code": 0,
+      "seconds": 0.057,
+      "started_at": "2026-12-21T08:58:17.384811+00:00",
+      "ended_at": "2026-12-21T08:58:17.441822+00:00"
+    },
+    {
+      "log": "app/check-make.json",
+      "exit_code": 0,
+      "seconds": 0.041,
+      "started_at": "2026-12-21T08:57:49.033390+00:00",
+      "ended_at": "2026-12-21T08:57:49.075005+00:00"
+    },
+    {
+      "log": "app/check-multi.json",
+      "exit_code": 1,
+      "seconds": 9.185,
+      "started_at": "2026-12-21T08:58:48.146974+00:00",
+      "ended_at": "2026-12-21T08:58:57.331928+00:00"
+    },
+    {
+      "log": "app/check-prepare-final.json",
+      "exit_code": 0,
+      "seconds": 0.043,
+      "started_at": "2026-12-21T09:12:19.858928+00:00",
+      "ended_at": "2026-12-21T09:12:19.902142+00:00"
+    },
+    {
+      "log": "app/check-probe.json",
+      "exit_code": 0,
+      "seconds": 7.43,
+      "started_at": "2026-12-21T08:47:22.052389+00:00",
+      "ended_at": "2026-12-21T08:47:29.482570+00:00"
+    },
+    {
+      "log": "app/check-product.json",
+      "exit_code": 0,
+      "seconds": 5.113,
+      "started_at": "2026-12-21T08:58:36.055085+00:00",
+      "ended_at": "2026-12-21T08:58:41.168033+00:00"
+    },
+    {
+      "log": "app/check-regression.json",
+      "exit_code": 0,
+      "seconds": 3.33,
+      "started_at": "2026-12-21T08:58:41.221764+00:00",
+      "ended_at": "2026-12-21T08:58:44.551962+00:00"
+    },
+    {
+      "log": "app/check-safety.json",
+      "exit_code": 0,
+      "seconds": 106.271,
+      "started_at": "2026-12-21T08:58:44.608088+00:00",
+      "ended_at": "2026-12-21T09:00:30.879390+00:00"
+    },
+    {
+      "log": "app/check-selection.json",
+      "exit_code": 0,
+      "seconds": 19.773,
+      "started_at": "2026-12-21T08:59:09.979097+00:00",
+      "ended_at": "2026-12-21T08:59:29.752345+00:00"
+    },
+    {
+      "log": "app/final/check-adjacent.json",
+      "exit_code": 0,
+      "seconds": 2.731,
+      "started_at": "2026-12-21T09:14:20.606773+00:00",
+      "ended_at": "2026-12-21T09:14:23.338206+00:00"
+    },
+    {
+      "log": "app/final/check-boundary.json",
+      "exit_code": 0,
+      "seconds": 7.772,
+      "started_at": "2026-12-21T09:15:29.221013+00:00",
+      "ended_at": "2026-12-21T09:15:36.992850+00:00"
+    },
+    {
+      "log": "app/final/check-bundle.json",
+      "exit_code": 0,
+      "seconds": 2.028,
+      "started_at": "2026-12-21T09:14:23.381526+00:00",
+      "ended_at": "2026-12-21T09:14:25.410098+00:00"
+    },
+    {
+      "log": "app/final/check-changed.json",
+      "exit_code": 0,
+      "seconds": 0.128,
+      "started_at": "2026-12-21T09:15:29.012974+00:00",
+      "ended_at": "2026-12-21T09:15:29.141072+00:00"
+    },
+    {
+      "log": "app/final/check-confirmed.json",
+      "exit_code": 0,
+      "seconds": 17.599,
+      "started_at": "2026-12-21T09:15:11.228491+00:00",
+      "ended_at": "2026-12-21T09:15:28.827573+00:00"
+    },
+    {
+      "log": "app/final/check-export.json",
+      "exit_code": 0,
+      "seconds": 0.128,
+      "started_at": "2026-12-21T09:15:28.856950+00:00",
+      "ended_at": "2026-12-21T09:15:28.984571+00:00"
+    },
+    {
+      "log": "app/final/check-product.json",
+      "exit_code": 0,
+      "seconds": 5.199,
+      "started_at": "2026-12-21T09:12:19.944680+00:00",
+      "ended_at": "2026-12-21T09:14:17.681589+00:00"
+    },
+    {
+      "log": "app/final/check-regression.json",
+      "exit_code": 0,
+      "seconds": 2.837,
+      "started_at": "2026-12-21T09:14:17.726023+00:00",
+      "ended_at": "2026-12-21T09:14:20.563030+00:00"
+    },
+    {
+      "log": "app/final/check-safety.json",
+      "exit_code": 0,
+      "seconds": 93.278,
+      "started_at": "2026-12-21T09:14:25.456222+00:00",
+      "ended_at": "2026-12-21T09:15:58.739127+00:00"
+    },
+    {
+      "log": "app/final/check-throughput.json",
+      "exit_code": 0,
+      "seconds": 0.026,
+      "started_at": "2026-12-21T09:15:29.167645+00:00",
+      "ended_at": "2026-12-21T09:15:29.194265+00:00"
+    },
+    {
+      "log": "app/final/check-upgrade.json",
+      "exit_code": 0,
+      "seconds": 9.708,
+      "started_at": "2026-12-21T09:15:37.020086+00:00",
+      "ended_at": "2026-12-21T09:15:46.728246+00:00"
+    }
+  ],
+  "workers": [
+    {
+      "worktree": "ett-worker-worktree",
+      "id": "/root/ett",
+      "files": [],
+      "output": "ett",
+      "branch": "agent/mac-8215-material-source-516",
+      "from": "af1b7d50528c4363d51d796dfe48095fa201f0c8",
+      "assignment": "Read only 82 PDF p1/8/10 and real data, 8215209000/8215108000. Establish conditions, source rows, units, provenance, proof and negative controls",
+      "source": {
+        "chapters": [
+          82,
+          72
+        ],
+        "pages": [
+          [
+            1,
+            8,
+            10
+          ],
+          [
+            2
+          ]
+        ],
+        "nodes": 9,
+        "rates": 5,
+        "ordinals": [
+          [
+            14,
+            100
+          ],
+          [
+            16,
+            102
+          ]
+        ],
+        "replays_identical": 2,
+        "rejected": 16,
+        "mutations": 16
+      },
+      "change": 0,
+      "legal": false
+    },
+    {
+      "worktree": "invoice-worker-worktree",
+      "id": "/root/invoice",
+      "files": [
+        "customs-clear/backend/app/services/local_catalog_candidates.py",
+        "customs-clear/backend/app/services/local_pilot_invoice.py",
+        "customs-clear/backend/tests/test_local_catalog_candidates.py"
+      ],
+      "output": "invoice",
+      "branch": "agent/mac-8215-material-516",
+      "from": "af1b7d50528c4363d51d796dfe48095fa201f0c8",
+      "assignment": "Fix selection and clarifications for confirmed aluminium sets and 8215-only mixed articles, test unknown and conflicting evidence",
+      "author_commits": [
+        "045af9febbf5068145419b5093d4824bb037a8c0",
+        "c291fe2f0b4c7c7180ecc9c3227f714c85717a42",
+        "8fbf473a372580426718b48ecb87687f016126e3",
+        "a50cd570a2283cd5afa691c47523230fac45b686"
+      ],
+      "integrated_commits": [
+        "6960f9bc71f32e56501884fa7ad629615c4acef3",
+        "afc639bf4ccd1bd7eeb5952388354e70ba1f5959",
+        "a32e904c2feb26952292e9ed6b78feeae84ffe02",
+        "78e7dd85fcf3e093aeb77f01cb0d950a87e7e671"
+      ],
+      "tests": 70,
+      "matrices": [
+        [
+          111,
+          125
+        ],
+        [
+          10,
+          20
+        ],
+        [
+          13,
+          34
+        ],
+        [
+          4,
+          10
+        ]
+      ],
+      "post": [
+        125,
+        20,
+        34,
+        10
+      ],
+      "limits": "No assumed base from full plating. No propagation from last article. Mixed metals require review."
+    },
+    {
+      "worktree": "ntm-worker-worktree",
+      "id": "/root/ntm",
+      "files": [],
+      "output": "review",
+      "branch": "agent/mac-8215-material-check-516",
+      "from": "af1b7d50528c4363d51d796dfe48095fa201f0c8",
+      "assignment": "Independent matrix before/after on author and integration. Validate real handlers, NTM on aluminium, metal, dates and documentary limits.",
+      "independent": true,
+      "tested_sha": "78e7dd85fcf3e093aeb77f01cb0d950a87e7e671",
+      "baseline_at_base": [
+        68,
+        124
+      ],
+      "final": [
+        131,
+        131
+      ],
+      "accepted": 64,
+      "open": 67,
+      "invalid_rejected_422": 131,
+      "scope": [
+        28,
+        28
+      ],
+      "prompts": [
+        22,
+        22
+      ],
+      "history": {
+        "physical": 3,
+        "retained": 2,
+        "held": 1
+      },
+      "ntm": {
+        "service": 38,
+        "chrome": 10,
+        "conditional_steel_on_20261214": 2,
+        "confirmed_20261221": 0
+      },
+      "resolved": [
+        "last item scope",
+        "absent base metal",
+        "specific clarification for unnamed article"
+      ],
+      "legal_approval": false
+    }
+  ],
+  "a0": {
+    "branch": "agent/local-catalog-payments-v1",
+    "files": [
+      "customs-clear/backend/tests/test_local_pilot_invoice.py",
+      "customs-clear/backend/app/api/local_pilot_invoice.py"
+    ],
+    "commit": "61be3d973ba10da534d6c98a1883bb07647ebad8",
+    "assignment": "Chrome, payment checks, explicit choice and export, integration, QA, forecast, bundle, state, lease"
+  },
+  "recovery": {
+    "local_controller": "state_authority_missing",
+    "authority": "GitHub CAS",
+    "pointer_modified": false,
+    "previous_restored": 515
+  },
+  "publication": {
+    "head": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+    "published_in_cycle": 515,
+    "commits_then": 23,
+    "pushed_now": 0,
+    "local_only": 10
+  },
+  "chrome": {
+    "version": "154.0.8037.97",
+    "loopback_only": true,
+    "rows": 12,
+    "before_proposals": 0,
+    "selected": 9,
+    "open": 3,
+    "resolved_from_prior": 5,
+    "payment_receipts": 2,
+    "code_changed": true,
+    "other_rows_unchanged": 11,
+    "stale_rejected": 409,
+    "invalid_rejected": 422,
+    "upgrade": {
+      "from": "af1b7d50528c4363d51d796dfe48095fa201f0c8",
+      "to": "78e7dd85fcf3e093aeb77f01cb0d950a87e7e671",
+      "separate_sessions": true,
+      "history_only_until_new_choice": true,
+      "xlsx": 3
+    },
+    "full_plating_requires_base": true,
+    "unidentified_article_prompt": true,
+    "additional_unresolved_combinations": 6
+  },
+  "ci": {
+    "local_passed": 183,
+    "skipped_full_app": 6,
+    "reason": "fitz import unavailable",
+    "isolated_passed": [
+      120,
+      4
+    ],
+    "snapshot_passed": true,
+    "prior_matrix": 69,
+    "remote_ci_on_local_tip": false,
+    "github_base": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+    "base_actions": [
+      {
+        "id": 50754538061,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "a5": "Independent targeted local review of integrated version, no release approval",
+    "a6": "NOT_RUN_PROHIBITED",
+    "initial_failures": [
+      "two expected regressions on prior code",
+      "revised harness assertion for cancelled answers before reload"
+    ]
+  },
+  "progress": {
+    "ett": "Прирост 0. В 96 главах 207 частей и 13 294 строки, из них 10 365 PARSED и 2 929 AMBIGUOUS. По группе 82 сверены девять узлов и пять ставок, в том числе оба пути «прочие». Для двух строк пересчитано соответствие первичной и нормализованной записи. Осталась нормализация сложных выражений.",
+    "ntm": "Проверены 38 сочетаний в сервисе и 10 в Chrome. Две условные ссылки для стали на 14 декабря. На 21 декабря действие источника не подтверждено. У полностью покрытых наборов код сам по себе не устанавливает материал. Нужны редакции, факты о поставках и оставшиеся семейства мер.",
+    "legal": "Юридически допущено 0 из 13 294. Статус UNVERIFIED. Разбор формулы, совпадение с PDF и проверка источника для конкретной поставки учитываются отдельно.",
+    "payments": "На двух строках со справочными 15 % сохранены раздельные ручные расчёты по 7,5 %. После смены кода при совпавшей ставке прежняя квитанция отклонена. Для окончательной суммы нужны подтверждённые ставки, происхождение, льготы и остальные условия.",
+    "invoice": "Девять подтверждений и три открытые строки. После смены кода первой строки сохранены остальные 11. У старого выбора без подтверждённой основы сохраняются прежний код и источник. Следующий риск — неполное описание набора при нескольких уточнениях.",
+    "assistant": "Пять открытых примеров №515 теперь дают выбор. Покрытие последнего предмета не распространяется на набор. Проверены сталь и алюминий, частичное и полное покрытие. Другие металлы и сложный состав требуют проверки по документам. Фото не проверялось.",
+    "sources": "Проверены контрольные суммы двух тарифных PDF, источников НТМ, принятого каталога, входных частей, общего архива и отдельного SQL. Новых редакций в этом блоке не добавлено. Проверка на PostgreSQL остаётся закрытой по DB HOLD.",
+    "integration": "После №515 добавлено пять локальных коммитов. Проверено восстановление десяти коммитов от опубликованной базы. Удалённый CI есть для 1f9aa46c. Для новой версии он не запускался. Для шести локальных проверок полного приложения отсутствует fitz."
+  },
+  "forecast": {
+    "last": [
+      512,
+      515,
+      516
+    ],
+    "interrupted": [
+      510,
+      513
+    ],
+    "manual": [
+      511,
+      514
+    ],
+    "native_since": [],
+    "file": ".ai/orchestration/evidence/cycle516_forecast_ru.md",
+    "limited_checkpoint": "2026-12-23",
+    "full_estimate": [
+      "2027-03-15",
+      "2027-04-26"
+    ],
+    "confidence": "low",
+    "release_date": null,
+    "throughput": [
+      {
+        "cycle": 512,
+        "rows": 10,
+        "unique_inputs_added": 10,
+        "active": 8,
+        "open": 2,
+        "receipts": 2,
+        "hashes": {
+          "inputs.json": "3ae4a8ce4f1091711e83bd80e1a7986b29fa474f842a2628e4b2e8aafff4d83d",
+          "multi/results.json": "1cb6cae9a1e5492c506d4926c515b99ce9bd8aa83dc23cc7ded6178aace6a018",
+          "multi/payments.json": "99a95e8053d73a21705e879b1a734863866573b31c5308f08d2e14b97257ed3e"
+        }
+      },
+      {
+        "cycle": 515,
+        "rows": 12,
+        "unique_inputs_added": 11,
+        "active": 7,
+        "open": 5,
+        "receipts": 2,
+        "hashes": {
+          "inputs.json": "98afa95707e0364c9a071b19b2d9d69f0937c5451d748c9493ccd54bf456fff3",
+          "multi/results.json": "016fb07d53614c1d02287f16d7cf10cf505a84a11ff0a756007035a1f3d86cac",
+          "multi/payments.json": "c0224af46c85bc4b1dfdb6d7f47cd93584c2b75d39b746812bd0a9ecf75b9cb5"
+        }
+      },
+      {
+        "cycle": 516,
+        "rows": 12,
+        "unique_inputs_added": 12,
+        "active": 9,
+        "open": 3,
+        "receipts": 2,
+        "hashes": {
+          "inputs.json": "57ae9aadece55a4a8599eba2591c11e84a5bcf642cb988c14493259ed459923a",
+          "confirmed/results.json": "46ed3cfd47de630fb14cead4c635dde803cb3aa1ebe8d1e30ea091f2676f6569",
+          "confirmed/payments.json": "85506c32fa4669c98cfc280199ac680a0bd17447a4e655acbf127b50a2f25687"
+        }
+      }
+    ]
+  },
+  "guardrails": [
+    "DB HOLD",
+    "No product push, main edits, merge, deployment, enforcement, Neon, permanent database writes, external A6 or other provider requests, transfer of private artifacts, invoices or bundles."
+  ],
+  "next_local": "Продолжать на 78e7dd85 с app/final/adjacent.json №516. В шести контрольных сочетаниях шумовка, лопатка для торта и щипцы для сахара распознаются отдельно, но остаются без предложения в наборе с ложкой либо столовым ножом. Сверить с физической стр. 10 группы 82 и стр. 1 для наборов с 8211. Начать с «Набор столовых приборов: 1 столовый нож и 1 шумовка» и «Набор столовых приборов: 1 ложка и 1 лопатка для торта». Включить подтверждённые виды в общий разбор, проверить количество щипцов как одного прибора, неизвестный вид и противоречивые сведения. Проверить повторное уточнение в Chrome, явный выбор, XLSX и привязку расчёта. Без публикации продуктовой ветки и новых внешних обращений.",
+  "local_verification": {
+    "argv": [
+      ".venv-tariff/bin/python",
+      "-B",
+      "evidence/2026-12-21-parallel/r516/check.py"
+    ],
+    "exit_code": 0,
+    "clean": true,
+    "port_closed": true
+  }
+}
