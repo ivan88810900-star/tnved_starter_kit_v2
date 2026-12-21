@@ -33,7 +33,7 @@ export function localQuoteFields(data: LocalInputs, invoice: string, percent?: n
   if (data.mode === 'motorhome') return { ...exchange, compare_motorhome_duty: true };
   if (data.mode === 'percent') return { ...exchange, duty_rate: percent };
   if (data.mode !== 'specific' && percent === undefined) throw new Error('Укажите процент для комбинированной ставки.');
-  const measure = numberField(data.measure, 'Количество в единицах ставки', true);
+  const measure = numberField(data.measure, data.unit === 'kg' ? 'Масса нетто, кг' : 'Количество в единицах ставки', true);
   if (data.unit === 'pcs' && (!Number.isSafeInteger(measure) || !/^\d+(?:[.,]0*)?$/.test(data.measure.trim()))) {
     throw new Error('Укажите целое положительное количество в штуках.');
   }
@@ -75,11 +75,12 @@ export function LocalQuoteInputs({data, invoice, set, source, motorhomeRange, su
         {['RUB','USD','EUR','CNY'].map(c => <option key={c}>{c}</option>)}</select></label>
       <label>Единица ставки<select className="cc-input block" value={data.unit} onChange={e => set({...data, unit: e.target.value as Unit, measure: '', measureConfirmed:false})}>
         {Object.entries(units).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-      <label>Количество для ставки, {units[data.unit]}<input className="cc-input block" inputMode="decimal" value={data.measure} onChange={e => set({...data,measure:e.target.value,measureConfirmed:false})} /></label>
+      <label>{data.unit === 'kg' ? 'Масса нетто, кг' : 'Количество для ставки, ' + units[data.unit]}<input className="cc-input block" inputMode="decimal" value={data.measure} onChange={e => set({...data,measure:e.target.value,measureConfirmed:false})} /></label>
       {hasQuantity && !canUseQuantity && (
         <p className="text-sm text-cargo-mid sm:col-span-2">
           {source.unit.trim() ? 'Единица инвойса «' + source.unit.trim() + '».' : 'В инвойсе нет единицы измерения.'}{' '}
-          {data.unit === 'pcs' ? 'Укажите по документам общее число штук во всей строке.' :
+          {data.unit === 'kg' ? 'Введите массу нетто всей строки по документам.' :
+            data.unit === 'pcs' ? 'Укажите по документам общее число штук во всей строке.' :
             'Введите по документам общее количество на всю строку в единицах ставки (' + units[data.unit] + ').'}
         </p>
       )}

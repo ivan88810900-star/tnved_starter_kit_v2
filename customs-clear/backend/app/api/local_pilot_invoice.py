@@ -198,15 +198,21 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
         sugar = inputs.sugar_preview
         if bool(inputs.formula or sugar) != (body.measure_source != "unused"):
             raise HTTPException(422, "Сверьте источник количества и форму ставки.")
+        # The quote engine requires a positive operand in the chosen unit.
+        # An invoice count or area cannot stand in for net weight, even if
+        # its numeric value happens to match a manually entered measurement.
+        if inputs.formula:
+            unit = inputs.formula.unit
+            quantity = inputs.net_weight_kg if unit == "kg" else inputs.extra_quantity
+            if quantity is None or quantity <= 0:
+                raise HTTPException(422, "Укажите массу нетто в кг." if unit == "kg" else
+                                    "Укажите количество в единицах ставки.")
+        elif sugar:
+            unit, quantity = "kg", sugar.net_kg
         if body.measure_source == "invoice":
             units = {"шт": "pcs", "шт.": "pcs", "pcs": "pcs", "кг": "kg", "kg": "kg", "т": "t", "t": "t",
                      "л": "l", "l": "l", "л 100% спирта": "l_pure", "м2": "m2", "м²": "m2", "m2": "m2", "м3": "m3", "м³": "m3", "m3": "m3"}
-            unit = "kg" if sugar else inputs.formula.unit
-            if sugar:
-                quantity = sugar.net_kg
-            else:
-                quantity = inputs.net_weight_kg if unit == "kg" else inputs.extra_quantity
-            if (item["quantity_confirmed_source"] != 1 or not quantity or quantity != item["quantity"]
+            if (item["quantity_confirmed_source"] != 1 or quantity != item["quantity"]
                     or units.get(item["unit"].strip().lower()) != unit):
                 raise HTTPException(422, "Единица или количество расходятся с исходной строкой инвойса.")
         proof = _proof(["tariff.invoice.quote.v1", reference, body.measure_source, inputs.model_dump(mode="json", exclude_unset=True)])

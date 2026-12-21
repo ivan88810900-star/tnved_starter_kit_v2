@@ -241,6 +241,44 @@ class LocalInvoiceTests(unittest.TestCase):
         self.assertEqual(self.client.post(pieces, json=signed).status_code, 409)
         self.assertEqual(self.client.post(pieces, json={"inputs": inputs, "measure_source": "invoice"}).status_code, 200)
 
+    def test_binding_requires_the_actual_formula_operand_before_issuing_a_proof(self):
+        login_declarant(self.client)
+        book = Workbook()
+        book.active.append(["Описание", "Количество", "Единица"])
+        for unit in ("м²", "шт", "кг"):
+            book.active.append(["Стулья", 3, unit])
+        stream = io.BytesIO()
+        book.save(stream)
+        book.close()
+        draft = self.client.post(self.base + "/upload", files={"file": ("test.xlsx", stream.getvalue())}).json()
+        code = "9401000001"
+        formula = {"kind": "combined_add", "percent": 10, "amount": 0.17, "currency": "EUR", "unit": "kg"}
+        inputs = {"hs_code": code, "customs_value": 30000, "quantity": 3, "formula": formula,
+                  "fx_date": "2026-12-14", "manual_fx": {"EUR": 100}}
+        for n in range(1, 4):
+            line = f"{self.base}/{draft['draft_id']}/lines/{n}"
+            self.client.put(line + "/choice", json={"code": code}).raise_for_status()
+
+            def bind(values, source="manual", **extra):
+                return self.client.post(line + "/quote-binding",
+                                        json={"inputs": values, "measure_source": source, **extra})
+
+            for invalid in ({}, {"extra_quantity": 3}, {"net_weight_kg": 0}, {"net_weight_kg": -1},
+                            {"net_weight_kg": "NaN"}, {"net_weight_kg": "Infinity"}, {"net_weight_kg": True}):
+                with self.subTest(n=n, invalid=invalid):
+                    response = bind({**inputs, **invalid})
+                    self.assertEqual(response.status_code, 422)
+                    self.assertNotIn("proof", response.json())
+            # Equal numbers do not turn area or a piece count into a net weight.
+            self.assertEqual(bind({**inputs, "net_weight_kg": 3}, "invoice").status_code, 200 if n == 3 else 422)
+            manual = {**inputs, "net_weight_kg": 4.75}
+            proof = bind(manual).json()["proof"]
+            self.assertEqual(bind(manual, proof=proof).status_code, 200)
+            self.assertEqual(bind({**manual, "net_weight_kg": 3}, proof=proof).status_code, 409)
+            self.assertEqual(bind({**manual, "formula": {**formula, "unit": "m2"}}).status_code, 422)
+            self.assertEqual(bind({**inputs, "formula": {**formula, "unit": "m2"},
+                                   "extra_quantity": 3}, "invoice").status_code, 200 if n == 1 else 422)
+
     def test_sugar_quote_binding_matches_its_own_confirmed_net_kilograms(self):
         login_declarant(self.client)
         code = "1701121009"

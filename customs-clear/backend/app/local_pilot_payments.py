@@ -77,6 +77,9 @@ class BeetSugarPreview(BaseModel):
 
 
 class LocalQuoteRequest(PaymentQuoteRequest):
+    # Local receipt inputs must also serialize as finite JSON values.
+    model_config = ConfigDict(allow_inf_nan=False)
+
     sugar_preview: BeetSugarPreview | None = None
     compare_motorhome_duty: bool = Field(default=False, strict=True)
     motorhome_configuration_confirmed: bool | None = Field(default=None, strict=True)
