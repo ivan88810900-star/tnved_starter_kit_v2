@@ -568,6 +568,62 @@ class LocalInvoiceTests(unittest.TestCase):
         self.assertEqual(other, control)
         self.assertEqual(client.post(line + "/quote-binding", json=quote).status_code, 200)
 
+    def test_old_single_article_keyword_hit_needs_evidence_before_handoff(self):
+        from app.services.local_catalog_candidates import CatalogCandidateIndex
+        from app.services.local_pilot_invoice import PilotDrafts, _positive_label
+
+        code = "8215999000"
+        leaf = row(code, "coded", ["Ложки, вилки, шумовки:", "прочие:", "прочие:", "прочие"])
+        index = CatalogCandidateIndex([(code, leaf["label"], leaf["path"])], _positive_label)
+        self.enterContext(patch.object(SmallCatalog, "rows", [leaf]))
+        self.enterContext(patch.object(SmallCatalog, "navigation_enabled", True, create=True))
+        self.enterContext(patch("app.api.local_pilot_invoice.TnvedRecoveryStore", SmallCatalog))
+        self.enterContext(patch.object(CatalogCandidateIndex, "open", return_value=index))
+        scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        drafts = PilotDrafts(scratch)
+        app = FastAPI()
+        app.include_router(auth_router, prefix="/api/auth")
+        app.include_router(pilot_invoice_router(Path("unused"), lambda: None, scratch, drafts=drafts))
+        client = self.enterContext(TestClient(app))
+        login_declarant(client)
+        alias, detail = "Шумовки", "из алюминия, без покрытия"
+        source = {"path": leaf["path"], "page": 10, "url": "https://eec.eaeunion.org/test.pdf", "sha256": "a" * 64}
+        titles = (alias, "Шумовка", "8215 99 900 0", alias)
+        draft = drafts.create("declarant", [
+            {"line": n, "description": title, "unit": "шт", "quantity": 8}
+            for n, title in enumerate(titles, 1)
+        ])["draft_id"]
+        for n, text in enumerate(("", detail, "", "из нержавеющей стали, без покрытия"), 1):
+            drafts.choose("declarant", draft, n, code, text, source=source)
+        before = drafts.read("declarant", draft)
+        url = self.base + "/" + draft
+        line = url + "/lines/1"
+        active = client.get(url).json()["lines"]
+        self.assertEqual([r["selected_code"] for r in active], [None, code, code, None])
+        self.assertEqual(active[0]["edition_review"]["previous_source"], source)
+        self.assertIn("материал", active[0]["edition_review"]["reason"])
+        quote = {"inputs": {"hs_code": code, "customs_value": 10000}, "measure_source": "unused"}
+        self.assertEqual(client.get(line + "/handoff", params={"code": code}).status_code, 409)
+        self.assertEqual(client.post(line + "/quote-binding", json=quote).status_code, 409)
+        self.assertEqual(client.put(line + "/choice", json={"code": code}).status_code, 422)
+        result = load_workbook(io.BytesIO(client.get(url + "/export.xlsx").content), read_only=True)
+        self.addCleanup(result.close)
+        header, *rows = result.active.values
+        self.assertEqual([r[3] for r in rows], [None, code, code, None])
+        self.assertEqual(rows[0][header.index("Предыдущий код")], code)
+        self.assertIn("материал", rows[0][5])
+        self.assertEqual(drafts.read("declarant", draft), before)
+        amended = {"code": code, "clarification": detail}
+        offer = client.post(line + "/candidates", json=amended).json()
+        self.assertFalse(offer["candidates"][0]["selectable"])
+        self.assertEqual(client.put(line + "/choice", json=amended).status_code, 422)
+        answer = offer["question"]["options"][0]["value"]
+        saved = client.put(line + "/choice", json={**amended, "answers": [answer]}).json()["lines"]
+        self.assertEqual((saved[0]["selected_code"], saved[0]["clarification"]), (code, detail))
+        self.assertEqual(saved[0]["previous_selection"]["previous_source"], source)
+        self.assertEqual(saved[1:], active[1:])
+        self.assertEqual(client.post(line + "/quote-binding", json=quote).status_code, 200)
+
     def test_mixed_set_rechecks_old_counts_before_display_export_and_calculation(self):
         from app.services.local_catalog_candidates import CatalogCandidateIndex
         from app.services.local_pilot_invoice import PilotDrafts, _positive_label

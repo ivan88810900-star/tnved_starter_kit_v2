@@ -140,6 +140,16 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
                     return {**item, "selected_code": None, "edition_review": {
                         "kind": "mixed_composition", "previous_code": code, "previous_source": source,
                         "reason": "Проверьте состав набора, количество предметов, материал и покрытие каждого прибора."}}
+                # Older keyword searches could save any individual utensil
+                # from the heading without checking its material or coating.
+                # A code entered verbatim is a separate, explicit lookup.
+                if (review is None and "".join(item["description"].split()) != code
+                        and any(row["code"] == code for row in index.single_cutlery)):
+                    single = index.single_cutlery_candidates(item["description"], item["clarification"])
+                    if not single or not any(row["code"] == code for row in single[0]):
+                        return {**item, "selected_code": None, "edition_review": {
+                            "kind": "single_article", "previous_code": code, "previous_source": source,
+                            "reason": "Уточните вид прибора, материал и покрытие."}}
             return item
         return {**item, "selected_code": None, "edition_review": {
             "previous_code": code, "previous_source": source,
@@ -157,12 +167,15 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
         response.headers["Cache-Control"] = "private, no-store"
         return present_draft(drafts.read(owner, draft_id))
 
+    # These reviews can be resolved with the current product questions.
+    article_reviews = {"mixed_composition", "single_article"}
+
     def checked_line(owner, draft_id, line, code):
         item = drafts.line(owner, draft_id, line)
         with pilot_catalog_reader(catalog, check_snapshot) as store:
             current = present_line(store, item)
         if review := current.get("edition_review"):
-            if review.get("kind") == "mixed_composition":
+            if review.get("kind") in article_reviews:
                 raise HTTPException(409, review["reason"] + " Подтвердите код в инвойсе.")
             raise HTTPException(409, "Редакция справочника изменилась. Подтвердите действующий код в инвойсе.")
         if current["selected_code"] != code:
@@ -225,8 +238,10 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
                    item["clarification"], "Выбран" if item["selected_code"] else "Ожидает выбора"]
             pending = item.get("edition_review")
             if pending:
-                row[5] = ("Уточните состав набора и выберите код заново" if pending.get("kind") == "mixed_composition"
-                          else "Требуется повторный выбор в текущей редакции")
+                row[5] = {
+                    "mixed_composition": "Уточните состав набора и выберите код заново",
+                    "single_article": "Уточните вид прибора, материал и покрытие и выберите код заново",
+                }.get(pending.get("kind"), "Требуется повторный выбор в текущей редакции")
             if with_purpose:
                 purpose = item.get("intended_use") or {}
                 labels = {"listed": "Подтверждено указанное назначение", "other": "Подтверждено другое назначение",
@@ -257,9 +272,8 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
         index = accepted_index(store)
         current = present_line(store, item)
         previous = current.get("edition_review") or (current.get("previous_selection") if not current["selected_code"] else None)
-        # A composition issue is editable through the normal clarification
-        # flow. Only catalog changes need the edition-to-edition mapping.
-        if previous and previous.get("kind") == "mixed_composition":
+        # Only catalog changes need the edition-to-edition mapping.
+        if previous and previous.get("kind") in article_reviews:
             previous = None
         split = index.split_candidates(previous["previous_code"], previous.get("previous_source"), item["description"]) if index and previous else []
         if split:
