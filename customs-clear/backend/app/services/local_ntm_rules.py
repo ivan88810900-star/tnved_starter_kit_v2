@@ -518,11 +518,68 @@ _VEHICLE_REGULATION = "https://eec.eaeunion.org/comission/department/deptexreg/t
 _VEHICLE_AMENDMENT = "https://docs.eaeunion.org/documents/461/10604/"
 
 
-def _vehicle_review(code, matches, direction, operation, kind, context):
+def _seat_description_agrees(description):
+    if not description.strip():
+        return True
+    from .local_catalog_candidates import _normalize_title, _vehicle_seat_facts
+
+    # Reuse the invoice's whole-description check. These modifiers are already established
+    # by the two explicit choices; an unknown remainder still requires clarification.
+    name = _normalize_title(description).strip(" .")
+    if name == "сиденья автомобилей":
+        return True
+    name = re.sub(r"\b(?:новое|отдельное|сменное|запасное)\s+", "", name)
+    name = name.replace("для эксплуатируемого автомобиля", "для автомобиля")
+    facts = _vehicle_seat_facts(name, description=True)
+    return facts is not None and facts[1] in (None, "replacement")
+
+
+def _seat_questions(description, direction, operation, kind, context):
+    questions = []
+    if direction != "import":
+        questions.append("Уточните направление. Проверенный перечень охватывает ввоз на таможенную территорию ЕАЭС.")
+    if not operation:
+        questions.append("Укажите дату операции для проверки редакции источника.")
+    elif not "2026-10-08" <= operation <= "2026-12-01":
+        questions.append("Дата операции вне периода сверки 08.10–01.12.2026. Проверьте редакцию на указанную дату.")
+    if kind != "vehicle_seat" or not _seat_description_agrees(description):
+        questions.append("Подтвердите по описанию изготовителя, что это готовое автомобильное сиденье. Уточните, если поставляется часть, подголовник или детское удерживающее устройство.")
+    if context == "assembly":
+        questions.append("Уточните условия поставки на сборочное производство и предусмотрено ли подтверждение компонента как самостоятельного элемента по Правилам ООН (п. 81 и прим. 3 приложения 10).")
+    elif context == "used_component":
+        questions.append("Установите состояние, прежнее использование и восстановление изделия. Для такого компонента отдельно проверьте п. 81 ТР ТС 018/2011.")
+    elif context != "replacement":
+        questions.append("Это новое готовое сиденье поставляется отдельно для замены при ремонте эксплуатируемого автомобиля? Сверьте назначение и состояние по документам поставки.")
+    return questions
+
+
+def _vehicle_review(code, matches, direction, operation, kind, context, seat_questions):
+    if code == "9401200009":
+        limits = ["Окно сопоставления источников — 08.10–01.12.2026. Отдельно проверьте государство, процедуру, категорию ТС и редакцию на дату. "
+                  "Примечание 2 перечня № 77 касается транспортных средств и шасси. Документы, реестр и соответствие поставки не проверены."]
+        row = next((r for r in matches if r.get("vehicle_kind") == "vehicle_seat"), None)
+        if not row:
+            return {"status": "NEEDS_FACTS", "questions": seat_questions or ["Сверьте исходную строку перечня на дату операции."],
+                    "limitations": limits, "routes": []}
+        route = {
+            "rule_id": row["id"], "label": "Сертификат соответствия автомобильного сиденья (сведения о документе)",
+            "condition": ("Для нового сменного сиденья проверьте изготовителя, маркировку и тип, модель и категорию автомобиля, "
+                          "происхождение, документы и идентификацию партии, область сертификата. Схему и срок проверяют по условиям выпуска "
+                          "и документу. В приложении 10 указаны 10с и 11с; для партии есть отдельные условия в прим. 1. "
+                          "В приложении 19 у схемы 10с есть особое условие о сроке."),
+            "source_url": row["source_url"], "locator": row["locator"],
+            "amendment_url": "https://docs.eaeunion.org/upload/iblock/a19/8j2y6lvgi7lae77sapznzenxydox6kn7/err_30122021_192_doc.pdf",
+            "amendment_locator": "Решение № 192, приложение, п. 1, физ. с. 2–5: сведения о документе, в том числе в графе 3",
+            "regulation_url": _VEHICLE_REGULATION,
+            "regulation_locator": ("ТР ТС 018/2011, п. 81 (с. 49–50), прил. 1, табл. 4, поз. 31 (с. 82); "
+                                   "прил. 10, поз. 31 (с. 383), прим. 1 и 3 (с. 404); прил. 19 (с. 460–465)"),
+        }
+        return {"status": "CONDITIONAL_ROUTE", "questions": [], "limitations": limits, "routes": [route]}
+
     if code not in _VEHICLE_KINDS:
         return None
     questions, routes = [], []
-    limits = ["Сверены две позиции перечня № 77 с изменениями № 30 и № 192 и указанные пункты ТР ТС 018/2011. Уточните государство, процедуру, специальные национальные режимы и редакцию на дату. Документы, реестр и соответствие конкретной поставки не проверены."]
+    limits = ["Сверены указанные позиции перечня № 77 с изменениями № 30 и № 192 и указанные пункты ТР ТС 018/2011. Уточните государство, процедуру, специальные национальные режимы и редакцию на дату. Документы, реестр и соответствие конкретной поставки не проверены."]
     review = {"status": "NEEDS_FACTS", "questions": questions, "routes": routes, "limitations": limits}
     if direction != "import":
         questions.append("Уточните направление. Перечень № 77 охватывает ввоз на таможенную территорию ЕАЭС.")
@@ -1214,6 +1271,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
     operation = _iso_date(operation_date)
     matches = []
     words = _words(description)
+    seat_questions = _seat_questions(description, direction, operation, vehicle_kind, vehicle_context) if code == "9401200009" else []
     if len(code) == 10 and code.isascii() and code.isdigit():
         for rule in data["rules"]:
             if not _in_scope(code, rule["included"]) or _in_scope(code, rule["excluded"]):
@@ -1248,6 +1306,8 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
             if not _curtain_row_agrees(code, rule, textile_use, textile_stage):
                 continue
             if code == "2105001000" and dairy_form == "fruit_ice" and rule["family"] == "vet" and rule["code_expression"] == "из 2105 00":
+                continue
+            if rule.get("vehicle_kind") == "vehicle_seat" and seat_questions:
                 continue
             if rule.get("vehicle_kind") and vehicle_kind not in {None, "unknown", rule["vehicle_kind"]}:
                 continue
@@ -1298,7 +1358,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
         "beverage_review": _beverage_review(code, direction, operation, beverage_form, beverage_route, country),
         "dairy_review": _dairy_review(code, direction, operation, dairy_form, dairy_consignment, dairy_route, dairy_animal_share, country),
         "fruit_review": _fruit_review(code, direction, operation, fruit_form, fruit_consignment, fruit_origin, country),
-        "vehicle_review": _vehicle_review(code, matches, direction, operation, vehicle_kind, vehicle_context),
+        "vehicle_review": _vehicle_review(code, matches, direction, operation, vehicle_kind, vehicle_context, seat_questions),
         "furniture_review": _wardrobe_review(code, matches, direction, operation, furniture_use, furniture_state),
         "electrical_review": _electrical_review(code, matches, direction, operation, electrical_kind, electrical_scope,
                                                 electrical_supply, electrical_radio, electrical_crypto),

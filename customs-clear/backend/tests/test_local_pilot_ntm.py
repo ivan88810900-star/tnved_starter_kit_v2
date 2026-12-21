@@ -11,6 +11,25 @@ from app.services.local_pilot_ntm import archive_normative_block
 
 class LocalNormativeBlockTests(unittest.TestCase):
     @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
+    def test_seat_reference_cannot_validate_a_certificate_for_a_shipment(self, lookup):
+        for context, expected in [("replacement", 1), ("assembly", 0), ("used_component", 0)]:
+            with self.subTest(context=context):
+                block = archive_normative_block(
+                    "9401200009", "Сиденье автомобильное", vehicle_kind="vehicle_seat",
+                    vehicle_context=context, operation_direction="import", operation_date="2026-11-25",
+                    permits=[{"type": "СС", "number": "DEMO-519"}],
+                )["normative_block"]
+                rules = block["rule_corpus"]
+                self.assertEqual(len(rules["vehicle_review"]["routes"]), expected)
+                self.assertEqual(sum(m.get("vehicle_kind") == "vehicle_seat" for m in rules["matches"]), expected)
+                self.assertEqual(block["assessment"], "INSUFFICIENT_EVIDENCE")
+                self.assertEqual(block["required_documents"], [])
+                self.assertEqual(block["missing_documents"], [])
+                self.assertEqual(rules["shipment_evidence"]["submitted_document_count"], 1)
+                self.assertFalse(rules["shipment_evidence"]["registry_verified"])
+                self.assertFalse(rules["shipment_evidence"]["shipment_verified"])
+
+    @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
     def test_road_wheel_does_not_approve_an_import(self, lookup):
         block = archive_normative_block("8708705009", "Алюминиевое сменное колесо", vehicle_kind="replacement_wheel",
                                         vehicle_context="replacement", operation_direction="import",

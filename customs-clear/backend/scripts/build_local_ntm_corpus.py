@@ -614,18 +614,26 @@ class CorpusBuilder:
         title = "Перечень к ТР ТС 018/2011, решение Коллегии ЕЭК от 14.07.2015 № 77"
         self.acts["eec77vehicles"] = {"title": title, "adopted": "2015-07-14"}
         self.editions[name] = {
-            "act_id": "eec77vehicles", "label": "Исходная таблица № 77, изученные позиции 2 и 20",
+            "act_id": "eec77vehicles", "label": "Исходная таблица № 77, изученные позиции 2, 20 и 32",
             "source_url": "https://docs.eaeunion.org/documents/292/1711/", "sha256": digest, "effective_from": "2015-08-14",
         }
         table, = doc_tables(path / name, "Приложение к решению № 77.docx")
         cases = [("2", "8703221099", "m1_passenger", "Для четырёхколёсного дорожного автомобиля M1 проверьте пассажирское назначение и не более восьми мест помимо места водителя."),
-                 ("20", "8708705009", "replacement_wheel", "Для отдельно поставленного нового сменного колеса установите модель, применяемость к эксплуатируемому автомобилю и условия поставки.")]
+                 ("20", "8708705009", "replacement_wheel", "Для отдельно поставленного нового сменного колеса установите модель, применяемость к эксплуатируемому автомобилю и условия поставки."),
+                 ("32", "9401200009", "vehicle_seat", "Сопоставьте наименование и код нового отдельного сменного сиденья для эксплуатируемого автомобиля с документами изготовителя.")]
         for position, code, kind, condition in cases:
             row, = [r for r in table if r[0].startswith(position + ". ")]
             locator = f"Перечень № 77, поз. {position}, прим. 1–2"
+            exceptions = "Уточните исключения перечня и область ТР ТС 018/2011."
+            if kind == "vehicle_seat":
+                if row[1].replace(" ", "") != code:
+                    raise ValueError("Код сиденья отличается от строки 32 официального перечня № 77.")
+                locator = "Перечень № 77, поз. 32, физ. с. 20 (печатная с. 18), прим. 1–2"
+                exceptions = ("Для сборочного производства, бывшего в употреблении или восстановленного компонента "
+                              "отдельно проверьте п. 81 ТР. Примечание 2 перечня относится к транспортным средствам и шасси.")
             forms = row[2].split(" или ")
             self.add(name, "tr", locator, row[0].split(". ", 1)[1], code, documents=forms, document_expression=row[2],
-                     conditions=condition, exceptions="Уточните исключения перечня и область ТР ТС 018/2011. Сверены две конечные позиции.")
+                     conditions=condition, exceptions=exceptions)
             # Keep the complete printed expression alongside the locally reviewed code.
             self.rules[-1].update(code_expression=row[1], vehicle_kind=kind)
 

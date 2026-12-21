@@ -427,6 +427,58 @@ class LocalRuleCorpusTests(unittest.TestCase):
         self.assertIsNone(check("0805108000"))
         self.assertIsNone(check("2008309001", fruit_form="preserved_citrus"))
 
+    def test_vehicle_seat_shows_the_same_source_row_and_route_only_inside_its_scope(self):
+        common = dict(direction="import", operation_date="2026-12-01", vehicle_kind="vehicle_seat",
+                      vehicle_context="replacement")
+
+        def check(code="9401200009", description="Сиденье для легкового автомобиля", **facts):
+            result = evaluate_local_rules(code, description, **(common | facts))
+            rows = [m for m in result["matches"] if m.get("vehicle_kind") == "vehicle_seat"]
+            return result["vehicle_review"], rows
+
+        for day in ["2026-10-08", "2026-12-01"]:
+            for name in ["", "Сиденье для легкового автомобиля", "Готовое автомобильное сиденье для замены при ремонте",
+                         "Новое отдельное сменное сиденье для эксплуатируемого автомобиля", "Сиденья автомобилей"]:
+                with self.subTest(day=day, name=name):
+                    review, rows = check(operation_date=day, description=name)
+                    self.assertEqual(review["status"], "CONDITIONAL_ROUTE")
+                    route, = review["routes"]
+                    row, = rows
+                    self.assertEqual(route["rule_id"], row["id"])
+                    self.assertEqual(row["code_expression"], "9401 20 000 9")
+                    self.assertEqual(row["document_expression"], "сертификат соответствия")
+                    self.assertIn("поз. 32", row["locator"])
+                    self.assertIn("поз. 31", route["regulation_locator"])
+                    self.assertIn("383", route["regulation_locator"])
+                    self.assertIn("192", route["amendment_locator"])
+                    self.assertIn("сведени", route["label"].lower())
+                    self.assertNotIn("колес", str(review).lower())
+
+        for facts in [
+            {"vehicle_kind": kind} for kind in ("unknown", "replacement_wheel", "other")
+        ] + [{"vehicle_context": value} for value in ("unknown", "assembly", "used_component", "series", "single",
+                                                      "temporary", "special", "other")] + [
+            {"direction": "export"}, {"direction": None}, {"operation_date": None},
+            {"operation_date": "2026-10-07"}, {"operation_date": "2026-12-02"}, {"operation_date": "2026-12-21"},
+        ] + [{"description": value} for value in (
+            "Сиденье авиапассажирское", "Каркас сиденья", "Подголовник сиденья", "Чехол для сиденья",
+            "Сиденье для промышленной сборки", "Сиденье не новое", "Новое или бывшее в употреблении",
+            "Не для ремонта", "Детское удерживающее устройство", "Назначение не установлено",
+        )]:
+            with self.subTest(facts=facts):
+                review, rows = check(**facts)
+                self.assertEqual(rows, [])
+                self.assertEqual(review["status"], "NEEDS_FACTS")
+                self.assertTrue(review["questions"])
+                self.assertEqual(review["routes"], [])
+        used_questions = " ".join(check(vehicle_context="used_component")[0]["questions"])
+        self.assertIn("п. 81", used_questions)
+        self.assertNotIn("прим. 3", used_questions)
+        self.assertIn("Укажите дату", " ".join(check(operation_date=None)[0]["questions"]))
+        self.assertIn("вне периода", " ".join(check(operation_date="2026-12-21")[0]["questions"]))
+        for code in ["9401200001", "9401990009", "9401100000"]:
+            self.assertEqual(check(code), (None, []))
+
     def test_vehicle_source_routes_distinguish_type_single_unit_and_component(self):
         def review(code="8703221099", kind="m1_passenger", context="series", **extra):
             args = dict(direction="import", operation_date="2026-12-01", vehicle_kind=kind, vehicle_context=context)
