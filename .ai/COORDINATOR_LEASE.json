@@ -1,8 +1,8 @@
 {
   "acquisition_note": "Reconcile verified cycle 450 PR270 adjudication into persistent state",
-  "expires_at": "2026-12-21T13:00:55.601125Z",
+  "expires_at": null,
   "generation": 519,
-  "holder": "/root/01a1b044-0f10-7941-b8a5-999cf67f41cc/01a2987d-dc85-7d50-a79e-f4800c2d6539",
+  "holder": null,
   "lease_repair": {
     "corrupt_commit_sha": "3e9bf171fbcabe9df78eb6bef34cda11e46bf4fa",
     "defect": "release serialization replacer omitted nested lease metadata",
@@ -43,7 +43,7 @@
     "repaired_at": "2026-11-01T16:21:10Z",
     "state_preserved": "active"
   },
-  "state": "active",
-  "token": "c0e2178d130a4ffa8278f464c6907f33",
-  "updated_at": "2026-12-21T12:05:55.601125Z"
+  "state": "released",
+  "token": null,
+  "updated_at": "2026-12-21T12:33:29.418092Z"
 }
