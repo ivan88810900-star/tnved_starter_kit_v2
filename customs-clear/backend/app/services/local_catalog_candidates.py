@@ -47,26 +47,33 @@ _CUTLERY_MATERIAL = ("Укажите материал приборов и как
                      "гальваническим способом. "
                      "Например: «из коррозионностойкой стали, только часть».")
 _PRECIOUS_PLATING = r"драгоценным металлом гальваническим способом"
-_MIXED_COMPOSITION = ("Подтвердите поставку одним набором, число столовых ножей и число ложек и вилок "
-                      "в одном наборе. Например: «один набор, 1 столовый нож и 1 ложка, "
+_MIXED_COMPOSITION = ("Подтвердите поставку одним набором. Укажите число столовых ножей и количество "
+                      "каждого другого вида приборов: ложек, вилок, половников, ножей для масла или рыбы. "
+                      "Например: «один набор, 1 столовый нож и 1 половник, "
                       "из нержавеющей стали, без покрытия».")
-_MIXED_RATIO = ("По примечанию 3 к группе 82 число ложек и вилок в этом наборе меньше числа столовых "
-                "ножей. Для классификации требуется отдельная проверка состава и поставки.")
+_MIXED_RATIO = ("Других приборов позиции 8215 в этом наборе меньше, чем столовых ножей позиции 8211. "
+                "Условие примечания 3 к группе 82 не выполнено. Требуется отдельная проверка состава и поставки.")
 _MIXED_SET = re.compile(r"(?:(?:один |смешанный )?набор(?: столовых приборов)?|комплект столовых приборов)\b")
 _MIXED_COUNT = {"один": 1, "одна": 1, "два": 2, "две": 2, "три": 3, "четыре": 4,
                 "пять": 5, "шесть": 6, "семь": 7, "восемь": 8, "девять": 9, "десять": 10}
-_MIXED_ITEM = re.compile(
-    r"(?:(?P<count>[1-9][0-9]{0,4}|" + "|".join(_MIXED_COUNT) + r") )?"
-    r"(?:(?P<knife>столов(?:ый|ых|ые) нож(?:а|ей|и)?|нож(?:а|ей|и)? столов(?:ый|ых|ые))|"
-    r"(?P<spoon>лож(?:ка|ки|ек))|(?P<fork>вил(?:ка|ки|ок)))\b"
+_KNIFE_NOUN = r"нож(?:а|ей|и)?"
+_MIXED_ARTICLES = (
+    rf"(?P<table_knife>столов(?:ый|ых|ые) {_KNIFE_NOUN}|{_KNIFE_NOUN} столов(?:ый|ых|ые))|"
+    rf"(?P<butter_knife>{_KNIFE_NOUN} для (?:сливочного )?масла)|(?P<fish_knife>{_KNIFE_NOUN} для рыбы)|"
+    r"(?P<ladle>половник(?:а|и|ов)?)|(?P<spoon>лож(?:ка|ки|ек))|(?P<fork>вил(?:ка|ки|ок))"
 )
+_MIXED_ITEM = re.compile(r"(?:(?P<count>[1-9][0-9]{0,4}|" + "|".join(_MIXED_COUNT) + r") )?(?:" + _MIXED_ARTICLES + r")\b")
+_MIXED_SUBJECT = re.compile(r"\b(?:" + _MIXED_ARTICLES + rf"|(?P<unspecified>{_KNIFE_NOUN}))\b")
 # Consume at most one separator at a known boundary. A comma directly before
 # a digit may begin a fractional count, so only spaced commas delimit such items.
 _MIXED_SEPARATOR = re.compile(r"\s*(?:[:;]|,(?!\d))\s*|\s+")
 
 
 def _mentions_mixed_cutlery(text):
-    return bool(re.search(r"\bнож(?:а|ей|и)?\b", text) and re.search(r"\b(?:лож(?:ка|ки|ек)|вил(?:ка|ки|ок))\b", text))
+    kinds = [match.lastgroup for match in _MIXED_SUBJECT.finditer(text)]
+    # A fish/butter knife is itself one article of heading 8215. Never
+    # count its noun a second time as a table knife of heading 8211.
+    return len(kinds) >= 2 and any(kind in {"table_knife", "butter_knife", "fish_knife", "unspecified"} for kind in kinds)
 
 
 def _mixed_facts(text, *, answer):
@@ -1301,9 +1308,10 @@ class CatalogCandidateIndex:
             if kind in items and items[kind] is not None and value != items[kind]:
                 return [], _MIXED_COMPOSITION
             items[kind] = value
-        if "knife" not in items or len(items) < 2 or None in items.values():
+        if "table_knife" not in items or len(items) < 2 or None in items.values():
             return [], _MIXED_COMPOSITION
-        if items["knife"] > items.get("spoon", 0) + items.get("fork", 0):
+        other_count = sum(count for kind, count in items.items() if kind != "table_knife")
+        if items["table_knife"] > other_count:
             return [], _MIXED_RATIO
         if self.sources and _MIXED_COMPOSITION not in self.note_sources:
             return [], _MIXED_COMPOSITION
