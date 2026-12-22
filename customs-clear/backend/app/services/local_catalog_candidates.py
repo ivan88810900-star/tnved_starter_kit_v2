@@ -2353,8 +2353,13 @@ class CatalogCandidateIndex:
 
     def search(self, text: str, limit: int=40, *, within_title: str = "") -> tuple[list[dict],bool]:
         text = _IDENTIFIERS.sub(" ",text)
-        if _NEGATION.search(text) or re.search(r"\d",text) or self.needs_product_name(text):
+        if _NEGATION.search(text) or self.needs_product_name(text):
             return [],False
+        if re.search(r"\d", text):
+            # Numeric conditions must match verbatim. Never discard an
+            # unmatched size, range or heading number to find an article.
+            exact = self.titles.get(_normalize_title(text), ()) if not within_title else ()
+            return [{**self.rows[d], "needs_branch": True} for d in exact], False
         words = list(dict.fromkeys(_words(text)))
         if not words or len(words)>12 or all(w in _GENERIC for w in words):
             return [],False

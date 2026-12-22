@@ -36,6 +36,11 @@ class CatalogCandidatesTests(unittest.TestCase):
             matches, _, _ = find_candidates(None, name, detail, index)
             self.assertEqual([r["code"] for r in matches], ["8412212001"])
         self.assertFalse(find_candidates(None, name, use + " грузоподъемностью 80 т", index)[0])
+        for code, label, _ in rows[:2]:
+            exact, limited, _ = find_candidates(None, label, "", index)
+            self.assertEqual([(x["code"], x["needs_branch"]) for x in exact], [(code, True)])
+            self.assertFalse(limited)
+            self.assertFalse(find_candidates(None, label.replace("18", "17"), "", index)[0])
         parts_only = CatalogCandidateIndex(rows[1:], _positive_label)
         self.assertFalse(find_candidates(None, name, use, parts_only)[0])
 
