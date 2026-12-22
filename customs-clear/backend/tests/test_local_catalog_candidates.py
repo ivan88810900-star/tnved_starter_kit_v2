@@ -39,6 +39,29 @@ class CatalogCandidatesTests(unittest.TestCase):
         parts_only = CatalogCandidateIndex(rows[1:], _positive_label)
         self.assertFalse(find_candidates(None, name, use, parts_only)[0])
 
+    def test_activities_match_only_as_attributes_of_a_named_product(self):
+        rows = []
+        for i, label in enumerate(("устройства для мойки автомобилей", "средства для чистки зубов",
+                                   "станки для резки металла", "приборы для измерения давления",
+                                   "машины для печати на тканях", "детали для сборки грузовиков 8704")):
+            rows.append((str(1000000000 + i), label, ["Группа", label]))
+        index = CatalogCandidateIndex(rows, _positive_label)
+        for activity in ("Мойка автомобилей", "Чистка зубов", "Резка металла", "Измерение давления",
+                         "Печать на тканях", "Сборка грузовиков 8704"):
+            with self.subTest(activity=activity):
+                self.assertEqual(find_candidates(None, activity, "", index), ([], False, PRODUCT_KIND_QUESTION))
+        for name in ("Средства для чистки зубов", "Средство для чистки зубов"):
+            self.assertEqual([r["code"] for r in find_candidates(None, name, "", index)[0]], ["1000000001"])
+
+    def test_distinct_nouns_and_product_lists_survive_stemming(self):
+        rows = [("0409000000", "Мед натуральный", ["Группа", "Мед натуральный"]),
+                ("7402000000", "Медь нерафинированная", ["Группа", "Медь нерафинированная"]),
+                ("4202929100", "сумки дорожные, рюкзаки и сумки спортивные",
+                 ["Группа", "сумки дорожные, рюкзаки и сумки спортивные"])]
+        index = CatalogCandidateIndex(rows, _positive_label)
+        for title, code in (("Мёд", "0409000000"), ("Медь", "7402000000"), ("Рюкзак", "4202929100")):
+            self.assertEqual([r["code"] for r in find_candidates(None, title, "", index)[0]], [code])
+
     def test_seat_supply_and_flooring_subject_are_established_before_choice(self):
         seating = "сиденья типа используемых в моторных транспортных средствах:"
         industrial = "для промышленной сборки моторных транспортных средств товарных позиций 8701 – 8705, их узлов и агрегатов"

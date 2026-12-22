@@ -318,7 +318,7 @@ def _find_candidates(store: TnvedRecoveryStore, description: str, clarification:
         if branches is not None:
             return branches, False, None if branches else PRODUCT_KIND_QUESTION
         if index.needs_product_name(description):
-            if not clarification or index.needs_product_name(clarification) or context_only(clarification):
+            if not clarification or index.needs_product_name(clarification):
                 return [], False, PRODUCT_KIND_QUESTION
             matches, truncated = index.refine_product(clarification, description)
             return matches, truncated, None if matches else PRODUCT_KIND_QUESTION
@@ -328,13 +328,15 @@ def _find_candidates(store: TnvedRecoveryStore, description: str, clarification:
         if clarification:
             matches, truncated = index.refine_product(description, clarification)
             return matches, truncated, None if matches else PRODUCT_KIND_QUESTION
-        matches, truncated = index.search(description)
+        matches, truncated = index.search(description, limit=len(index.rows))
+        # An operation named in a single field is still not an article.
+        # Keep proven catalogue synonyms, but never an inferred use alone.
+        matches = [r for r in matches if index.names_article(description, r)]
         if matches:
             if index.needs_branch_choice(description, matches):
                 matches = [{**m, "needs_branch": True} for m in matches]
             return matches, truncated, None
-        if store is None:
-            return [], False, PRODUCT_KIND_QUESTION
+        return [], False, PRODUCT_KIND_QUESTION
     # A text-only reader can still resolve an explicitly supplied product
     # category. A modifier alone must keep the original words mandatory.
     if not notebook_category:

@@ -373,7 +373,7 @@ def _qualifier(normalized: str) -> bool:
 
 _CONTEXT_START = re.compile(
     r"^(?:для|при|из|без|с|со|в|во|на|под|к|по|от|путем|методом|способом|"
-    r"назначение|применение|использование|предназначен[а-я]*|используем[а-я]*|применяем[а-я]*|for|with|made of)\b"
+    r"назначение|применение|использование|материал(?=\s*[:—–-])|предназначен[а-я]*|используем[а-я]*|применяем[а-я]*|for|with|made of)\b"
 )
 
 
@@ -2075,9 +2075,7 @@ class CatalogCandidateIndex:
                    and all(w in _GENERIC for w in _words(stated[:-len(phrase)])))
                for phrase in self.purpose_phrases):
             return True
-        return name in self.qualifiers or context_only(name) or (
-            " для " in name and not _product_words(name)
-        )
+        return name in self.qualifiers or context_only(name)
 
     def _prefix(self, prefix: str) -> dict[int,int]:
         if prefix in self.postings:
@@ -2292,6 +2290,40 @@ class CatalogCandidateIndex:
             return None
         return [{**r, "needs_branch": True, "evidence": [description, clarification]} for r in matches]
 
+    def names_article(self, description: str, row: dict) -> bool:
+        """Require a product noun, not just words following a purpose or material."""
+        name = _normalize_title(_IDENTIFIERS.sub(" ", description))
+        if not name or context_only(name):
+            return False
+        subject = _subject_words(name)
+        if not subject:
+            return False
+        forms = _word_forms(subject[0])
+        for depth, label in enumerate(row["path"][1:], 1):
+            positive = _normalize_title(self.positive_label(label))
+            if name == positive:
+                return True
+            # A lone inflected word under a different parent can be a
+            # dependent genitive ("каталоги / часов"), not a product.
+            if depth > 1 and len(_words(positive)) == 1 and positive.endswith(("ов", "ев", "ей", "и")):
+                continue
+            for part in re.split(r"[,;]\s+(?=[^,;]+\s+(?:и|или)\s+)", positive):
+                head = re.split(r"[(),;]|\b(?:для|из|при|в|во|на|с|со|от|под)\b", part, maxsplit=1)[0]
+                for member in re.split(r"\s+(?:и|или)\s+", head):
+                    noun = _subject_words(member)
+                    if not noun or not forms & _word_forms(noun[0]):
+                        continue
+                    # Stemming a soft sign may conflate two distinct nouns.
+                    if subject[0] != noun[0] and subject[0].rstrip("ь") == noun[0].rstrip("ь"):
+                        continue
+                    return True
+        # A trade synonym must describe a real article in this path.
+        # In particular a part of the advertised article is not sufficient.
+        if len(_words(name)) == 1 and not any(
+                re.match(r"^(?:части|принадлежности)\b", _normalize_title(p)) for p in row["path"][1:]):
+            return any(reason.startswith(name + " → ") for reason in row.get("evidence", ()))
+        return False
+
     def refine_product(self, description: str, clarification: str):
         """Narrow the original article before any ranking or presentation limit."""
         if not _product_words(description):
@@ -2317,20 +2349,7 @@ class CatalogCandidateIndex:
         direct = [r for r in result if _normalize_title(self.positive_label(r["label"])).startswith(title + " ")]
         if direct:
             return direct, limited
-        # A match solely in a dependent phrase (e.g. "parts for X") is
-        # insufficient, even if no better-ranked article was found.
-        subject = _subject_words(description)
-        if not subject:
-            return [], False
-        forms = _word_forms(subject[0])
-
-        def names_article(label):
-            head = re.split(r"[(),;]|\b(?:для|из|при|в|во|на|с|со|от|под)\b",
-                            self.positive_label(label), maxsplit=1)[0]
-            return any(forms & _word_forms(w) for part in re.split(r"\s+(?:и|или)\s+", head)
-                       for w in _subject_words(part)[:1])
-
-        return [r for r in result if any(map(names_article, r["path"][1:]))], limited
+        return [r for r in result if self.names_article(description, r)], limited
 
     def search(self, text: str, limit: int=40, *, within_title: str = "") -> tuple[list[dict],bool]:
         text = _IDENTIFIERS.sub(" ",text)

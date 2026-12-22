@@ -165,7 +165,12 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
                             "reason": "Проверьте вид прибора, форму поставки, материал и покрытие."}}
             # Reuse the same eligibility rules on every read, including export,
             # handoff and receipt binding. Never rewrite the historical draft.
-            if item["clarification"] or context_only(item["description"]):
+            title = item["description"]
+            # An unrefined historical choice can name an article outside
+            # today's ranking. Check its own path, never a display page.
+            unconfirmed = (index is not None and "".join(title.split()) != code
+                           and not index.names_article(title, index.by_code.get(code, {"path": []})))
+            if item["clarification"] or context_only(title) or unconfirmed:
                 matches, _, _ = find_candidates(store, item["description"], item["clarification"], index)
                 if not any(row["code"] == code for row in matches):
                     return {**item, "selected_code": None, "edition_review": {
