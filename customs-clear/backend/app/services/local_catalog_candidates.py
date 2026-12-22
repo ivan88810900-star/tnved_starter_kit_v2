@@ -1018,6 +1018,58 @@ _FLOOR_HEAD = re.compile(r"(?:прочее )?(?:напольное покрыт�
 _LINOLEUM_HEAD = re.compile(r"(?:натуральный )?линолеум\b")
 
 
+_SEAT_CONTENTS = ("Подголовник встроен в готовое сиденье или поставляется отдельно? "
+                  "Если он встроен, укажите это вместе с назначением, например "
+                  "«встроенный подголовник, для замены при ремонте».")
+_SEAT_PART = ("Сверьте по документам вид и материал каждой позиции. "
+              "Для отдельной детали или комплекта нужен самостоятельный подбор кода.")
+_SEAT_POSITION = re.compile(
+    r"^(готовое |автомобильное )?(?:(?:переднее|заднее)(?: (?:левое|правое|центральное))?|"
+    r"(?:левое|правое|центральное)(?: (?:переднее|заднее))?) (?=(?:автомобильное )?сиденье\b)"
+)
+_SEAT_MENTION = re.compile(r"\b(?:(?:авто)?сиден[ьи](?:е|я|ю|и|й|ем|ям|ях|ями)|подголовник[а-я]*)\b")
+_SEAT_VEHICLE = re.compile(r"\b(?:автомобил[а-я]*|автобус[а-я]*|автосиден[ьи][а-я]*|моторн[а-я]* транспортн[а-я]* средств[а-я]*)\b")
+_SEAT_RELATED = re.compile(r"\b(?:подголовник[а-я]*|чехол|чехл[а-я]*|комплект[а-я]*|каркас[а-я]*|"
+                           r"набор[а-я]*|обивк[а-я]*|подушк[а-я]*)\b")
+_BUILT_IN = re.compile(r"\b(?:с|со) (?:встроенным|интегрированным) подголовником\b")
+_CONFIRM_BUILT_IN = re.compile(r"(?:встроенный подголовник|подголовник встроен)(?:[,;:]? |$)")
+
+
+def _invoice_seat_text(title, answer):
+    """Identify the invoice article before searching by use. Keep document checks separate."""
+    if not _SEAT_MENTION.search(title):
+        return title, answer, None
+    vehicle = _SEAT_VEHICLE.search(title) or _SEAT_VEHICLE.search(answer) or "промышленной сборки" in answer
+    name = re.sub(r"\bавтосиден[ьи]е\b", "автомобильное сиденье", title)
+    if vehicle:
+        name = re.sub(r"\bсидение\b", "сиденье", name)
+    name = _SEAT_POSITION.sub(r"\1", name)
+    head = _SEAT_HEAD.match(name)
+    if not head:
+        if _SEAT_RELATED.search(title):
+            return title, answer, _SEAT_PART
+        if vehicle:
+            return title, answer, _SEAT_SUBJECT
+        return title, answer, None
+    if vehicle:
+        # Only parse attributes of the seat itself. A kit or cover cannot become
+        # a complete seat merely by adding its intended use in the answer.
+        tail = name[head.end():]
+        tail = re.sub(r"^ (?:легкового |грузового )?автомобиля\b", " для автомобиля", tail)
+        if re.search(r"\bс подголовником\b", tail):
+            confirmed = _CONFIRM_BUILT_IN.match(answer)
+            if not confirmed:
+                return title, answer, _SEAT_CONTENTS
+            answer = answer[confirmed.end():]
+            tail = tail.replace(" с подголовником", "", 1)
+        else:
+            tail = _BUILT_IN.sub("", tail, count=1)
+        if _SEAT_RELATED.search(tail):
+            return title, answer, _SEAT_PART
+        name = " ".join((head[0] + tail).split())
+    return name, answer, None
+
+
 def _vehicle_seat_facts(text, *, description):
     """Consume only statements that describe the article, its application and its supply."""
     head = _SEAT_HEAD.match(text)
@@ -1212,7 +1264,7 @@ class CatalogCandidateIndex:
         if rubber_source:
             index.note_sources[_RUBBER_THREAD_QUESTION] = (rubber_source["url"] + "#page=2",
                                                           "Группа 40 · примечание 7, стр. 2")
-        for series, questions in ((index.vehicle_seats, (_SEAT_SUBJECT, _SEAT_SUPPLY)), (index.floor_coverings, (_FLOOR_KIND, _FLOOR_BACKING))):
+        for series, questions in ((index.vehicle_seats, (_SEAT_SUBJECT, _SEAT_SUPPLY, _SEAT_CONTENTS, _SEAT_PART)), (index.floor_coverings, (_FLOOR_KIND, _FLOOR_BACKING))):
             if series and (source := index.sources.get(series[0]["code"])):
                 reference = (source["url"] + f"#page={source['page']}", f"Группа {series[0]['code'][:2]} · стр. {source['page']}")
                 index.note_sources.update(dict.fromkeys(questions, reference))
@@ -1261,17 +1313,22 @@ class CatalogCandidateIndex:
 
     def seat_floor_candidates(self, description, clarification):
         title, answer = map(_normalize_title, (description, clarification))
+        title, answer, seat_question = _invoice_seat_text(title, answer)
+        if seat_question:
+            return [], seat_question
         if _SEAT_HEAD.match(title):
             source = _vehicle_seat_facts(title, description=True)
             detail = _vehicle_seat_facts(answer, description=False)
             if source is None:
                 # An explicitly different seat (aircraft, furniture, toilet)
                 # stays with the general catalogue, including its genuine leaves.
-                if not _CAR_APPLICATION.search(title) and "автомобильное" not in title:
+                if not _SEAT_VEHICLE.search(title) and not _SEAT_VEHICLE.search(answer) and "промышленной сборки" not in answer:
                     return None
                 return [], _SEAT_SUBJECT
             if detail is None:
-                if not source[0] and _SEAT_HEAD.fullmatch(title) and not _CAR_APPLICATION.search(answer):
+                if (not source[0] and _SEAT_HEAD.fullmatch(title)
+                        and not _SEAT_VEHICLE.search(answer) and not _SEAT_RELATED.search(answer)
+                        and "промышленной сборки" not in answer):
                     return None
                 return [], _SEAT_SUPPLY if source[0] else _SEAT_SUBJECT
             if not (source[0] or detail[0]):

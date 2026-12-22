@@ -550,6 +550,8 @@ class LocalInvoiceTests(unittest.TestCase):
             row("8703211091", "coded", ["Автомобили", "легковые"]),
             row("5904100000", "coded", ["Напольные покрытия", "линолеум"]),
             row("9401200009", "coded", ["Сиденья типа используемых в моторных транспортных средствах:", "прочие"]),
+            row("8544300001", "coded", ["Комплекты проводов", "для промышленной сборки"]),
+            row("8708220001", "coded", ["Стекла", "для промышленной сборки"]),
         ]
         index = CatalogCandidateIndex([(v["code"], v["label"], v["path"]) for v in rows], _positive_label)
         self.enterContext(patch.object(SmallCatalog, "rows", rows))
@@ -566,10 +568,15 @@ class LocalInvoiceTests(unittest.TestCase):
         titles = ["Напольное покрытие", "Сиденье для легкового автомобиля", "Линолеум",
                   "Сиденье для легкового автомобиля", "Клей для линолеума", "Автомобили легковые"]
         details = ["", "", "", "готовое сиденье для замены при ремонте", "линолеум", ""]
+        # Older drafts could retain a vehicle, wire set or windscreen based on supply terms alone.
+        assembly = "для промышленной сборки моторных транспортных средств товарной позиции 8703"
+        titles.extend(["Сиденье автомобиля", "Комплект из сиденья автомобиля и отдельного подголовника",
+                       "Переднее левое сиденье для легкового автомобиля", "Подголовник сиденья автомобиля"])
+        details.extend(["", assembly, assembly, assembly])
         draft = drafts.create("declarant", [
             {"line": n, "description": title, "unit": "шт", "quantity": 1} for n, title in enumerate(titles, 1)
         ])["draft_id"]
-        saved = [*rows, rows[2], rows[1]]
+        saved = [*rows[:4], rows[2], rows[1], rows[1], rows[4], rows[5], rows[4]]
         for n, leaf in enumerate(saved, 1):
             source = {"path": leaf["path"], "page": 1, "url": "https://eec.eaeunion.org/example.pdf"}
             drafts.choose("declarant", draft, n, leaf["code"], details[n - 1], source=source)
@@ -582,7 +589,7 @@ class LocalInvoiceTests(unittest.TestCase):
         for n, leaf in enumerate(saved, 1):
             line = url + f"/lines/{n}"
             code = leaf["code"]
-            invalid = n in (1, 2, 5)
+            invalid = n in (1, 2, 5, 7, 8, 9, 10)
             item = lines[n - 1]
             self.assertEqual(item["selected_code"], None if invalid else code)
             self.assertEqual(exported[n - 1][3], item["selected_code"])
@@ -590,6 +597,9 @@ class LocalInvoiceTests(unittest.TestCase):
                 self.assertEqual(item["edition_review"]["previous_code"], code)
                 self.assertEqual(item["edition_review"]["previous_source"]["path"], leaf["path"])
                 self.assertEqual(exported[n - 1][header.index("Предыдущий код")], code)
+                if n >= 7:
+                    rejected = client.put(line + "/choice", json={"code": code, "clarification": details[n - 1]})
+                    self.assertEqual(rejected.status_code, 422)
             status = 409 if invalid else 200
             self.assertEqual(client.get(line + "/handoff", params={"code": code}).status_code, status)
             quote = {"inputs": {"hs_code": code, "customs_value": 10000}, "measure_source": "unused"}

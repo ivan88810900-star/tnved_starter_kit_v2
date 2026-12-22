@@ -59,6 +59,62 @@ class CatalogCandidatesTests(unittest.TestCase):
                         "Напольное покрытие из поливинилхлорида"):
             self.assertIsNone(index.seat_floor_candidates(outside, ""))
 
+    def test_identify_seat_before_using_supply_words_or_falling_back_to_search(self):
+        parent = "сиденья типа используемых в моторных транспортных средствах:"
+        assembly = "для промышленной сборки моторных транспортных средств товарной позиции 8703"
+        label = "для промышленной сборки моторных транспортных средств товарных позиций 8701 – 8705"
+        replace = "готовое сиденье для замены при ремонте"
+        index = CatalogCandidateIndex([
+            ("9401200001", label, ["94", parent, label]),
+            ("9401200009", "прочие", ["94", parent, "прочие"]),
+        ], _positive_label)
+        for title in ("Сиденье автомобиля", "Готовое переднее левое сиденье автомобиля",
+                      "Переднее левое сиденье для легкового автомобиля", "Переднее сидение автомобиля", "Автосиденье",
+                      "Заднее правое автомобильное сиденье", "Сиденье автомобильное со встроенным подголовником"):
+            for answer, code in (("", None), (replace, "9401200009"), (assembly, "9401200001")):
+                with self.subTest(title=title, answer=answer):
+                    self.assertIsNotNone(index.seat_floor_candidates(title, answer))
+                    matches, _, notice = find_candidates(None, title, answer, index)
+                    self.assertEqual([r["code"] for r in matches], [code] if code else [])
+                    if code:
+                        self.assertTrue(matches[0]["needs_branch"])
+                    else:
+                        self.assertIn(notice, PRODUCT_QUESTIONS)
+
+        for title in ("9401200009", "9401 20 000 1"):
+            rows, limited, notice = find_candidates(None, title, "", index)
+            self.assertEqual([r["code"] for r in rows], [title.replace(" ", "")])
+            self.assertTrue(rows[0]["needs_branch"])
+            self.assertNotIn("seat_floor_confirmed", rows[0])
+            self.assertFalse(limited)
+            self.assertIsNone(notice)
+        for number in ("940120000", "9401200007", "19401200009"):
+            self.assertFalse(find_candidates(None, number, "", index)[0])
+        for title in ("Автомобиль легковой с детским сиденьем", "Водительское автосиденье"):
+            self.assertIn("вид и назначение самого изделия", index.seat_floor_candidates(title, "")[1])
+
+        unclear = "Сиденье автомобильное с подголовником"
+        for title in (unclear, "Подголовник сиденья автомобиля", "Подголовник автомобильного сиденья",
+                      "Сиденье автомобильное с отдельным подголовником",
+                      "Комплект из сиденья автомобиля и отдельного подголовника",
+                      "Чехол на переднее левое сиденье автомобиля", "Подголовник для переднего сиденья",
+                      "Чехлы для автомобильных сидений", "Подголовники сидений автомобилей",
+                      "Комплект с передним левым сиденьем автомобиля", "Набор с водительским сиденьем",
+                      "Комплект с автосиденьем", "Чехол для автосиденья", "Комплект со съемным сидением автомобиля",
+                      "Каркас автомобильного сиденья", "Сиденье и подголовник для автомобиля"):
+            for answer in ("", replace, assembly):
+                with self.subTest(title=title, answer=answer):
+                    review = index.seat_floor_candidates(title, answer)
+                    self.assertIsNotNone(review)
+                    self.assertFalse(review[0])
+                    self.assertIn(review[1], PRODUCT_QUESTIONS)
+        rows, question = index.seat_floor_candidates(unclear, "встроенный подголовник, для замены при ремонте")
+        self.assertEqual([r["code"] for r in rows], ["9401200009"])
+        self.assertIsNone(question)
+        for title in ("Сиденье для самолёта", "Сиденье для унитаза", "Автомобиль легковой",
+                      "Переднее ветровое стекло", "Комплект проводов для автомобиля", "9401200009"):
+            self.assertIsNone(index.seat_floor_candidates(title, ""))
+
     def test_mixed_table_sets_require_joint_packing_and_documented_counts(self):
         base = ["Группа 82", "Ложки, вилки:"]
         label = "из коррозионностойкой стали"
