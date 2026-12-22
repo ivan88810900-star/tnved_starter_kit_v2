@@ -16,7 +16,7 @@ from openpyxl import load_workbook
 from fastapi import HTTPException
 
 from .tnved_recovery_store import TnvedRecoveryStore
-from .local_catalog_candidates import (exclude_unrelated_tyres, exclude_unrelated_cutlery_sets, exclude_unconfirmed_fixed_knives,
+from .local_catalog_candidates import (context_only, exclude_unrelated_tyres, exclude_unrelated_cutlery_sets, exclude_unconfirmed_fixed_knives,
                                       exclude_unconfirmed_single_cutlery, exclude_unconfirmed_seat_floor, _FLOOR_KIND, _FLOOR_BACKING, _FLOOR_ARTICLE, _SEAT_SUBJECT, _SEAT_SUPPLY, _SEAT_CONTENTS, _SEAT_PART,
                                       _SINGLE_COATING, _SINGLE_MATERIAL, _SINGLE_SUPPLY, _SINGLE_TONGS_USE, _SINGLE_SET_SUPPLY,
                                       _KNIFE_MATERIAL, _KNIFE_BLADE, _MIXED_COMPOSITION, _MIXED_RATIO, _8215_COMPOSITION,
@@ -290,7 +290,9 @@ def _find_candidates(store: TnvedRecoveryStore, description: str, clarification:
     # "intended for installation in Y"; keep the locative check below.
     purpose_text = re.sub(r"\b(?:используем|применяем)[а-я]*\s+(?=в(?:о)?\s+)", "", _search_text(clarification))
     answer_terms = _terms(purpose_text)
-    is_notebook = _names_notebook(description) or (not mentions_notebook_as_use and _names_notebook(clarification))
+    # A description of pages can settle the form of a notebook only
+    # when the invoice itself identifies that article.
+    is_notebook = _names_notebook(description)
     cover = ("обложк" in source_terms and mentions_notebook_as_use) or _cover_product_label(description)
     notice = _description_notice(description) or _description_notice(clarification)
     if notice:
@@ -306,6 +308,8 @@ def _find_candidates(store: TnvedRecoveryStore, description: str, clarification:
     description_terms = [] if notebook_category else source_terms
     if _needs_book_form(category or description_terms, description_terms):
         return [], False, BOOK_FORM_QUESTION
+    if not is_notebook and context_only(description) and (not clarification or context_only(clarification)):
+        return [], False, PRODUCT_KIND_QUESTION
     if index is not None and not (is_notebook or cover or mentions_notebook_as_use):
         named_item = index.item_with_purpose(description, clarification)
         if named_item is not None:
@@ -314,27 +318,30 @@ def _find_candidates(store: TnvedRecoveryStore, description: str, clarification:
         if branches is not None:
             return branches, False, None if branches else PRODUCT_KIND_QUESTION
         if index.needs_product_name(description):
-            if not clarification or index.needs_product_name(clarification):
+            if not clarification or index.needs_product_name(clarification) or context_only(clarification):
                 return [], False, PRODUCT_KIND_QUESTION
-            matches, truncated = index.search(clarification + " " + description)
+            matches, truncated = index.refine_product(clarification, description)
             return matches, truncated, None if matches else PRODUCT_KIND_QUESTION
         branch = index.confirmed_branch(description, clarification)
         if branch is not None:
             return branch, False, None if branch else PRODUCT_KIND_QUESTION
-        # Preserve the established relation/negation checks for explicit tree phrases.
-        if not clarification or not re.search(r"\b(?:в|во|кроме|исключая)\b", _search_text(clarification)):
-            if not clarification:
-                matches, truncated = index.search(description)
-                if matches:
-                    if index.needs_branch_choice(description, matches):
-                        matches = [{**m, "needs_branch": True} for m in matches]
-                    return matches, truncated, None
-            elif index.search(description)[0]:
-                matches, truncated = index.search(description + " " + clarification, within_title=description)
-                return matches, truncated, None if matches else PRODUCT_KIND_QUESTION
-            # An unknown article with a confirmed category still needs the
-            # original material/use for ranking. Use the existing contextual
-            # search below rather than discarding those invoice terms.
+        if clarification:
+            matches, truncated = index.refine_product(description, clarification)
+            return matches, truncated, None if matches else PRODUCT_KIND_QUESTION
+        matches, truncated = index.search(description)
+        if matches:
+            if index.needs_branch_choice(description, matches):
+                matches = [{**m, "needs_branch": True} for m in matches]
+            return matches, truncated, None
+        if store is None:
+            return [], False, PRODUCT_KIND_QUESTION
+    # A text-only reader can still resolve an explicitly supplied product
+    # category. A modifier alone must keep the original words mandatory.
+    if not notebook_category:
+        if clarification and (context_only(clarification) or index is not None and not cover):
+            if not description_terms:
+                return [], False, PRODUCT_KIND_QUESTION
+            category = list(dict.fromkeys([*description_terms, *category]))
     terms = list(dict.fromkeys([*category, *description_terms]))
     if not terms or len(category or terms) > 8 or (clarification and not category):
         return [], False, PRODUCT_KIND_QUESTION

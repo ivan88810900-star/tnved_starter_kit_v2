@@ -16,6 +16,29 @@ from tests.support_auth import login_admin, login_declarant
 
 
 class CatalogCandidatesTests(unittest.TestCase):
+    def test_purpose_is_not_an_article_and_cannot_change_the_ranked_subject(self):
+        name = "гидроцилиндры телескопические"
+        use = "для сборки автомобилей-самосвалов"
+        full = name + " " + use + " грузоподъемностью 18 – 20 т"
+        rows = [("8412212001", full, ["Группа", "Цилиндры", full]),
+                ("8412904001", "части " + full, ["Группа", "Части", "части " + full]),
+                ("8604000000", "машины для ремонта путей", ["Группа", "машины для ремонта путей"])]
+        index = CatalogCandidateIndex(rows, _positive_label)
+        for title, answer in [
+            ("Защитный колпачок", use), ("Бирка", "при ремонте путей"),
+            ("Этикетка на гидроцилиндр", "сборка автомобилей-самосвалов"),
+            ("Футляр", "из меди"), ("Изделие", use), ("для ремонта путей", ""),
+            ("Для сборки автомобилей-самосвалов", ""), ("Ремешок", "для ремонта путей"),
+        ]:
+            with self.subTest(title=title, answer=answer):
+                self.assertEqual(find_candidates(None, title, answer, index), ([], False, PRODUCT_KIND_QUESTION))
+        for detail in (use, full[len(name)+1:]):
+            matches, _, _ = find_candidates(None, name, detail, index)
+            self.assertEqual([r["code"] for r in matches], ["8412212001"])
+        self.assertFalse(find_candidates(None, name, use + " грузоподъемностью 80 т", index)[0])
+        parts_only = CatalogCandidateIndex(rows[1:], _positive_label)
+        self.assertFalse(find_candidates(None, name, use, parts_only)[0])
+
     def test_seat_supply_and_flooring_subject_are_established_before_choice(self):
         seating = "сиденья типа используемых в моторных транспортных средствах:"
         industrial = "для промышленной сборки моторных транспортных средств товарных позиций 8701 – 8705, их узлов и агрегатов"
@@ -648,6 +671,9 @@ class CatalogCandidatesTests(unittest.TestCase):
         ], _positive_label)
         self.assertEqual(index.confirmed_branch("шкаф для кухни", category), [])
         self.assertEqual(index.confirmed_branch("шкаф для ванной", category), [])
+        for article, expected in (("замок", ["2200000101"]), ("ключ", []), ("замок автомобильный", [])):
+            matches = find_candidates(None, article, "используемый в мебели", index)[0]
+            self.assertEqual([r["code"] for r in matches], expected)
         for detail in (name, "замки, используемые в мебели"):
             for wrong in ("ключ от мебельного замка", "замок автомобильный", "ручка для шкафа"):
                 self.assertEqual(index.confirmed_branch(wrong, detail), [])

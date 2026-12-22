@@ -20,7 +20,7 @@ from ..security import require_authenticated_user
 from ..services.declaration_draft_service import normalize_declaration_line
 from ..services.extractor import extract_invoice_and_packing_from_files
 from ..services.local_catalog_candidates import (
-    CatalogCandidateIndex, _FOOD_PREPARATION, _TYRE_LOAD, exclude_unconfirmed_seat_floor, read_label_text,
+    CatalogCandidateIndex, context_only, _FOOD_PREPARATION, _TYRE_LOAD, exclude_unconfirmed_seat_floor, read_label_text,
 )
 from ..services.tnved_recovery_store import TnvedRecoveryStore
 from ..services.local_pilot_invoice import MAX_CLARIFICATION, PRODUCT_QUESTIONS, _positive_label, _stored_detail, PilotDrafts, find_candidates, invoice_source_fields, narrow_candidates
@@ -163,6 +163,14 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
                         return {**item, "selected_code": None, "edition_review": {
                             "kind": "single_article", "previous_code": code, "previous_source": source,
                             "reason": "Проверьте вид прибора, форму поставки, материал и покрытие."}}
+            # Reuse the same eligibility rules on every read, including export,
+            # handoff and receipt binding. Never rewrite the historical draft.
+            if item["clarification"] or context_only(item["description"]):
+                matches, _, _ = find_candidates(store, item["description"], item["clarification"], index)
+                if not any(row["code"] == code for row in matches):
+                    return {**item, "selected_code": None, "edition_review": {
+                        "kind": "article_use", "previous_code": code, "previous_source": source,
+                        "reason": "Уточнение не подтверждает вид товара. Проверьте название и назначение."}}
             return item
         return {**item, "selected_code": None, "edition_review": {
             "previous_code": code, "previous_source": source,
@@ -319,9 +327,12 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
         # first page after building the question from every matching parent.
         page_size = 40
         page = []
+        # A branch in the accepted tree is mandatory even when an older
+        # search result did not carry the per-row needs_branch hint.
+        pending = bool(question and (index is not None or body.clarification))
         for row in candidates[:page_size]:
             source = index.sources.get(row["code"]) if index else None
-            page.append({**row, "source": source, "selectable": not (row.get("needs_branch") and question)})
+            page.append({**row, "source": source, "selectable": not pending and not (question and row.get("needs_branch"))})
         if notice == _TYRE_LOAD and body.answers:
             # The user has already confirmed a range. Keep the final path confirmation.
             notice = None

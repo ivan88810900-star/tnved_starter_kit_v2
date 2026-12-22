@@ -541,6 +541,95 @@ class LocalInvoiceTests(unittest.TestCase):
         _, exported = result.active.values
         self.assertEqual(exported[3:6], (partial, changed["clarification"], "Выбран"))
 
+    def test_use_cannot_replace_the_invoice_subject_on_any_route(self):
+        from app.services.local_catalog_candidates import CatalogCandidateIndex
+        from app.services.local_pilot_invoice import PilotDrafts, _positive_label
+
+        use = "для сборки автомобилей-самосвалов"
+        title = "Гидроцилиндры телескопические"
+        rows = [
+            row("8412212001", "coded", ["Цилиндры", title + " " + use + " грузоподъемностью 18 – 20 т"]),
+            row("8412904001", "coded", ["Части", "части гидроцилиндров, предназначенных " + use]),
+            row("9603500001", "coded", ["Щетки и резиновые швабры", "Щетки:", "для сборки машин"]),
+            row("8604000000", "coded", ["Транспортные средства для ремонта путей"]),
+            row("8306290000", "coded", ["Статуэтки", "из меди"]),
+            row("9403100001", "coded", ["Шкафы", "для школ"]),
+            row("9403100002", "coded", ["Шкафы", "для школ с креплениями"]),
+        ]
+        index = CatalogCandidateIndex([(r["code"], r["label"], r["path"]) for r in rows], _positive_label)
+        self.enterContext(patch.object(SmallCatalog, "rows", rows))
+        self.enterContext(patch.object(SmallCatalog, "navigation_enabled", True, create=True))
+        self.enterContext(patch("app.api.local_pilot_invoice.TnvedRecoveryStore", SmallCatalog))
+        self.enterContext(patch.object(CatalogCandidateIndex, "open", return_value=index))
+        scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        drafts = PilotDrafts(scratch)
+        app = FastAPI()
+        app.include_router(auth_router, prefix="/api/auth")
+        app.include_router(pilot_invoice_router(Path("unused"), lambda: None, scratch, drafts=drafts))
+        client = self.enterContext(TestClient(app))
+        login_declarant(client)
+        examples = [
+            ("Салфетка из микрофибры", use, 0),
+            ("Этикетка гидроцилиндра", "при сборке автомобилей-самосвалов", 0),
+            ("Резиновая накладка", "для сборки машин", 2),
+            ("Пластмассовая вставка", "для ремонта путей", 3),
+            ("Ярлык самоклеящийся", "из меди", 4),
+            (use, "", 0),
+        ]
+        all_rows = examples + [(title, use, 0), ("Шкафы", "для школ", 5)]
+        draft = drafts.create("declarant", [
+            {"line": n, "description": name, "unit": "шт", "quantity": n}
+            for n, (name, _, _) in enumerate(all_rows, 1)
+        ])["draft_id"]
+        url = self.base + "/" + draft
+        for n, (_, detail, k) in enumerate(all_rows[:-1], 1):
+            code = rows[k]["code"]
+            source = {"path": rows[k]["path"], "page": 1, "url": "https://eec.eaeunion.org/example.pdf"}
+            drafts.choose("declarant", draft, n, code, detail, source=source if n % 2 else None)
+        original = drafts.read("declarant", draft)
+        active = client.get(url).json()["lines"]
+        batch = client.post(url + "/candidates").json()["lines"]
+        book = load_workbook(io.BytesIO(client.get(url + "/export.xlsx").content), read_only=True)
+        self.addCleanup(book.close)
+        header, *exported = book.active.values
+        for n, (name, detail, k) in enumerate(examples, 1):
+            with self.subTest(name=name):
+                code = rows[k]["code"]
+                line = url + f"/lines/{n}"
+                self.assertIsNone(active[n - 1]["selected_code"])
+                self.assertEqual(active[n - 1]["edition_review"]["previous_code"], code)
+                self.assertIsNone(exported[n - 1][3])
+                self.assertEqual(exported[n - 1][header.index("Предыдущий код")], code)
+                preview = client.post(line + "/candidates", json={"clarification": detail}).json()
+                self.assertEqual({"line": n, **preview}, batch[n - 1])
+                self.assertFalse(preview["candidates"])
+                self.assertTrue(preview["product_question"])
+                for answers in ([], ["a" * 24]):
+                    bad = {"code": code, "clarification": detail, "answers": answers}
+                    self.assertEqual(client.put(line + "/choice", json=bad).status_code, 422)
+                self.assertEqual(client.get(line + "/handoff", params={"code": code}).status_code, 409)
+                body = {"inputs": {"hs_code": code, "customs_value": 3000}, "measure_source": "unused"}
+                self.assertEqual(client.post(line + "/quote-binding", json=body).status_code, 409)
+        self.assertEqual(drafts.read("declarant", draft), original)
+        self.assertEqual(active[-2]["selected_code"], "8412212001")
+        self.assertEqual(exported[-2][3], "8412212001")
+        good = url + f"/lines/{len(all_rows)-1}"
+        self.assertEqual(client.get(good + "/handoff", params={"code": "8412212001"}).status_code, 200)
+        last = url + f"/lines/{len(all_rows)}"
+        answers = {"clarification": "для школ"}
+        pending = client.post(last + "/candidates", json=answers).json()
+        self.assertIsNotNone(pending["question"])
+        self.assertEqual(len(pending["candidates"]), 2)
+        self.assertTrue(all(not c["selectable"] for c in pending["candidates"]))
+        self.assertEqual(client.put(last + "/choice", json={**answers, "code": "9403100001"}).status_code, 422)
+        option = next(x["value"] for x in pending["question"]["options"] if x["label"] == "для школ")
+        branch = client.post(last + "/candidates", json={**answers, "answers": [option]}).json()
+        self.assertFalse(branch["candidates"][0]["selectable"])
+        path = branch["question"]["options"][0]["value"]
+        saved = client.put(last + "/choice", json={**answers, "answers": [option, path], "code": "9403100001"})
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(client.get(url).json()["lines"][-1]["selected_code"], "9403100001")
+
     def test_reopened_floor_and_seat_lines_preserve_history_without_charging_an_unrelated_product(self):
         from app.services.local_catalog_candidates import CatalogCandidateIndex
         from app.services.local_pilot_invoice import PilotDrafts, _positive_label
@@ -969,6 +1058,10 @@ class LocalInvoiceTests(unittest.TestCase):
         ]
         login_declarant(self.client)
         with patch.object(SmallCatalog, "rows", rows):
+            other = self.client.post(self.base, json={"description": "Ремешок для пенала"}).json()
+            line = self.base + "/" + other["draft_id"] + "/lines/1"
+            detail = {"clarification": "Тетрадь, разлинованные страницы для записей"}
+            self.assertFalse(self.client.post(line + "/candidates", json=detail).json()["candidates"])
             draft = self.client.post(self.base, json={"description": "Рабочая тетрадь"}).json()
             address = self.base + "/" + draft["draft_id"]
             line = address + "/lines/1"

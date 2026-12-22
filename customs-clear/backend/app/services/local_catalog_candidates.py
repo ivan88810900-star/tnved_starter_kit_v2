@@ -371,6 +371,26 @@ def _qualifier(normalized: str) -> bool:
     )
 
 
+_CONTEXT_START = re.compile(
+    r"^(?:для|при|из|без|с|со|в|во|на|под|к|по|от|путем|методом|способом|"
+    r"назначение|применение|использование|предназначен[а-я]*|используем[а-я]*|применяем[а-я]*|for|with|made of)\b"
+)
+
+
+def context_only(text: str) -> bool:
+    """A standalone use, material or property cannot introduce a product."""
+    name = _normalize_title(text).strip(" ,.;:-")
+    return bool(_CONTEXT_START.match(name) or _qualifier(name))
+
+
+def _product_words(text):
+    name = _normalize_title(_IDENTIFIERS.sub(" ", text))
+    if context_only(name):
+        return []
+    head = re.split(r"[,;()]|\b(?:для|из|при|на|под|от|в|во|с|со|по|к|for|with)\b", name, maxsplit=1)[0]
+    return [w for w in _words(head) if w not in _GENERIC]
+
+
 def _specific_title(text: str) -> str | None:
     """An official title can anchor a product; a bare qualifier cannot."""
     normalized = _normalize_title(text)
@@ -2049,16 +2069,15 @@ class CatalogCandidateIndex:
 
     def needs_product_name(self, text: str) -> bool:
         name = _normalize_title(text)
-        # An attested bare leaf can ask for its governing subject. A longer
-        # free description may start with a purpose yet still name the item.
+        # A bare use or other attribute needs its governing article.
         stated = re.sub(r" \d+\)$", "", name)
         if any(stated == phrase or (stated.endswith(" " + phrase)
                    and all(w in _GENERIC for w in _words(stated[:-len(phrase)])))
                for phrase in self.purpose_phrases):
             return True
-        if name in self.qualifiers or _PROPERTY_PHRASE.fullmatch(name):
-            return True
-        return len(name.split()) == 2 and re.match(r"^(?:из|для|без)\s+", name) is not None
+        return name in self.qualifiers or context_only(name) or (
+            " для " in name and not _product_words(name)
+        )
 
     def _prefix(self, prefix: str) -> dict[int,int]:
         if prefix in self.postings:
@@ -2214,6 +2233,12 @@ class CatalogCandidateIndex:
             return None
         categories = self.categories.get(wanted, ())
         titles = self.titles.get(wanted) or self.named_purposes.get(_USE_CLAUSE.sub(" ", wanted), ())
+        # A complete relation can be split across the two fields. Check
+        # the noun independently, allowing attested inflection in the label.
+        relation = _USE_CLAUSE.sub(" ", " " + wanted).strip()
+        if not titles and not categories and re.match(r"^во? ", relation):
+            titles = [d for name, docs in self.named_purposes.items()
+                      if name.endswith(" " + relation) for d in docs]
         if categories or titles:
             original = _subject_words(description)
             if not original:
@@ -2266,6 +2291,46 @@ class CatalogCandidateIndex:
         if len(matches) < 2:
             return None
         return [{**r, "needs_branch": True, "evidence": [description, clarification]} for r in matches]
+
+    def refine_product(self, description: str, clarification: str):
+        """Narrow the original article before any ranking or presentation limit."""
+        if not _product_words(description):
+            return [], False
+        # A complete quoted label may contain numeric bounds. Never drop numbers
+        # to make a partial description fit a different size or application.
+        combined = _normalize_title(description + " " + clarification)
+        exact = self.titles.get(combined)
+        if exact:
+            return [{**self.rows[i], "needs_branch": True} for i in exact], False
+
+        # Determine eligibility on the description alone. Re-scoring with extra
+        # words can otherwise promote a different article in a shared heading.
+        original, _ = self.search(description, limit=len(self.rows))
+        if not original:
+            return [], False
+        codes = {r["code"] for r in original}
+        narrowed, limited = self.search(combined, within_title=description, limit=len(self.rows))
+        result = [r for r in narrowed if r["code"] in codes]
+        # Prefer the article itself to e.g. parts whose description merely
+        # mentions the article. Keep all directly named variants for branching.
+        title = _normalize_title(description)
+        direct = [r for r in result if _normalize_title(self.positive_label(r["label"])).startswith(title + " ")]
+        if direct:
+            return direct, limited
+        # A match solely in a dependent phrase (e.g. "parts for X") is
+        # insufficient, even if no better-ranked article was found.
+        subject = _subject_words(description)
+        if not subject:
+            return [], False
+        forms = _word_forms(subject[0])
+
+        def names_article(label):
+            head = re.split(r"[(),;]|\b(?:для|из|при|в|во|на|с|со|от|под)\b",
+                            self.positive_label(label), maxsplit=1)[0]
+            return any(forms & _word_forms(w) for part in re.split(r"\s+(?:и|или)\s+", head)
+                       for w in _subject_words(part)[:1])
+
+        return [r for r in result if any(map(names_article, r["path"][1:]))], limited
 
     def search(self, text: str, limit: int=40, *, within_title: str = "") -> tuple[list[dict],bool]:
         text = _IDENTIFIERS.sub(" ",text)
