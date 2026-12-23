@@ -637,6 +637,32 @@ class CorpusBuilder:
             # Keep the complete printed expression alongside the locally reviewed code.
             self.rules[-1].update(code_expression=row[1], vehicle_kind=kind)
 
+        # Position 33 keeps its name and document; amendment 192 replaces only its code.
+        amendment = "192-pdf.pdf"
+        amendment_sha = "354a3801ef2d7b985f2c73010a784ff5b0af05412b88be5513d8223baff13ead"
+        if hashlib.sha256((path / amendment).read_bytes()).hexdigest() != amendment_sha:
+            raise ValueError("Изменился официальный скан № 192 с поправкой к позиции 33.")
+        headrest, = (row for row in table if row[0].startswith("33. "))
+        if headrest[:3] != ["33. Подголовники сидений", "9401 90 800 9", "сертификат соответствия"]:
+            raise ValueError("Позиция 33 не совпадает с исходной строкой № 77.")
+        self.editions[amendment] = {
+            "act_id": "eec77vehicles", "label": "Перечень № 77, позиция 33 с изменением по решению № 192",
+            "source_url": "https://docs.eaeunion.org/upload/iblock/a19/8j2y6lvgi7lae77sapznzenxydox6kn7/err_30122021_192_doc.pdf",
+            "sha256": amendment_sha, "effective_from": "2022-01-29",
+            "applies_to_relationships_from": "2022-01-01",
+        }
+        # Transcription from the signed image on physical page 4, tied to the digest above.
+        expression = "9401 99 000 9"
+        self.add(amendment, "tr", "Перечень № 77, поз. 33, физ. с. 21, прим. 1–2; № 192, приложение, п. 1 «б», физ. с. 4",
+                 headrest[0].split(". ", 1)[1], expression, documents=[headrest[2]], document_expression=headrest[2],
+                 conditions="Для ввоза нового отдельного сменного подголовника сиденья эксплуатируемого автомобиля "
+                            "сверьте наименование и код с документами изготовителя, состояние, назначение и состав поставки.",
+                 exceptions="Готовое сиденье со встроенным подголовником и другие части требуют отдельной проверки. "
+                            "Для сборочного производства проверьте п. 81 и прим. 3 приложения 10 ТР, для бывшего "
+                            "в употреблении или восстановленного компонента — п. 81. Прим. 2 перечня касается ТС и шасси.")
+        self.rules[-1].update(vehicle_kind="vehicle_headrest", original_edition_id=name, original_source_page=21,
+                              original_code_expression=headrest[1], source_page=4)
+
     def build(self, vehicle_sources=None, child_list_sources=None):
         self.conformity()
         self.child_goods()
@@ -678,7 +704,7 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--apparel-sources", type=Path, help="Папка с официальными 235-rus.zip и 136-2.zip")
     parser.add_argument("--electrical-sources", type=Path, help="Официальные сканы 28.pdf, 29.pdf и раздел section219.pdf")
-    parser.add_argument("--vehicle-sources", type=Path, help="Официальное исходное приложение 77-official-zip.zip")
+    parser.add_argument("--vehicle-sources", type=Path, help="Официальные 77-official-zip.zip и 192-pdf.pdf")
     parser.add_argument("--child-list-sources", type=Path, help="Официальные 109.pdf, 149.zip, 54.pdf; по умолчанию --apparel-sources")
     args = parser.parse_args()
     result = CorpusBuilder(args.sources, args.apparel_sources, args.electrical_sources).build(args.vehicle_sources, args.child_list_sources)

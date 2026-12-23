@@ -235,6 +235,14 @@
       "sha256": "45596fd131983be2bccf68cb41b80edccbda9ffb76a8545a9d6206d23a802495",
       "effective_from": "2015-08-14"
     },
+    "192-pdf.pdf": {
+      "act_id": "eec77vehicles",
+      "label": "Перечень № 77, позиция 33 с изменением по решению № 192",
+      "source_url": "https://docs.eaeunion.org/upload/iblock/a19/8j2y6lvgi7lae77sapznzenxydox6kn7/err_30122021_192_doc.pdf",
+      "sha256": "354a3801ef2d7b985f2c73010a784ff5b0af05412b88be5513d8223baff13ead",
+      "effective_from": "2022-01-29",
+      "applies_to_relationships_from": "2022-01-01"
+    },
     "child-list-109.pdf": {
       "act_id": "eec109_child_list",
       "label": "Решение Коллегии ЕЭК № 109 об изменении перечня детской продукции",
@@ -261,7 +269,7 @@
     {
       "id": "tr",
       "title": "ТР ЕАЭС, СС и ДС",
-      "rule_count": 135,
+      "rule_count": 136,
       "limit": "Выборка строк для одежды, мебели, игрушек и электротехники. Применимость к конкретному изделию и последующие поправки проверяются отдельно.",
       "status": "PARTIAL",
       "sources": [
@@ -269,6 +277,11 @@
           "edition_id": "136-2.zip",
           "source_url": "https://docs.eaeunion.org/documents/399/6965/",
           "title": "Решение Коллегии ЕЭК № 136"
+        },
+        {
+          "edition_id": "192-pdf.pdf",
+          "source_url": "https://docs.eaeunion.org/upload/iblock/a19/8j2y6lvgi7lae77sapznzenxydox6kn7/err_30122021_192_doc.pdf",
+          "title": "Перечень к ТР ТС 018/2011, решение Коллегии ЕЭК от 14.07.2015 № 77"
         },
         {
           "edition_id": "235-rus.zip",
@@ -20604,6 +20617,38 @@
       "valid_from": null,
       "valid_to": null,
       "vehicle_kind": "vehicle_seat"
+    },
+    {
+      "id": "95e0ff7d50f6bcceac45",
+      "edition_id": "192-pdf.pdf",
+      "family": "tr",
+      "description": "Подголовники сидений",
+      "code_expression": "9401 99 000 9",
+      "included": [
+        [
+          "9401990009",
+          "9401990009"
+        ]
+      ],
+      "excluded": [],
+      "direction": "import",
+      "directions": [
+        "import"
+      ],
+      "conditions": "Сверить назначение и вид изделия, границы регламента и документ в действующей редакции. Для ввоза нового отдельного сменного подголовника сиденья эксплуатируемого автомобиля сверьте наименование и код с документами изготовителя, состояние, назначение и состав поставки.",
+      "exceptions": "Готовое сиденье со встроенным подголовником и другие части требуют отдельной проверки. Для сборочного производства проверьте п. 81 и прим. 3 приложения 10 ТР, для бывшего в употреблении или восстановленного компонента — п. 81. Прим. 2 перечня касается ТС и шасси.",
+      "document_types": [
+        "сертификат соответствия"
+      ],
+      "document_expression": "сертификат соответствия",
+      "locator": "Перечень № 77, поз. 33, физ. с. 21, прим. 1–2; № 192, приложение, п. 1 «б», физ. с. 4",
+      "valid_from": null,
+      "valid_to": null,
+      "vehicle_kind": "vehicle_headrest",
+      "original_edition_id": "77-official-zip.zip",
+      "original_source_page": 21,
+      "original_code_expression": "9401 90 800 9",
+      "source_page": 4
     },
     {
       "id": "f98b056b33c9d977364e",
