@@ -1,0 +1,353 @@
+{
+  "cycle": 523,
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "native_turn_id": "01a2a2da-bd39-7cc2-ae08-3e52168ffecc",
+  "automation_id": "tariff",
+  "check_in": "2026-12-23T12:22:54.003Z",
+  "trigger_subtype": "UNKNOWN",
+  "previous_receipt": 7992129597,
+  "branch": "agent/local-catalog-payments-v1",
+  "refs": {
+    "main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+    "agent/orchestration-state": "b441aada178a629cf6e42c0e78e21819a86205dc",
+    "agent/local-catalog-payments-v1": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed"
+  },
+  "ownership": "f3c8a80b4d0ef39e6dd10b049259353f1187943d",
+  "board": "1d83ddadbffec8ba60089a2ebc9ce90765ba1e85",
+  "lease_acquired": "c8e9a130fca678485ffa326be06a23c9bf940f75",
+  "protection": {
+    "db_hold": true,
+    "neon": false,
+    "dml": false,
+    "merge": false,
+    "deploy": false,
+    "enforcement": false,
+    "a6": false,
+    "product_push": false
+  },
+  "base": "344bb239bf74d545bbf80c2a4563a5df1c8a780c",
+  "head": "f633be1e41b3624e0da8034a8aac0f2e44155eed",
+  "tree": "4d70c08e901ddbff53db996326a4f36cdd59554f",
+  "commits": [
+    "bb3809a29c4e8a84fd15ca690f74dac5215ce7d8",
+    "e729371950dab6c0e55948d478c0e1564abf382b",
+    "f633be1e41b3624e0da8034a8aac0f2e44155eed"
+  ],
+  "local_bundle": {
+    "name": "Tariff-f633be1e-from-1f9aa46c.bundle",
+    "sha256": "6eae0b63d395ffec6060fd199e51a2adeec9afa26be3832b5d0a842e9ea5b23c",
+    "base": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+    "restored": true,
+    "unpublished": 36
+  },
+  "frontend_tree": "1098cf69b6b5969e687e904a00539ea09753a52c",
+  "backend_tree": "ecf438dce3970e8d4313deaaf068341711b7c63a",
+  "build": {
+    "favicon.ico": "4fe1ff53a3c444f7e347fb4b2356c2987b08e312ea467709d8377d7ccdf29271",
+    "index.html": "c6408bc3d2cb3e9e5bf00f68deb458c17d24ea77777bb85df85a707ea695cdc4",
+    "favicon.svg": "02e525afaa6826cba9d242f06c385e03cf912c78286ad80e7910bdf087030da8",
+    "assets/index-DXjNg9by.js": "d288a3e609393536cfb95039c2af9aedd0876f9025ad91e60aa2852fe80bc0a4",
+    "assets/index-Bz8ER0wb.css": "36fa18249133672a500f53f4b47ecee2991257458d7ab9486771288519961c3d"
+  },
+  "code": {
+    "customs-clear/backend/app/services/local_ntm_rules.py": "d58633633a83431b741664fb3ff0fa788ed7582d195ea198f96f1c8a346d5e18",
+    "customs-clear/backend/app/services/local_pilot_ntm.py": "7e62884eb8db0be972ced51e9ea0bca932e356208ec85fd05569962761897230",
+    "customs-clear/backend/app/local_pilot.py": "d886476442b9694caed9341447e119c1dbf157acd1242ebcda88b3d4b84a42cf",
+    "customs-clear/backend/tests/test_local_ntm_rules.py": "2d88b27745c233ed42b52f5e88c683b128865455141aa206e6ea7057760fcaea",
+    "customs-clear/backend/tests/test_local_pilot_ntm.py": "57d18bc6dd88551e367b7d54e11dcee52741d524c976cd827cf84422b3856e96",
+    "customs-clear/frontend/src/components/tnved/LocalNormativeCheck.tsx": "c8988e9cdc1be0b5278e3cb3384f9c0938be3d7f41e61b1b9531a5e35f45de32",
+    "customs-clear/backend/scripts/build_local_ntm_corpus.py": "406cfcb8810a86541db5eb419d0e3692dbadd5886d3e0b138bda37bef8d77328",
+    "customs-clear/backend/data/local_ntm_rules.json": "276b6682fb0ea918de7d75e342bc7f52c4ea92b867edc45b19dbe3ce5ed66c6e"
+  },
+  "local_dir": "Tariff-01a2a2da-bd39-7cc2-ae08-3e52168ffecc",
+  "local_archive": "Tariff-523-f633be1e.zip",
+  "catalog_sha256": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+  "chapter94_pdf": "e87d6249bc007ce274fe3d3ffe575559c65340393100bfdb1ef4ff12c9b232bd",
+  "chapter94_rate_part": "801d55faf8853a51f00431fbf669bb014fc13d06930c1619f0925fd6a2eec180",
+  "staging96": {
+    "archive": "evidence/2026-12-01-parallel/r492/ett/staging96/Tariff-ETT-staging-96-chapters.zip",
+    "sha256": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+    "codes": 13294,
+    "parts": 207,
+    "syntax_status": {
+      "PARSED": 10365,
+      "AMBIGUOUS": 2929
+    },
+    "admitted": 0,
+    "sql": "evidence/2026-12-01-parallel/r492/minimal-target-read-96.sql",
+    "sql_sha256": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def",
+    "executed_on_postgresql": false,
+    "chapters": 96,
+    "change": 0
+  },
+  "worker_proofs": {
+    "app/matrix/result.json": "2d49552f06b6464e3a1d3f372dda425001059d56afe88b286226a8bb766c209e",
+    "app/payments/result.json": "c8c36b653154ec4c2f3df2bf4fb976e894bf699c1707a7065c2088dbd5a9b3d9",
+    "app/matrix/invoice.json": "d856b9f385a60d463aad287fdae078dc740ebc4a794c381b86662d083bcb9586",
+    "FORECAST_RU.md": "3c15ebb6faf3dc367b8504659ce8437c2c97dd9c917b1d262d263d0acecc9d0e",
+    "metrics.json": "6831c008d7dfd64feba41717789ea7f125565d60720d3fd6c1fd3032318b0a88",
+    "workers/ett/result/check.json": "eb4fa07d3c8faae87fae547f88e1a6170a0e3d51c966ed1c71016ae5931e671d",
+    "workers/ntm/result/replay.json": "c98baf65da7400017c859e40f47a984300bccc2c9d8d926d2c4e9cd12e3035ec",
+    "workers/ntm/result/sources.json": "dfdbb62941bf1911a437a2aa42f9962f420cd97155a2d894620535909ad08232",
+    "workers/review/result/check.json": "a1f7bee6b3849e826513b0b433832935c118b6613f0771e7e9d389b9d6ca5992",
+    "workers/review/accept/check.json": "05511ff5f2c62e28be310d158e804534cef7664ce0ae981e95b1f4a1967f5125",
+    "changes.patch": "91bcbc27fc857313b7c717fdf95926cbfab2a6e57365740beec5f2c32e8a6431",
+    "qa/outcome.json": "84f27d11a078ba89e6c23e7cd3c935e831b160e74e5260ee26d587a1a0a787d4"
+  },
+  "workers": [
+    {
+      "id": "/root/ett",
+      "branch": "agent/mac-ett-523",
+      "worktree": "workers/ett/tree",
+      "head": "344bb239bf74d545bbf80c2a4563a5df1c8a780c",
+      "files": [],
+      "output": "workers/ett/result",
+      "results": [
+        "check.py",
+        "check.json",
+        "REPORT_RU.md"
+      ]
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-ntm-523",
+      "worktree": "workers/ntm/tree",
+      "head": "344bb239bf74d545bbf80c2a4563a5df1c8a780c",
+      "files": [
+        "customs-clear/backend/scripts/build_local_ntm_corpus.py",
+        "customs-clear/backend/data/local_ntm_rules.json"
+      ],
+      "output": "workers/ntm/result",
+      "results": [
+        "sources.py",
+        "sources.json",
+        "replay.py",
+        "replay.json",
+        "REPORT_RU.md"
+      ]
+    },
+    {
+      "id": "/root/review",
+      "branch": "agent/mac-review-523",
+      "worktree": "workers/review/tree",
+      "head": "e729371950dab6c0e55948d478c0e1564abf382b",
+      "files": [],
+      "output": "workers/review/result",
+      "results": [
+        "check.py",
+        "check.json",
+        "REPORT_RU.md"
+      ]
+    },
+    {
+      "id": "/root/review",
+      "branch": "agent/mac-review-523-fix",
+      "worktree": "workers/review/fixed",
+      "head": "f633be1e41b3624e0da8034a8aac0f2e44155eed",
+      "files": [],
+      "output": "workers/review/accept",
+      "results": [
+        "check.py",
+        "check.json",
+        "REPORT_RU.md"
+      ]
+    }
+  ],
+  "a0": {
+    "id": "/root",
+    "branch": "agent/mac-headrest-523",
+    "worktree": "candidate",
+    "base": "344bb239bf74d545bbf80c2a4563a5df1c8a780c",
+    "integration": "agent/local-catalog-payments-v1",
+    "files": [
+      "customs-clear/backend/app/services/local_ntm_rules.py",
+      "customs-clear/backend/app/services/local_pilot_ntm.py",
+      "customs-clear/backend/app/local_pilot.py",
+      "customs-clear/backend/tests/test_local_ntm_rules.py",
+      "customs-clear/backend/tests/test_local_pilot_ntm.py",
+      "customs-clear/frontend/src/components/tnved/LocalNormativeCheck.tsx"
+    ],
+    "output": "qa"
+  },
+  "ntm": {
+    "sources": [
+      "№ 77 поз. 33, с. 21",
+      "№ 192 приложение п. 1 «б», с. 4",
+      "ТР ТС 018/2011, прил. 10 поз. 32, с. 384, фрагменты"
+    ],
+    "original_code": "9401908009",
+    "expression": "9401 99 000 9",
+    "rule_id": "95e0ff7d50f6bcceac45",
+    "rules": 619,
+    "unchanged": 618,
+    "rebuilds": 2,
+    "corrupt_rejected": 2,
+    "operational_window": [
+      "2026-10-08",
+      "2026-12-01"
+    ],
+    "scope": "import / vehicle_headrest / replacement / m1 / whole description",
+    "registry_verified": false,
+    "shipment_verified": false,
+    "assessment": "INSUFFICIENT_EVIDENCE"
+  },
+  "browser": {
+    "by": "/root",
+    "chrome": "154.0.8037.97",
+    "requests": 24,
+    "conditional": 7,
+    "withheld": 17,
+    "narrow_390": 18,
+    "seat_controls": 2,
+    "xlsx_lines_replayed": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "confirmed_then_reopened": [
+      2,
+      3
+    ],
+    "not_selected": [
+      4,
+      5
+    ],
+    "errors": 0
+  },
+  "payments": {
+    "manual": true,
+    "value": 10000,
+    "fx_eur_rub": 100,
+    "net_weight_kg": 12.5,
+    "day": "2026-12-01",
+    "receipts": [
+      [
+        "9401990009",
+        "10 % плюс 0,08 евро за 1 кг",
+        1100
+      ],
+      [
+        "9401200009",
+        "10 % плюс 0,17 евро за 1 кг",
+        1212.5
+      ]
+    ],
+    "downloaded_equals_http": 2,
+    "total_payable_rub": null,
+    "verified_rate": false
+  },
+  "checks": {
+    "independent": "/root/review · isolated TestClient, saved source files, UI source",
+    "before": {
+      "head": "e729371950dab6c0e55948d478c0e1564abf382b",
+      "passed": 65,
+      "failed": 6
+    },
+    "after": {
+      "head": "f633be1e41b3624e0da8034a8aac0f2e44155eed",
+      "passed": 71,
+      "failed": 0
+    },
+    "unittests": {
+      "passed": 201,
+      "skipped": 6,
+      "reason": "app.main imported with tests configuration needs fitz"
+    },
+    "safety": {
+      "verified_on": "e729371950dab6c0e55948d478c0e1564abf382b",
+      "passed": [
+        120,
+        4
+      ],
+      "same_inputs": true,
+      "snapshot": "f633be1e41b3624e0da8034a8aac0f2e44155eed"
+    },
+    "typescript": true,
+    "vite_identical": 2,
+    "ci_scope": "1f9aa46c only",
+    "invoice_probe": "16 scenarios. Two detailed descriptions still return a general question. No automatic choice."
+  },
+  "unique": {
+    "commits": 3,
+    "unpublished": 36,
+    "ett": 0,
+    "ntm": 1,
+    "legal_admitted": 0,
+    "invoice_new_xlsx_pairs": 0,
+    "invoice_rechecked_lines": 4,
+    "manual_receipts": 2,
+    "card_requests": 24,
+    "seat_controls": 2,
+    "classification_diagnostic_probes": 16,
+    "corrected_reviewer_cases": 6
+  },
+  "remaining": {
+    "ЕТТ": "96 глав, 207 частей, 13 294 строки. 10 365 PARSED и 2 929 AMBIGUOUS. У сложной ставки сохранено исходное написание. Осталась техническая нормализация без догадок.",
+    "Нетарифные меры": "619 правил, прежние 618 сохранены. У 10 из 12 семейств частичное покрытие, у export_control и trois только источники. Отдельный подголовник рассмотрен в узком сценарии M1.",
+    "Юридическая актуальность": "Все 13 294 строки UNVERIFIED, 0 допущено. Историческое окно сверки с 08.10 по 01.12.2026. Актуальность на дату, реестр, область документа и связь с партией требуют отдельной проверки.",
+    "Платежи": "Две ручные комбинированные формулы, два совпадения квитанций с HTTP. Автоматическое применение и окончательная сумма заблокированы. Для оплаты нужны проверенные основания.",
+    "Инвойс": "Из прежнего XLSX проверены четыре строки. Два выбора восстановлены, отдельная деталь и комплект открыты. В двух дополнительных примерах подбор не продвигается после указания материала и назначения.",
+    "Помощник": "Подсказка учитывает описание и подтверждённые факты. Исправлены шесть формулировок. Свободный текст вне набора и сценарий фото остаются открыты.",
+    "Источники": "Сверены №77, №192 и фрагменты ТР ТС 018/2011. Хеш полного ТР неизвестен. ZIP 96 глав и отдельный SQL проверены по SHA. Перенос и проверка в PostgreSQL не выполнялись.",
+    "Интеграция": "36 локальных коммитов после 1f9aa46c. Bundle восстановлен. Прошёл 201 тест продукта, шесть пропусков полного API из-за fitz. На GitHub CI относится к опубликованной версии 1f9aa46c."
+  },
+  "calendar": {
+    "native": [
+      517,
+      518,
+      523
+    ],
+    "excluded_manual": [
+      519,
+      520,
+      521,
+      522
+    ],
+    "rows": [
+      [
+        517,
+        8,
+        24,
+        16,
+        8,
+        3
+      ],
+      [
+        518,
+        5,
+        2,
+        2,
+        0,
+        2
+      ],
+      [
+        523,
+        3,
+        0,
+        0,
+        0,
+        2
+      ]
+    ],
+    "totals": [
+      16,
+      26,
+      18,
+      8,
+      7
+    ],
+    "limited_checkpoint": [
+      "2026-12-24",
+      "2026-12-28"
+    ],
+    "full_technical_review": [
+      "2027-03-15",
+      "2027-04-26"
+    ],
+    "confidence": "low",
+    "release_date": null,
+    "legal_forecast": null
+  },
+  "NEXT_LOCAL": "На f633be1e открыть qa/parts.json, случаи 1–14, и воспроизвести два отказа для отдельной части с указанным материалом. Проследить _invoice_seat_text → seat_floor_candidates → find_candidates. По с. 4–5 главы 94 и путям 940191/940199 проверить изделие, материал, применение в авиации и промсборке, состав поставки. При достаточном основании предложить уточнение и только явный выбор ветви в инвойсе. Сверить серверный отказ при подмене товара, повторное открытие, XLSX и привязку расчёта в Chrome. Код и название из перечня документов сами по себе выбор не обосновывают."
+}
