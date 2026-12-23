@@ -192,6 +192,22 @@ function comparison(a: Receipt,b: Receipt) {
   return {basis_change:basisChange,fee_basis_change:feeBasisChange,items};
 }
 
+export async function recheckInvoiceReceipt(binding: InvoiceQuoteContext, receipt: Receipt) {
+  if (!receipt.invoice_proof || receipt.invoice_ref !== binding.reference ||
+      receipt.invoice_line !== binding.line || !receipt.measure_source || !Object.hasOwn(origins,receipt.measure_source)) {
+    throw new Error('Сверьте строку инвойса и исходные данные квитанции.');
+  }
+  try {
+    await invoiceQuoteProof(binding,receipt.inputs,receipt.measure_source,receipt.invoice_proof);
+  } catch (error) {
+    const status = isAxiosError(error) ? error.response?.status : undefined;
+    if (status === 409 || status === 404) {
+      throw new Error(`Не удалось подтвердить строку № ${binding.line}. Сверьте выбранный код и данные строки в инвойсе. Выполните расчёт заново.`);
+    }
+    throw new Error(`Не удалось проверить строку № ${binding.line}. Повторите проверку перед сохранением.`);
+  }
+}
+
 export function LocalQuoteComparison({context,current}: {context?: InvoiceQuoteContext; current?: Receipt}) {
   const [first,setFirst]=React.useState<Receipt>(),[second,setSecond]=React.useState<Receipt>();
   const [replayed,setReplayed]=React.useState<PaymentQuoteResponse>();
@@ -205,18 +221,6 @@ export function LocalQuoteComparison({context,current}: {context?: InvoiceQuoteC
     setSecond(undefined);
   }
 
-  async function checkBinding(binding: InvoiceQuoteContext, receipt: Receipt, source: MeasureSource) {
-    try {
-      await invoiceQuoteProof(binding,receipt.inputs,source,receipt.invoice_proof);
-    } catch (error) {
-      clearComparison();
-      const status = isAxiosError(error) ? error.response?.status : undefined;
-      if (status === 409 || status === 404) {
-        throw new Error(`Не удалось подтвердить строку № ${binding.line}. Сверьте выбранный код и данные строки в инвойсе. Выполните расчёт заново.`);
-      }
-      throw new Error(`Не удалось проверить строку № ${binding.line}. Повторите проверку перед сравнением.`);
-    }
-  }
   async function validate(receipt: Receipt, replay: boolean) {
     const line = receipt.invoice_line;
     if (!context || !line || !Number.isSafeInteger(line) || line < 1 || !receipt.invoice_ref || !receipt.invoice_proof
@@ -232,7 +236,12 @@ export function LocalQuoteComparison({context,current}: {context?: InvoiceQuoteC
     } else if (receipt.invoice_ref !== context.reference) {
       throw new Error('Квитанция не соответствует текущей строке инвойса. Проверьте код и исходные данные.');
     }
-    await checkBinding(binding,receipt,receipt.measure_source);
+    try {
+      await recheckInvoiceReceipt(binding,receipt);
+    } catch (error) {
+      clearComparison();
+      throw error;
+    }
     if(!replay) return receipt;
     const result=await fetchPaymentQuote(receipt.inputs);
     if (normalizedResult(ettReference(result)) !== normalizedResult(ettReference(receipt.result))) {

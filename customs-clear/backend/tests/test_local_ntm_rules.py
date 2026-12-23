@@ -511,6 +511,15 @@ class LocalRuleCorpusTests(unittest.TestCase):
                              dict(operation_date="2026-12-02"), dict(operation_date=None)):
                 check(name, confirm, 0, **conflict)
         ambiguous = "Сиденье автомобильное с подголовником"
+        for title in ("Сиденье автомобильное без подголовника",
+                      "Готовое переднее левое сиденье автомобиля без подголовника"):
+            check(title, "complete", 1)
+            for conflict in ("unknown", "integrated", "separate"):
+                check(title, conflict, 0)
+            check(title + " и чехол", "complete", 0)
+            check(title + " и чехол", "integrated", 0)
+        check("Подушка сиденья автомобиля без подголовника", "complete", 0)
+        check("Сиденье автомобильное со встроенным подголовником без подголовника", "complete", 0)
         self.assertIn("подголовник", " ".join(check(ambiguous, "unknown", 0)["questions"]).lower())
         check(ambiguous, "complete", 0)
         check("Сиденье автомобильное со встроенным подголовником", "complete", 0)

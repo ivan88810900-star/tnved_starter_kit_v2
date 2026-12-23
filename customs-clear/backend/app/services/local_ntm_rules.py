@@ -535,8 +535,10 @@ def _seat_description_agrees(description, configuration):
     # Only an explicit fact about the delivered item can resolve an extended
     # invoice description. Never copy the classification answer into this form.
     if configuration in {"complete", "integrated"}:
-        if configuration == "complete" and "подголовник" in name:
-            return False
+        if configuration == "complete":
+            name = name.removesuffix(" без подголовника")
+            if "подголовник" in name:
+                return False
         answer = "встроенный подголовник" if configuration == "integrated" else ""
         name, _, question = _invoice_seat_text(name, answer)
         if question:
@@ -556,10 +558,10 @@ def _seat_questions(description, direction, operation, kind, context, configurat
     if configuration == "separate":
         questions.append("Для отдельной детали или комплекта проверьте состав поставки и код каждой позиции. Условия для готового сиденья на них не распространяются автоматически.")
     elif kind == "vehicle_seat" and not _seat_description_agrees(description, configuration):
-        if "подголовник" in description.casefold() and configuration != "integrated":
-            questions.append("Подголовник встроен в сиденье или поставляется отдельно? Сверьте комплектность по документации изготовителя.")
-        elif configuration == "unknown" and _seat_description_agrees(description, "complete"):
+        if configuration == "unknown" and _seat_description_agrees(description, "complete"):
             questions.append("Уточните комплектность по документации изготовителя. Поставляется одно готовое сиденье или комплект отдельных изделий?")
+        elif "подголовник" in description.casefold() and configuration != "integrated":
+            questions.append("Подголовник встроен в сиденье или поставляется отдельно? Сверьте комплектность по документации изготовителя.")
         else:
             questions.append("Описание не подтверждает одно готовое автомобильное сиденье. Проверьте состав поставки, вид изделия и назначение.")
     elif kind != "vehicle_seat":

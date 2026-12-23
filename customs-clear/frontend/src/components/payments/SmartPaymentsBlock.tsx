@@ -2,7 +2,7 @@ import { parseManualDutyPercent } from '../../utils/dutyRate';
 import React from 'react';
 import { initialLocalInputs, LocalQuoteInputs, localQuoteFields, type InvoiceMeasure } from './LocalQuoteInputs';
 import { Calculator } from 'lucide-react';
-import { QuoteTariffReference, LocalQuoteComparison, feeBasisLabels, powertrainLabels, type FeeBasis, type VehiclePowertrain, invoiceQuoteProof, saveQuoteFile, type InvoiceQuoteContext, type MeasureSource, type Receipt } from './LocalQuoteComparison';
+import { QuoteTariffReference, LocalQuoteComparison, feeBasisLabels, powertrainLabels, type FeeBasis, type VehiclePowertrain, invoiceQuoteProof, recheckInvoiceReceipt, saveQuoteFile, type InvoiceQuoteContext, type MeasureSource, type Receipt } from './LocalQuoteComparison';
 import {
   fetchPaymentQuote,
   type PaymentLineStatus,
@@ -103,6 +103,32 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
   const [error, setError] = React.useState<string | null>(null);
   const [receipt, setReceipt] = React.useState<Receipt>();
   const [quote, setQuote] = React.useState<PaymentQuoteResponse | null>(null);
+  const [comparisonVersion, resetComparison] = React.useReducer(n => n + 1, 0);
+  const mounted = React.useRef(false);
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  async function downloadReceipt() {
+    if (!receipt || loading) return;
+    if (invoiceContext) {
+      setLoading(true);
+      try {
+        await recheckInvoiceReceipt(invoiceContext, receipt);
+      } catch (reason) {
+        if (!mounted.current) return;
+        setReceipt(undefined);
+        setQuote(null);
+        resetComparison();
+        setError(reason instanceof Error ? reason.message : 'Сверьте строку инвойса перед сохранением.');
+        return;
+      } finally {
+        if (mounted.current) setLoading(false);
+      }
+    }
+    if (mounted.current) saveQuoteFile(receipt,'Tariff-'+receipt.inputs.hs_code+'-расчёт.json');
+  }
   const isLiveAnimalCode = /^010[2-5]\d{6}$/.test(hsCode.replace(/\D/g, ''));
 
   const loadQuote = React.useCallback(async () => {
@@ -424,7 +450,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
           </div>
 
           {localPreview && receipt && <button type="button" className="cc-btn-secondary"
-            onClick={()=>saveQuoteFile(receipt,'Tariff-'+quote.hs_code+'-расчёт.json')}>Сохранить предварительный расчёт (JSON)</button>}
+            disabled={loading} onClick={()=>void downloadReceipt()}>Сохранить предварительный расчёт (JSON)</button>}
           {quote.warnings.length > 0 ? (
             <section aria-labelledby="payment-warnings-heading" className="space-y-2">
               <h4 id="payment-warnings-heading" className="text-sm font-semibold text-slate-800">
@@ -500,7 +526,7 @@ export const SmartPaymentsBlock: React.FC<Props> = ({ hsCode, description, class
       ) : loading ? (
         <p className="text-sm text-slate-500">Формирование расчёта платежей…</p>
       ) : null}
-      {localPreview && <LocalQuoteComparison context={invoiceContext} current={quote ? receipt : undefined}/>}
+      {localPreview && <LocalQuoteComparison key={comparisonVersion} context={invoiceContext} current={quote ? receipt : undefined}/>}
     </div>
   );
 };
