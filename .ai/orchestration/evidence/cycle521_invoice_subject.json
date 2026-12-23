@@ -1,0 +1,79 @@
+{
+  "cycle": 521,
+  "mode": "OWNER_FOLLOWUP",
+  "date": "2026-12-22",
+  "base": "7ed3b0f095f92d06f15fb86365f9a8205a63d437",
+  "branch": "agent/local-catalog-payments-v1",
+  "candidate": "d5c558ab8ba106bd7564267cacf04b2ee3ab8efc",
+  "tree": "b3086a85d2556ab81848f67f3d7c875d340bb77b",
+  "commits": [
+    "56c05087126076bfbfa629bc15849dd449c50d21",
+    "5d6da1cb8b663803d16126a13f5052938fc5ecc5",
+    "d5c558ab8ba106bd7564267cacf04b2ee3ab8efc"
+  ],
+  "frontend_tree": "fa39dbba9610b74f9630550117c7e9cd19c11f29",
+  "backend_tree": "43b0df5262f0395e1069c1bdde083be6f1cad821",
+  "files": {
+    "customs-clear/backend/app/services/local_catalog_candidates.py": "024ab5cd4a8c047d470361924af0846c9e4cbf808de4f142efd23e469f306a92",
+    "customs-clear/backend/app/services/local_pilot_invoice.py": "bd804764483c5a0e6c7b2a1adb33ab53302a1baa70d6e38a525175165891ae7e",
+    "customs-clear/backend/app/api/local_pilot_invoice.py": "9bdc9e55944004ae1c85a1be9231fdb3bd2fe30867b7d4343193e74da5d7503a",
+    "customs-clear/backend/tests/test_local_catalog_candidates.py": "5c9d9d5c66521f3c14ad00d293b0350c2f12ef04aef5ce620018607e5bf691ba",
+    "customs-clear/backend/tests/test_local_pilot_invoice.py": "f4f02885417f5622473d4ff2390c3964c0fdd3ca441b38240e217f7011fc1c87"
+  },
+  "local_bundle": {
+    "name": "Tariff-d5c558ab-from-1f9aa46c.bundle",
+    "sha256": "e7d85bc32d6e5818fff03fa38b772ede2bb3f0dcac7de1a86bc00bb76a42da0e",
+    "restored": true,
+    "prerequisite": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+    "unpublished_count": 30
+  },
+  "prior_cycle": {
+    "cycle": 520,
+    "product": "7ed3b0f095f92d06f15fb86365f9a8205a63d437",
+    "files": 77,
+    "inputs": 18,
+    "manifest": "9892b84c63ad58ecf7dca3bbe011c5572ca0afad7ee1de922bb95aba615345cc",
+    "bundle": "d1f28630a3c3ce6ec4090a09385dc912d346efffc3b1c59cd92a426d57b48bb5"
+  },
+  "diagnosis": {
+    "files": 57,
+    "manifest": "00a3414c06907e8a49fd27625bf2ec5f43c74fcdc544fdf8b2ed5c419fa8fb3a",
+    "prior_receipt": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-7912078734"
+  },
+  "catalog_sha256": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+  "coordinator": "/root",
+  "lease_acquired": "80bb2a019d3566123c331a1974cfb48df907a6a3",
+  "reviewer": "/root/review",
+  "review_scope": "Independent archived code, isolated catalog, FastAPI TestClient, XLSX, line handoff and local quote binding. No remote CI for this SHA.",
+  "independent": {
+    "negative_clear": 41,
+    "positive_found": 15,
+    "extra_pairs": 60,
+    "one_field": 32,
+    "history_quarantined": 28,
+    "history_valid": 13,
+    "new_rejected": 22,
+    "new_valid": 11,
+    "incorrect_numeric_bounds_rejected": 10,
+    "comparison_sha256": "ece7b0f67df702cfe89f7716bb96f7d74274ee1d24a6c3e06b066944749fffb4",
+    "numbers_sha256": "dc787bc91805fa4cb92b81a001db1102a1b8c63ddee7ef83bd3bce6852d68692"
+  },
+  "local": {
+    "passed": 197,
+    "skipped_missing_fitz": 6,
+    "negative_probes": 35,
+    "two_process_requests": [
+      52,
+      28
+    ],
+    "read_sha256": "31aa1983b32c79d8dad94c093d5d73abd26c5bca48f3d42cc1b43467bb6a8ac0",
+    "active_before": 5,
+    "active_after": 3,
+    "old_file_unmodified": true
+  },
+  "db_hold": true,
+  "product_push": false,
+  "deploy": false,
+  "merge": false,
+  "enforcement": false
+}
