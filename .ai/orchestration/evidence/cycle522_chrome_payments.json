@@ -1,0 +1,323 @@
+{
+  "cycle": 522,
+  "mode": "OWNER_FOLLOWUP",
+  "native_turn_id": "01a2a2ab-b34c-7fc0-ae86-1e7d8882984d",
+  "base": "d5c558ab8ba106bd7564267cacf04b2ee3ab8efc",
+  "head": "344bb239bf74d545bbf80c2a4563a5df1c8a780c",
+  "tree": "51874146746d481fd3b910eae5822fd0d70c1330",
+  "refs": {
+    "main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+    "agent/orchestration-state": "80bb2a019d3566123c331a1974cfb48df907a6a3",
+    "agent/local-catalog-payments-v1": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed"
+  },
+  "protection": {
+    "db_hold": true,
+    "neon": false,
+    "dml": false,
+    "merge": false,
+    "deploy": false,
+    "enforcement": false,
+    "a6": false,
+    "product_push": false
+  },
+  "ownership": "f3c8a80b4d0ef39e6dd10b049259353f1187943d",
+  "board": "1d83ddadbffec8ba60089a2ebc9ce90765ba1e85",
+  "date": "2026-12-23",
+  "lease_acquired": "3ada013fcc4e255c319786c101e772f3a92adb1d",
+  "previous_receipt": 7950693456,
+  "previous_evidence": "cycle521_invoice_subject.json",
+  "activity": "manual, no new native success counted",
+  "branch": "agent/local-catalog-payments-v1",
+  "commits": [
+    "c383f7da35231f2c7a2a4dfd4da7cd82c0e9ad6a",
+    "213655cf9651f7f7637b1a0739e3d101233d4ff1",
+    "344bb239bf74d545bbf80c2a4563a5df1c8a780c"
+  ],
+  "local_bundle": {
+    "sha256": "393214993b47dbbe9007c0fb588225dd5b2a6fc75f0ba70c697cd66aeb827781",
+    "prior": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+    "bundle": "Tariff-344bb239-from-1f9aa46c.bundle",
+    "count": 33,
+    "restored": true
+  },
+  "frontend_tree": "55d6de29f0008255f4f4426b9f1e0039e40cab4f",
+  "backend_tree": "cde217fb5118ef99e77c3319b7a618edce558328",
+  "build": {
+    "favicon.ico": "4fe1ff53a3c444f7e347fb4b2356c2987b08e312ea467709d8377d7ccdf29271",
+    "index.html": "f5e652661d67f49a9affb37d5a0df7fbbf383bf59f72c20a3d6c341b17225e17",
+    "favicon.svg": "02e525afaa6826cba9d242f06c385e03cf912c78286ad80e7910bdf087030da8",
+    "assets/index-DQgTL443.js": "0abd27527e5a8441132f651ee5895095b402a2d876061fe634afa8c0d2411c54",
+    "assets/index-Bz8ER0wb.css": "36fa18249133672a500f53f4b47ecee2991257458d7ab9486771288519961c3d"
+  },
+  "code": {
+    "customs-clear/frontend/src/components/payments/LocalQuoteComparison.tsx": "88ee4de736e14990a652db83b39cdee8a23f8867b3be485dcb237ee8a91a2779",
+    "customs-clear/backend/app/services/local_ntm_rules.py": "27250a609b2c725e6c82b0ba5f83d7b7ec3b0085f2aaaaa6733241ac947d0a76",
+    "customs-clear/backend/tests/test_local_ntm_rules.py": "6856a4f997db0ef23f07036d8cf1e161aef0434f3ae415b322f1b01051d430bf",
+    "customs-clear/frontend/src/components/tnved/LocalNormativeCheck.tsx": "9f6909d26089c3eb2e47933d42dc98ec8e6a541ee5defd4d6a2e06962a2b9c82",
+    "customs-clear/backend/app/local_pilot.py": "674911acbd934fe1cd20db882198b62937d0961e215e32e25b7c0253fe817161",
+    "customs-clear/backend/app/services/local_pilot_ntm.py": "5b66d9e6ba72330ae3c91b413d4008b8bb9ab8d649086c2cd24f9f641da61c0c",
+    "customs-clear/backend/tests/test_local_pilot_ntm.py": "da9f55f461cd9d8228abc99988dc36c86a48dd1abb306dfb5be8845c1a148394",
+    "customs-clear/frontend/src/components/payments/SmartPaymentsBlock.tsx": "de09c74c298138136182d168d2a10d8ddaaad00f9b1d3ffba4e230eac4d091df"
+  },
+  "patch_sha256": "8034dfd2813e894836f3c49099205f3b6a5de68c150dd80652f6b4660d511708",
+  "catalog_sha256": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+  "browser": "154.0.8037.97",
+  "results": {
+    "purpose-r2": {
+      "commands.json": "f87e34be5173f5276ab471945c51821ad621ac0087c93310be66d0867192dc08",
+      "config.json": "10af02b6468f0fbc7ad8ff08cb1ee491aae4cb4ed0e761663a3bc30d56ce9ace",
+      "demo.xlsx": "e63f0188b327b2e6a655f67afb4a33958e090ea72e2791e5e28bcdac80dc8a80",
+      "read.cjs": "f0a2bdc935a769857da682be895a3fab18be93d0cb75686cc6cd578dabec2efc",
+      "result.json": "ef1d8d029176a300726806a57aab24b5ad5674f4d312f9c7c33746dc5ae55ba5",
+      "synthetic-export.xlsx": "79905cab0d7c487a25aa7e72e2251fc7c61ec2c16d12c45202c68b072864af52"
+    },
+    "integrated": {
+      "commands.json": "97e2cb3a1b8592f3d09f88198a6c49c83dcb3dd38fa0fa15867058bf380af187",
+      "config.json": "10af02b6468f0fbc7ad8ff08cb1ee491aae4cb4ed0e761663a3bc30d56ce9ace",
+      "configurations.json": "11e420aa3314c20cc15142542e004c4624fddb94c24c8ee2470ad825ff5d3fa8",
+      "demo.xlsx": "700a03dccf64b28bdaf004ac206d7b5683c6163fdb73fabbfe61b518198b89e2",
+      "read.cjs": "0ae7ccac485a7278f30491bb6d87b730dc8cc1eecac4b7e5cc73342c0e7f5617",
+      "result.json": "4b832f467db40c2c7c9219893673eba76b8a01c08e89a624b98e22f19e85558a",
+      "synthetic-export.xlsx": "bddba0881315915b5f0c9f4d59ca8175149e5a71231caa2d27bacdba9f6a7f20"
+    },
+    "after": {
+      "changed.xlsx": "ce150d446aac34e184820114e5bdb510cc6390f641e9d0aa279dc82b83d10249",
+      "commands.json": "5ebc84bb4047134dc5c8570a874a96e4c46dae50109a37e1936c503c8a0e39e6",
+      "config.json": "10af02b6468f0fbc7ad8ff08cb1ee491aae4cb4ed0e761663a3bc30d56ce9ace",
+      "conflict.json": "e473a0e2128820ccfba87913d3340f76744f2829cb5343e2ca6924e9bedcf1f3",
+      "demo.xlsx": "700a03dccf64b28bdaf004ac206d7b5683c6163fdb73fabbfe61b518198b89e2",
+      "old.json": "fc5d8aee5d713339a770b3070a98761707c7bceb0bba13de8e8aa143f48c905d",
+      "read.cjs": "6e6fe50cf0d7dd4b02e2677ddbb0b2e0314b1a7c29b6ecbe5adb6df570e4d246",
+      "result.json": "c31fca2a71dc9973b69972b7ad441e6312ec568b5ee66d645265b9a2f45f87d2",
+      "synthetic-export.xlsx": "ac6d81a0bf21447102e9d3d6bb91553a567f56218b6cb5171392229957601866"
+    }
+  },
+  "estimate": {
+    "unique": {
+      "new_commits": 3,
+      "active_unpublished": 33,
+      "net_new_tariff_rows": 0,
+      "new_legal": 0,
+      "new_source_rules": 0,
+      "original_workbooks_reused": 2,
+      "known_lines_reused": 19,
+      "new_card_cases": 13,
+      "verified_stale_paths": [
+        "save comparison",
+        "recheck retained slot",
+        "download single receipt"
+      ],
+      "manual_replays": 3
+    },
+    "remaining": {
+      "ЕТТ": "96 глав, 207 частей. 10 365 PARSED, 2 929 AMBIGUOUS. Проверить сложные выражения, без догадок о ставке.",
+      "Нетарифные_меры": "618 правил, 10 из 12 семейств частично. Для export_control и trois только источники. Отдельная позиция 33 пока без правила.",
+      "Право": "13 294 UNVERIFIED, допущено 0. Нужны редакция на дату, применимость к поставке и реестры.",
+      "Платежи": "Три повтора ручных расчётов. Вкладки сверяются при действии. Итог к уплате не определён.",
+      "Инвойс": "Из 13 строк 5 выбраны, 8 открыты. В отдельной книге 6 запросов без кандидатов. XLSX сохраняет суммы текстом для точности.",
+      "Помощник": "Явная комплектность сиденья. Не распространено на прочие категории. Фото не проверено.",
+      "Источники": "Для ТР есть фрагменты. Полный хеш неизвестен. Пересечения с PostgreSQL не установлены.",
+      "Интеграция": "33 локальных коммита. 6 пропусков полного API. CI успешен только для 1f9aa46c."
+    },
+    "calendar": {
+      "manual_cycles": [
+        519,
+        520,
+        521,
+        522
+      ],
+      "completed_native_since_516": [
+        517,
+        518
+      ],
+      "next_native_reassess": true,
+      "limited": "Контрольная точка 23.12 достигнута локально для проверенных сценариев. Следующая оценка 24–28.12.2026 при доступности Mac.",
+      "full": "Прежний ориентир 15.03–26.04.2027 условный. Нулевой прирост юридического допуска не позволяет подтвердить срок выпуска."
+    }
+  },
+  "workers": [
+    {
+      "id": "/root/ett",
+      "scope": "ETT staging ↔ pilot + SQL identity",
+      "branch": "agent/mac-ett-522",
+      "worktree": "workers/ett/tree",
+      "files": [
+        "workers/ett/result/check.py",
+        "workers/ett/result/check.json",
+        "workers/ett/result/REPORT_RU.md"
+      ],
+      "head": "d5c558ab8ba106bd7564267cacf04b2ee3ab8efc"
+    },
+    {
+      "id": "/root/ntm",
+      "scope": "№77 / №192 / ТР 018 + seat applicability",
+      "branch": "agent/mac-ntm-522",
+      "worktree": "workers/ntm/tree",
+      "files": [
+        "workers/ntm/result/check.py",
+        "workers/ntm/result/check.json",
+        "workers/ntm/result/REPORT_RU.md"
+      ],
+      "head": "d5c558ab8ba106bd7564267cacf04b2ee3ab8efc"
+    },
+    {
+      "id": "/root/review",
+      "scope": "Independent invoice, reload, XLSX, payment checks",
+      "branch": "agent/mac-review-522",
+      "worktree": "workers/review/tree",
+      "files": [
+        "workers/review/result/check.py",
+        "workers/review/result/check.json",
+        "workers/review/result/REPORT_RU.md"
+      ],
+      "head": "d5c558ab8ba106bd7564267cacf04b2ee3ab8efc"
+    },
+    {
+      "id": "/root/review",
+      "branch": "agent/mac-review-final-522",
+      "worktree": "workers/review/final-tree",
+      "files": [
+        "workers/review/final/check.py",
+        "workers/review/final/check.json",
+        "workers/review/final/REPORT_RU.md"
+      ],
+      "head": "213655cf9651f7f7637b1a0739e3d101233d4ff1"
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-ntm-final-522",
+      "worktree": "workers/ntm/final-tree",
+      "files": [
+        "workers/ntm/final/check.py",
+        "workers/ntm/final/check.json",
+        "workers/ntm/final/REPORT_RU.md"
+      ],
+      "head": "213655cf9651f7f7637b1a0739e3d101233d4ff1"
+    },
+    {
+      "id": "/root/review",
+      "branch": "agent/mac-review-accept-522",
+      "worktree": "workers/review/accept-tree",
+      "files": [
+        "workers/review/accept/check.py",
+        "workers/review/accept/check.json",
+        "workers/review/accept/REPORT_RU.md"
+      ],
+      "head": "344bb239bf74d545bbf80c2a4563a5df1c8a780c"
+    },
+    {
+      "id": "/root/ntm",
+      "branch": "agent/mac-ntm-accept-522",
+      "worktree": "workers/ntm/accept-tree",
+      "files": [
+        "workers/ntm/accept/check.py",
+        "workers/ntm/accept/check.json",
+        "workers/ntm/accept/REPORT_RU.md"
+      ],
+      "head": "344bb239bf74d545bbf80c2a4563a5df1c8a780c"
+    }
+  ],
+  "worker_proofs": {
+    "workers/ett/result/check.json": "e5a052eec07d7219f0e63b004d5b277105f2d43fd8d74dcc053ceb0cceabd612",
+    "workers/ntm/accept/check.json": "4da81a709aaa1a591bd8970ab864274c106161137e610624ce4f23e42acb9540",
+    "workers/ntm/final/check.json": "a062ec2e32236df73bf34f49025ce56c98177ad5e1c26e803a1189b6ad26ccfe",
+    "workers/ntm/result/check.json": "e0f20beca96ecc89f009e2dd32428e4d889372e593e30de84012b87927049006",
+    "workers/review/accept/check.json": "bd32b1de1e6e794427df7a5fd745f43363515b46589cda808cd8cef45f78ee35",
+    "workers/review/final/check.json": "56cd8c2572fff81ba8978a03eff7c67221a266e9ed3ef044ea9279451a987be7",
+    "workers/review/result/check.json": "e776a35266b498a494436a9a370ce6072a21a7a6b147aa61fba7a0741279d158"
+  },
+  "technical_counts": {
+    "ett_collected_rows": 13294,
+    "ett_normalization_results": 13294,
+    "ingest_runs": 207,
+    "source_objects": 96
+  },
+  "projection": {
+    "part_bytes_identical": 207,
+    "literal_raw_field_matches": 13294,
+    "raw_ordinal_changed": 7430,
+    "normalized_exact": 2682,
+    "crosswalk_applied": 10612
+  },
+  "staging_sha256": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+  "sql_proposal_sha256": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def",
+  "sql_executed": false,
+  "checks": {
+    "tests_passed": 199,
+    "skipped": 6,
+    "offline": 120,
+    "snapshot_tests": 4,
+    "snapshot": true,
+    "types": true,
+    "deterministic_builds": 2,
+    "ntm_independent": 113,
+    "product_ci_at_head": false,
+    "ci_published_base": 50754538061
+  },
+  "payments": [
+    {
+      "line": 6,
+      "code": "9401200001",
+      "manual_percent": 7.5,
+      "duty": 450,
+      "payable": null,
+      "replayed": true,
+      "foreign_rejected": true,
+      "rechecked_by_server": true
+    },
+    {
+      "line": 7,
+      "code": "9401200009",
+      "manual_percent": 7.5,
+      "duty": 525,
+      "payable": null,
+      "replayed": true,
+      "foreign_rejected": true,
+      "rechecked_by_server": true
+    },
+    {
+      "line": 8,
+      "code": "9401200001",
+      "manual_percent": 7.5,
+      "duty": 600,
+      "payable": null,
+      "replayed": true,
+      "foreign_rejected": true,
+      "rechecked_by_server": true
+    }
+  ],
+  "comparisons": {
+    "old_stale_single_downloads": 1,
+    "new_stale_single_downloads": 0,
+    "tables_before_after": [
+      2,
+      0
+    ],
+    "changed_line": 8,
+    "HTTP": 409,
+    "retained_rechecked": true
+  },
+  "selected": [
+    [
+      2,
+      "9401200009"
+    ],
+    [
+      3,
+      "9401200009"
+    ],
+    [
+      6,
+      "9401200001"
+    ],
+    [
+      7,
+      "9401200009"
+    ],
+    [
+      8,
+      "9401200001"
+    ]
+  ],
+  "NEXT_LOCAL": "На 344bb239 сверить для отдельного подголовника 9401990009 условия строки 33 перечня №77 с поправкой №192 и позицией 32 приложения 10 ТР ТС 018/2011. Проверить даты, категорию, состояние, исключения п. 81 и прим. 3, сборку, применимость к партии. Лишь при достаточных данных добавить отдельную условную подсказку через существующий сборщик. Код «прочие» сам по себе недостаточен. Проверить отдельную деталь, комплект и встроенный подголовник через HTTP и Chrome."
+}
