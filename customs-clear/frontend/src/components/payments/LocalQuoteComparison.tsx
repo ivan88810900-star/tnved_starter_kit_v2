@@ -1,4 +1,5 @@
 import React from 'react';
+import { isAxiosError } from 'axios';
 import { localDutyDisplay } from '../tnved/localDutyDisplay';
 import { api } from '../../api/client';
 import { fetchPaymentQuote, type PaymentQuoteLineItem, type PaymentQuoteRequest, type PaymentQuoteResponse } from '../../api/paymentQuote';
@@ -197,6 +198,25 @@ export function LocalQuoteComparison({context,current}: {context?: InvoiceQuoteC
   const [compareLines,setCompareLines]=React.useState(false);
   const [archive,setArchive]=React.useState<Receipt>(),[busy,setBusy]=React.useState(false),[message,setMessage]=React.useState('');
   const summary=first&&second ? comparison(first,second) : undefined;
+  // A retained slot can become stale while another tab edits the invoice.
+  // Never leave the old totals actionable after a failed line check.
+  function clearComparison() {
+    setFirst(undefined);
+    setSecond(undefined);
+  }
+
+  async function checkBinding(binding: InvoiceQuoteContext, receipt: Receipt, source: MeasureSource) {
+    try {
+      await invoiceQuoteProof(binding,receipt.inputs,source,receipt.invoice_proof);
+    } catch (error) {
+      clearComparison();
+      const status = isAxiosError(error) ? error.response?.status : undefined;
+      if (status === 409 || status === 404) {
+        throw new Error(`Не удалось подтвердить строку № ${binding.line}. Сверьте выбранный код и данные строки в инвойсе. Выполните расчёт заново.`);
+      }
+      throw new Error(`Не удалось проверить строку № ${binding.line}. Повторите проверку перед сравнением.`);
+    }
+  }
   async function validate(receipt: Receipt, replay: boolean) {
     const line = receipt.invoice_line;
     if (!context || !line || !Number.isSafeInteger(line) || line < 1 || !receipt.invoice_ref || !receipt.invoice_proof
@@ -212,7 +232,7 @@ export function LocalQuoteComparison({context,current}: {context?: InvoiceQuoteC
     } else if (receipt.invoice_ref !== context.reference) {
       throw new Error('Квитанция не соответствует текущей строке инвойса. Проверьте код и исходные данные.');
     }
-    await invoiceQuoteProof(binding,receipt.inputs,receipt.measure_source,receipt.invoice_proof);
+    await checkBinding(binding,receipt,receipt.measure_source);
     if(!replay) return receipt;
     const result=await fetchPaymentQuote(receipt.inputs);
     if (normalizedResult(ettReference(result)) !== normalizedResult(ettReference(receipt.result))) {
@@ -224,9 +244,14 @@ export function LocalQuoteComparison({context,current}: {context?: InvoiceQuoteC
   }
   async function capture(slot: number) {
     if(!current) return;
-    setBusy(true);setMessage('');
-    try {const value=await validate(current,false);(slot===1?setFirst:setSecond)(value);}
-    catch {setMessage('Строка или её код изменились. Откройте строку инвойса заново.');}
+    setBusy(true);setMessage('');setArchive(undefined);setReplayed(undefined);
+    try {
+      const value=await validate(current,false);
+      const retained=slot===1 ? second : first;
+      if (retained) await validate(retained,false);
+      (slot===1?setFirst:setSecond)(value);
+    }
+    catch (error) {setMessage(error instanceof Error ? error.message : 'Откройте строку инвойса заново.');}
     finally {setBusy(false);}
   }
   async function load(file: File) {
@@ -250,6 +275,11 @@ export function LocalQuoteComparison({context,current}: {context?: InvoiceQuoteC
           throw new Error('Статус или разница в файле расходятся с проверенными квитанциями. Откройте исходные квитанции отдельно.');
         }
       }
+      const retained = first ?? second;
+      if (!paired && retained) {
+        setArchive(retained);
+        await validate(retained,false);
+      }
       setArchive(undefined);
       if(paired){setFirst(verified[0]);setSecond(verified[1]);}
       else if(first){setSecond(verified[0]);} else setFirst(verified[0]);
@@ -261,10 +291,11 @@ export function LocalQuoteComparison({context,current}: {context?: InvoiceQuoteC
     if(!first||!second||!summary)return;
     setBusy(true);setMessage('');
     try {
-      await Promise.all([validate(first,false),validate(second,false)]);
+      await validate(first,false);
+      await validate(second,false);
       saveQuoteFile({format:'tariff.local-quote-comparison.v1',status:'Предварительное сравнение',quotes:[first,second],comparison:summary},
         'Tariff-'+first.inputs.hs_code+'-сравнение.json');
-    } catch {setMessage('Не удалось подтвердить текущую строку инвойса. Откройте её заново.');}
+    } catch (error) {setMessage(error instanceof Error ? error.message : 'Не удалось подтвердить сравнение.');}
     finally {setBusy(false);}
   }
   const fa=first?facts(first):{},fb=second?facts(second):{};
@@ -272,7 +303,7 @@ export function LocalQuoteComparison({context,current}: {context?: InvoiceQuoteC
     <summary className="cursor-pointer font-medium">Сравнение и сохранённые расчёты</summary>
     {context && <>
       <label className="block text-sm"><input type="checkbox" checked={compareLines} disabled={busy} onChange={e => {
-        setCompareLines(e.target.checked); setFirst(undefined); setSecond(undefined); setArchive(undefined); setMessage('');
+        setCompareLines(e.target.checked); clearComparison(); setArchive(undefined); setReplayed(undefined); setMessage('');
       }} /> Сопоставить две строки этого инвойса</label>
       <p className="text-sm">{compareLines ? 'Откройте сохранённые квитанции из этого инвойса. Для каждой строки проверяются выбранный код и исходные данные.'
         : 'Варианты для строки № ' + context.line + '. Зафиксируйте первый расчёт, измените параметры и рассчитайте второй.'}</p>
