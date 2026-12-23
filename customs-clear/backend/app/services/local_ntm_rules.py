@@ -518,10 +518,12 @@ _VEHICLE_REGULATION = "https://eec.eaeunion.org/comission/department/deptexreg/t
 _VEHICLE_AMENDMENT = "https://docs.eaeunion.org/documents/461/10604/"
 
 
-def _seat_description_agrees(description):
+def _seat_description_agrees(description, configuration):
+    if configuration not in {"unknown", "complete", "integrated"}:
+        return False
     if not description.strip():
         return True
-    from .local_catalog_candidates import _normalize_title, _vehicle_seat_facts
+    from .local_catalog_candidates import _invoice_seat_text, _normalize_title, _vehicle_seat_facts
 
     # Reuse the invoice's whole-description check. These modifiers are already established
     # by the two explicit choices; an unknown remainder still requires clarification.
@@ -530,11 +532,20 @@ def _seat_description_agrees(description):
         return True
     name = re.sub(r"\b(?:новое|отдельное|сменное|запасное)\s+", "", name)
     name = name.replace("для эксплуатируемого автомобиля", "для автомобиля")
+    # Only an explicit fact about the delivered item can resolve an extended
+    # invoice description. Never copy the classification answer into this form.
+    if configuration in {"complete", "integrated"}:
+        if configuration == "complete" and "подголовник" in name:
+            return False
+        answer = "встроенный подголовник" if configuration == "integrated" else ""
+        name, _, question = _invoice_seat_text(name, answer)
+        if question:
+            return False
     facts = _vehicle_seat_facts(name, description=True)
     return facts is not None and facts[1] in (None, "replacement")
 
 
-def _seat_questions(description, direction, operation, kind, context):
+def _seat_questions(description, direction, operation, kind, context, configuration):
     questions = []
     if direction != "import":
         questions.append("Уточните направление. Проверенный перечень охватывает ввоз на таможенную территорию ЕАЭС.")
@@ -542,7 +553,16 @@ def _seat_questions(description, direction, operation, kind, context):
         questions.append("Укажите дату операции для проверки редакции источника.")
     elif not "2026-10-08" <= operation <= "2026-12-01":
         questions.append("Дата операции вне периода сверки 08.10–01.12.2026. Проверьте редакцию на указанную дату.")
-    if kind != "vehicle_seat" or not _seat_description_agrees(description):
+    if configuration == "separate":
+        questions.append("Для отдельной детали или комплекта проверьте состав поставки и код каждой позиции. Условия для готового сиденья на них не распространяются автоматически.")
+    elif kind == "vehicle_seat" and not _seat_description_agrees(description, configuration):
+        if "подголовник" in description.casefold() and configuration != "integrated":
+            questions.append("Подголовник встроен в сиденье или поставляется отдельно? Сверьте комплектность по документации изготовителя.")
+        elif configuration == "unknown" and _seat_description_agrees(description, "complete"):
+            questions.append("Уточните комплектность по документации изготовителя. Поставляется одно готовое сиденье или комплект отдельных изделий?")
+        else:
+            questions.append("Описание не подтверждает одно готовое автомобильное сиденье. Проверьте состав поставки, вид изделия и назначение.")
+    elif kind != "vehicle_seat":
         questions.append("Подтвердите по описанию изготовителя, что это готовое автомобильное сиденье. Уточните, если поставляется часть, подголовник или детское удерживающее устройство.")
     if context == "assembly":
         questions.append("Уточните условия поставки на сборочное производство и предусмотрено ли подтверждение компонента как самостоятельного элемента по Правилам ООН (п. 81 и прим. 3 приложения 10).")
@@ -1262,6 +1282,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                          apparel_age_months=None, tableware_use=None, tableware_age=None,
                          electrical_kind=None, electrical_scope=None, electrical_supply=None, electrical_radio=None, electrical_crypto=None,
                          furniture_use=None, furniture_state=None, vehicle_kind=None, vehicle_context=None,
+                         seat_configuration="unknown",
                          fruit_form=None, fruit_consignment=None, fruit_origin=None, country=None,
                          dairy_form=None, dairy_consignment=None, dairy_route=None, dairy_animal_share=None,
                          textile_use=None, textile_stage=None, beverage_form=None, beverage_route=None,
@@ -1271,7 +1292,8 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
     operation = _iso_date(operation_date)
     matches = []
     words = _words(description)
-    seat_questions = _seat_questions(description, direction, operation, vehicle_kind, vehicle_context) if code == "9401200009" else []
+    seat_questions = _seat_questions(description, direction, operation, vehicle_kind, vehicle_context,
+                                     seat_configuration) if code == "9401200009" else []
     if len(code) == 10 and code.isascii() and code.isdigit():
         for rule in data["rules"]:
             if not _in_scope(code, rule["included"]) or _in_scope(code, rule["excluded"]):

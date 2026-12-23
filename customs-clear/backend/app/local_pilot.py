@@ -275,6 +275,7 @@ def _create_pinned_app(data, catalog_path, catalog_sha256, rate_parts):
             fruit_consignment: Literal["unknown", "commercial_food", "passenger_baggage", "postal", "other"] = "unknown"
             fruit_origin: Literal["unknown", "EG", "other_third_country", "eaeu"] = "unknown"
             vehicle_kind: Literal["unknown", "m1_passenger", "replacement_wheel", "vehicle_seat", "other"] = "unknown"
+            seat_configuration: Literal["unknown", "complete", "integrated", "separate"] = "unknown"
             vehicle_context: Literal["unknown", "series", "single", "replacement", "assembly", "used_component",
                                      "temporary", "special", "other"] = "unknown"
             furniture_use: Literal["unknown", "household_wardrobe", "child_wardrobe", "preschool_wardrobe",
@@ -331,6 +332,7 @@ def _create_pinned_app(data, catalog_path, catalog_sha256, rate_parts):
                     dairy_route=item.dairy_route, dairy_animal_share=item.dairy_animal_share,
                     fruit_form=item.fruit_form, fruit_consignment=item.fruit_consignment, fruit_origin=item.fruit_origin,
                     vehicle_kind=item.vehicle_kind, vehicle_context=item.vehicle_context,
+                    seat_configuration=item.seat_configuration,
                     furniture_use=item.furniture_use, furniture_state=item.furniture_state,
                     electrical_kind=item.electrical_kind, electrical_supply=item.electrical_supply,
                     electrical_radio=item.electrical_radio, electrical_crypto=item.electrical_crypto,

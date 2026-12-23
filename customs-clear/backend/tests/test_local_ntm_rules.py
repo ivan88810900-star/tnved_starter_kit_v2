@@ -482,6 +482,47 @@ class LocalRuleCorpusTests(unittest.TestCase):
         for code in ["9401200001", "9401990009", "9401100000"]:
             self.assertEqual(check(code), (None, []))
 
+    def test_seat_configuration_must_agree_with_article_and_explicit_supply(self):
+        common = dict(direction="import", operation_date="2026-12-01", vehicle_kind="vehicle_seat",
+                      vehicle_context="replacement")
+        def check(description, configuration, expected, **extra):
+            with self.subTest(description=description, configuration=configuration, facts=extra):
+                data = evaluate_local_rules("9401200009", description, seat_configuration=configuration,
+                                            **(common | extra))
+                review = data["vehicle_review"]
+                self.assertEqual(len(review["routes"]), expected)
+                self.assertEqual(sum(m.get("vehicle_kind") == "vehicle_seat" for m in data["matches"]), expected)
+                self.assertEqual(review["status"], "CONDITIONAL_ROUTE" if expected else "NEEDS_FACTS")
+                self.assertFalse(data["shipment_evidence"]["shipment_verified"])
+                return review
+
+        for name, confirm in [
+            ("Готовое переднее левое сиденье автомобиля", "complete"),
+            ("Заднее правое автомобильное сиденье", "complete"),
+            ("Сиденье автомобильное со встроенным подголовником", "integrated"),
+            ("Сиденье автомобильное с подголовником", "integrated"),
+        ]:
+            check(name, confirm, 1)
+            check(name, confirm, 1, operation_date="2026-10-08")
+            check(name, "unknown", 0)
+            check(name, "separate", 0)
+            for conflict in (dict(vehicle_context="assembly"), dict(vehicle_kind="other"),
+                             dict(direction="export"), dict(vehicle_context="used_component"),
+                             dict(operation_date="2026-12-02"), dict(operation_date=None)):
+                check(name, confirm, 0, **conflict)
+        ambiguous = "Сиденье автомобильное с подголовником"
+        self.assertIn("подголовник", " ".join(check(ambiguous, "unknown", 0)["questions"]).lower())
+        check(ambiguous, "complete", 0)
+        check("Сиденье автомобильное со встроенным подголовником", "complete", 0)
+        check("Сиденье для легкового автомобиля", "separate", 0)
+        for name in ("Подголовник сиденья автомобиля", "Комплект из сиденья и подголовника",
+                     "Сиденье автомобильное с отдельным подголовником", "Каркас автомобильного сиденья",
+                     "Сиденье автомобильное с подголовником и чехлом", "Сиденье автомобильное не новое",
+                     "Крепление переднего левого сиденья автомобиля", "Сиденье для самолёта",
+                     "Сиденье автомобиля для промышленной сборки моторных транспортных средств товарной позиции 8703"):
+            for confirmed in ("complete", "integrated"):
+                check(name, confirmed, 0)
+
     def test_vehicle_source_routes_distinguish_type_single_unit_and_component(self):
         def review(code="8703221099", kind="m1_passenger", context="series", **extra):
             args = dict(direction="import", operation_date="2026-12-01", vehicle_kind=kind, vehicle_context=context)

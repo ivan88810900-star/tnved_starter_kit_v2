@@ -138,6 +138,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
   const vehicleCode = seatCode || code === '8703221099' || code === '8708705009';
   const [vehicleKind, setVehicleKind] = useState('unknown');
   const [vehicleContext, setVehicleContext] = useState('unknown');
+  const [seatConfiguration, setSeatConfiguration] = useState('unknown');
   const furnitureCode = code === '9403500009';
   const [furnitureUse, setFurnitureUse] = useState('unknown');
   const [furnitureState, setFurnitureState] = useState('unknown');
@@ -170,6 +171,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
         ...(dairyCode && {...dairy, dairy_animal_share: showAnimalShare ? dairy.dairy_animal_share : undefined}),
         ...(fruitCode && {fruit_form: fruitForm, fruit_consignment: fruitConsignment, fruit_origin: fruitOrigin}),
         ...(vehicleCode && {vehicle_kind: vehicleKind, vehicle_context: vehicleContext}),
+        ...(seatCode && {seat_configuration: seatConfiguration}),
         ...(furnitureCode && {furniture_use: furnitureUse, furniture_state: furnitureState}),
         ...(electricalCode && electrical),
         ...(tablewareCode && { tableware_use: tablewareUse, tableware_age: age }),
@@ -192,7 +194,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     } finally {
       setBusy(false);
     }
-  }, [code, careCode, careUse, childCare, careMaterial, careSupply, careAge, toothbrushCode, brushUse, childBrush, brushSupply, brushAge, beverageCode, beverageForm, beverageRoute, dairyCode, dairy, showAnimalShare, fruitCode, fruitForm, fruitConsignment, fruitOrigin, vehicleCode, vehicleKind, vehicleContext, furnitureCode, furnitureUse, furnitureState, electricalCode, electrical, description, direction, operationDate, country, documentType, documentNumber, tablewareCode, tablewareUse, age, apparelCode, audience, kind, showLayer, layer, months, curtainCode, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
+  }, [code, careCode, careUse, childCare, careMaterial, careSupply, careAge, toothbrushCode, brushUse, childBrush, brushSupply, brushAge, beverageCode, beverageForm, beverageRoute, dairyCode, dairy, showAnimalShare, fruitCode, fruitForm, fruitConsignment, fruitOrigin, vehicleCode, vehicleKind, vehicleContext, seatCode, seatConfiguration, furnitureCode, furnitureUse, furnitureState, electricalCode, electrical, description, direction, operationDate, country, documentType, documentNumber, tablewareCode, tablewareUse, age, apparelCode, audience, kind, showLayer, layer, months, curtainCode, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
 
   useEffect(() => {
     if (!needsLogin) return;
@@ -228,6 +230,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
           if (seatCode) {
             setVehicleKind('unknown');
             setVehicleContext('unknown');
+            setSeatConfiguration('unknown');
           }
           clearAssessment();
         }} />
@@ -366,6 +369,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
         <select className="cc-input mt-1 block" value={vehicleKind} onChange={e => {
           setVehicleKind(e.target.value);
           setVehicleContext('unknown');
+          setSeatConfiguration('unknown');
           clearAssessment();
         }}>
           <option value="unknown">Не установлено</option>
@@ -392,7 +396,17 @@ export function LocalNormativeCheck({ code }: { code: string }) {
           <option value="other">Другой случай</option>
         </select>
       </label>
-      {seatCode && vehicleContext === 'replacement' && <p className="text-sm sm:col-span-2">
+      {seatCode && vehicleKind === 'vehicle_seat' && <label className="min-w-0 sm:col-span-2">
+        Комплектность по документации изготовителя
+        <select className="cc-input mt-1 block" value={seatConfiguration}
+          onChange={e => {setSeatConfiguration(e.target.value); clearAssessment();}}>
+          <option value="unknown">Не уточнена</option>
+          <option value="complete">Одно готовое сиденье без подголовника</option>
+          <option value="integrated">Одно сиденье со встроенным подголовником</option>
+          <option value="separate">Отдельная деталь или комплект изделий</option>
+        </select>
+      </label>}
+      {seatCode && vehicleContext === 'replacement' && seatConfiguration !== 'separate' && <p className="text-sm sm:col-span-2">
         Отдельная запасная часть для автомобиля, который уже эксплуатируется.
       </p>}
     </fieldset>}
