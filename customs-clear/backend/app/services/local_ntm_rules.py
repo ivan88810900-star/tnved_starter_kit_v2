@@ -547,7 +547,7 @@ def _seat_description_agrees(description, configuration):
     return facts is not None and facts[1] in (None, "replacement")
 
 
-def _seat_questions(description, direction, operation, kind, context, configuration):
+def _seat_operation_questions(direction, operation):
     questions = []
     if direction != "import":
         questions.append("Уточните направление. Проверенный перечень охватывает ввоз на таможенную территорию ЕАЭС.")
@@ -555,6 +555,11 @@ def _seat_questions(description, direction, operation, kind, context, configurat
         questions.append("Укажите дату операции для проверки редакции источника.")
     elif not "2026-10-08" <= operation <= "2026-12-01":
         questions.append("Дата операции вне периода сверки 08.10–01.12.2026. Проверьте редакцию на указанную дату.")
+    return questions
+
+
+def _seat_questions(description, direction, operation, kind, context, configuration):
+    questions = _seat_operation_questions(direction, operation)
     if configuration == "separate":
         questions.append("Для отдельной детали или комплекта проверьте состав поставки и код каждой позиции. Условия для готового сиденья на них не распространяются автоматически.")
     elif kind == "vehicle_seat" and not _seat_description_agrees(description, configuration):
@@ -575,7 +580,53 @@ def _seat_questions(description, direction, operation, kind, context, configurat
     return questions
 
 
+def _headrest_questions(description, direction, operation, context, category, configuration):
+    questions = _seat_operation_questions(direction, operation)
+    # The residual code also covers unrelated parts. Match the whole named article,
+    # never a substring of a seat, set, cover or a conflicting supply description.
+    name = " ".join(description.casefold().replace("ё", "е").split()).removesuffix(".")
+    if configuration != "unknown" or not re.fullmatch(
+        r"(?:(?:новый|новые|отдельный|отдельные|сменный|сменные|автомобильный|автомобильные) ){0,4}"
+        r"подголовники?(?: (?:автомобильного сиденья|автомобильных сидений|сиденья|сидений))?"
+        r"(?: (?:для )?(?:легкового )?автомобиля)?(?: для замены)?", name
+    ):
+        questions.append("По описанию нельзя выделить отдельный подголовник сиденья. Уточните наименование и состав поставки. Встроенную часть проверяйте с сиденьем, комплект — по составу.")
+    if category != "m1":
+        questions.append("Уточните категорию автомобиля. Здесь рассмотрена только замена для легкового автомобиля M1.")
+    if context == "assembly":
+        questions.append("Для сборочного производства сверьте п. 81 и прим. 3 приложения 10. Проверьте, предусмотрено ли подтверждение отдельного компонента по Правилам ООН.")
+    elif context == "used_component":
+        questions.append("Для бывшего в употреблении или восстановленного компонента отдельно проверьте состояние и условия п. 81.")
+    elif context != "replacement":
+        questions.append("Это новый готовый подголовник, поставляемый отдельно для замены в эксплуатируемом автомобиле?")
+    return questions
+
+
+def _headrest_review(matches, questions):
+    limits = ["Сверка за 08.10–01.12.2026 для M1. Уточните страну, процедуру и редакцию на дату. Документ, реестр и поставка не проверены."]
+    row = next((r for r in matches if r.get("vehicle_kind") == "vehicle_headrest"), None)
+    if not row:
+        return {"status": "NEEDS_FACTS", "questions": questions or ["Сверьте позицию 33 перечня № 77 на дату ввоза."],
+                "limitations": limits, "routes": []}
+    route = {
+        "rule_id": row["id"], "label": "Сертификат соответствия подголовника сиденья (сведения о документе)",
+        "condition": ("Сверьте тип подголовника, изготовителя, маркировку и модель автомобиля. Проверьте область действия "
+                      "документа, срок и связь с конкретной партией. В приложении 10 указаны 10с и 11с. Для партии "
+                      "проверьте прим. 1 и п. 94, для срока по 10с — приложение 19. Схема по коду не определяется."),
+        "source_url": row["original_source_url"],
+        "locator": f"Перечень № 77, поз. 33, с. {row['original_source_page']}, прим. 1–2. Исходный код {row['original_code_expression']}",
+        "amendment_url": row["source_url"],
+        "amendment_locator": f"Решение № 192, приложение, п. 1 «б», с. {row['source_page']}. Код после замены {row['code_expression']}",
+        "regulation_url": _VEHICLE_REGULATION,
+        "regulation_locator": ("ТР ТС 018/2011, п. 81 и 94, прил. 10, поз. 32 (с. 384, Правила ЕЭК ООН № 25-04), "
+                               "прим. 1 и 3 (с. 404), прил. 19 (с. 463–464)"),
+    }
+    return {"status": "CONDITIONAL_ROUTE", "questions": [], "limitations": limits, "routes": [route]}
+
+
 def _vehicle_review(code, matches, direction, operation, kind, context, seat_questions):
+    if code == "9401990009" and kind == "vehicle_headrest":
+        return _headrest_review(matches, seat_questions)
     if code == "9401200009":
         limits = ["Окно сопоставления источников — 08.10–01.12.2026. Отдельно проверьте государство, процедуру, категорию ТС и редакцию на дату. "
                   "Примечание 2 перечня № 77 касается транспортных средств и шасси. Документы, реестр и соответствие поставки не проверены."]
@@ -1284,7 +1335,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                          apparel_age_months=None, tableware_use=None, tableware_age=None,
                          electrical_kind=None, electrical_scope=None, electrical_supply=None, electrical_radio=None, electrical_crypto=None,
                          furniture_use=None, furniture_state=None, vehicle_kind=None, vehicle_context=None,
-                         seat_configuration="unknown",
+                         seat_configuration="unknown", headrest_category="unknown",
                          fruit_form=None, fruit_consignment=None, fruit_origin=None, country=None,
                          dairy_form=None, dairy_consignment=None, dairy_route=None, dairy_animal_share=None,
                          textile_use=None, textile_stage=None, beverage_form=None, beverage_route=None,
@@ -1296,6 +1347,10 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
     words = _words(description)
     seat_questions = _seat_questions(description, direction, operation, vehicle_kind, vehicle_context,
                                      seat_configuration) if code == "9401200009" else []
+    headrest = code == "9401990009" and vehicle_kind == "vehicle_headrest"
+    if headrest:
+        seat_questions = _headrest_questions(description, direction, operation, vehicle_context,
+                                              headrest_category, seat_configuration)
     if len(code) == 10 and code.isascii() and code.isdigit():
         for rule in data["rules"]:
             if not _in_scope(code, rule["included"]) or _in_scope(code, rule["excluded"]):
@@ -1333,6 +1388,8 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                 continue
             if rule.get("vehicle_kind") == "vehicle_seat" and seat_questions:
                 continue
+            if rule.get("vehicle_kind") == "vehicle_headrest" and (not headrest or seat_questions):
+                continue
             if rule.get("vehicle_kind") and vehicle_kind not in {None, "unknown", rule["vehicle_kind"]}:
                 continue
             if not _wardrobe_source_agrees(code, rule, furniture_use, furniture_state):
@@ -1357,6 +1414,10 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                 **{key: rule[key] for key in ("id", "family", "description", "code_expression", "conditions",
                                                "exceptions", "document_types", "document_expression", "locator", "directions")},
                 **({"apparel": rule["apparel"]} if "apparel" in rule else {}),
+                **({**{key: rule[key] for key in ("original_edition_id", "original_source_page", "original_code_expression")},
+                    "original_source_url": data["editions"][rule["original_edition_id"]]["source_url"],
+                    "original_source_sha256": data["editions"][rule["original_edition_id"]]["sha256"]}
+                   if "original_edition_id" in rule else {}),
                 **{k: rule[k] for k in ("child_list_position", "tableware_position", "tableware_age", "source_page", "electrical_kind", "crypto_position", "vehicle_kind") if k in rule},
                 **({"tableware_reviewed_on": "2026-12-01"} if rule.get("tableware_position") else {}),
                 "direction": rule["direction"], "act_title": act["title"], "edition": edition["label"],

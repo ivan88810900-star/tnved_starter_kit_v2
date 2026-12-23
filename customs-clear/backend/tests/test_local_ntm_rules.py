@@ -427,6 +427,54 @@ class LocalRuleCorpusTests(unittest.TestCase):
         self.assertIsNone(check("0805108000"))
         self.assertIsNone(check("2008309001", fruit_form="preserved_citrus"))
 
+    def test_headrest_binds_amended_row_to_name_and_confirmed_supply(self):
+        common = dict(direction="import", operation_date="2026-11-15", vehicle_kind="vehicle_headrest",
+                      vehicle_context="replacement", headrest_category="m1")
+
+        def check(code="9401990009", description="Подголовник сиденья автомобиля", **overrides):
+            result = evaluate_local_rules(code, description, **(common | overrides))
+            rows = [m for m in result["matches"] if m.get("vehicle_kind") == "vehicle_headrest"]
+            return result["vehicle_review"], rows
+
+        for day in ("2026-10-08", "2026-12-01"):
+            for name in ("Подголовники сидений", "Новый отдельный сменный подголовник сиденья легкового автомобиля",
+                         "Подголовник автомобильного сиденья", "Подголовник для замены", "Автомобильный подголовник"):
+                with self.subTest(day=day, name=name):
+                    review, (row,) = check(operation_date=day, description=name)
+                    self.assertEqual(review["status"], "CONDITIONAL_ROUTE")
+                    route, = review["routes"]
+                    self.assertEqual(route["rule_id"], row["id"])
+                    self.assertEqual(row["code_expression"], "9401 99 000 9")
+                    self.assertEqual(row["original_code_expression"], "9401 90 800 9")
+                    self.assertEqual(route["source_url"], _corpus()["editions"]["77-official-zip.zip"]["source_url"])
+                    self.assertEqual(route["amendment_url"], row["source_url"])
+                    self.assertIn("поз. 33", route["locator"])
+                    self.assertIn("поз. 32", route["regulation_locator"])
+                    self.assertIn("25-04", route["regulation_locator"])
+                    self.assertEqual(row["date_status"], "EDITION_AT_OPERATION_UNVERIFIED")
+        for facts in (
+            [{"description": name} for name in ("", "прочие", "Чехол на подголовник", "Подголовник и сиденье",
+                "Подголовник в комплекте с чехлом", "Сиденье со встроенным подголовником", "Подголовник кресла",
+                "Подголовник б/у", "Не подголовник", "Подголовник сиденья для автобуса", "Подголовник для сборки")]
+            + [{"vehicle_context": v} for v in ("unknown", "assembly", "used_component", "temporary", "special", "series")]
+            + [{"direction": v} for v in ("unknown", "export")]
+            + [{"operation_date": v} for v in (None, "2026-10-07", "2026-12-02")]
+            + [{"headrest_category": v} for v in ("other", "unknown")]
+            + [{"seat_configuration": v} for v in ("separate", "integrated", "complete")]
+        ):
+            with self.subTest(facts=facts):
+                review, rows = check(**facts)
+                self.assertEqual(rows, [])
+                self.assertEqual(review["status"], "NEEDS_FACTS")
+                self.assertTrue(review["questions"])
+                self.assertEqual(review["routes"], [])
+        for kind in (None, "unknown", "other", "vehicle_seat", "replacement_wheel"):
+            self.assertEqual(check(vehicle_kind=kind), (None, []))
+        for code in ("9401908009", "9401990002", "9401200009"):
+            review, rows = check(code=code)
+            self.assertEqual(rows, [])
+            self.assertFalse(review and review["routes"])
+
     def test_vehicle_seat_shows_the_same_source_row_and_route_only_inside_its_scope(self):
         common = dict(direction="import", operation_date="2026-12-01", vehicle_kind="vehicle_seat",
                       vehicle_context="replacement")

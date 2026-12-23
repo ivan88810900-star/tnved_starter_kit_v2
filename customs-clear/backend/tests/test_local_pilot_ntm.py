@@ -11,6 +11,23 @@ from app.services.local_pilot_ntm import archive_normative_block
 
 class LocalNormativeBlockTests(unittest.TestCase):
     @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
+    def test_headrest_reference_never_approves_the_shipment(self, lookup):
+        for category, expected in (("m1", 1), ("unknown", 0), ("other", 0)):
+            block = archive_normative_block(
+                "9401990009", "Подголовник сиденья", vehicle_kind="vehicle_headrest",
+                vehicle_context="replacement", headrest_category=category,
+                operation_direction="import", operation_date="2026-11-25",
+                permits=[{"type": "СС", "number": "DEMO-523"}],
+            )["normative_block"]
+            rules = block["rule_corpus"]
+            self.assertEqual(len(rules["vehicle_review"]["routes"]), expected)
+            self.assertEqual(rules["shipment_evidence"], dict(submitted_document_count=1, registry_verified=False,
+                                                              shipment_verified=False))
+            self.assertEqual(block["assessment"], "INSUFFICIENT_EVIDENCE")
+            self.assertEqual(block["required_documents"], [])
+            self.assertEqual(block["missing_documents"], [])
+
+    @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
     def test_separate_headrest_cannot_inherit_a_seat_route(self, lookup):
         for fact, expected in (("unknown", 0), ("integrated", 1), ("separate", 0)):
             block = archive_normative_block(
