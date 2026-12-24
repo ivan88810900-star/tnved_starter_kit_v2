@@ -1,0 +1,123 @@
+{
+  "cycle": 526,
+  "date": "2026-12-24",
+  "mode": "OWNER_REQUEST_LOCAL",
+  "queue": 257,
+  "prior": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-8029471570",
+  "release_525": "08b32cd0ac421c4ce56035980993c7b58400fc70",
+  "historical_521_preserved": true,
+  "acquire_526": "91ffbf45e4bf4313f6206d05b91b5a66e135b3de",
+  "main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+  "github_product": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+  "local_only": {
+    "folder": "Tariff-01a2a795-8679-7d02-bec3-bc1f3a5fed95",
+    "head": "d36abed63d1bc2ec81b0651f361242b00528157e",
+    "tree": "e177ec2e6c2d2832eb9f460eb892401f8ecf3627",
+    "bundle": "Tariff-d36abed6-from-1f9aa46c.bundle",
+    "sha256": "b5d748cf64f94fd075e27f25cb509ac6ce0abf45ed7ddd7ba426c75100669694",
+    "ref": "refs/heads/agent/local-catalog-payments-v1",
+    "new": [
+      "d36abed63d1bc2ec81b0651f361242b00528157e"
+    ],
+    "count": 39,
+    "base": "59c55d0132f97d465f709e7b84c0f30bc97b2e56",
+    "prior": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+    "restored": true,
+    "files": {
+      "customs-clear/backend/app/api/local_pilot_invoice.py": "012b2f118939f27e8bb37e4866d10522bb91b91f24a7c833ee0e745fa74d74e2",
+      "customs-clear/backend/app/local_pilot.py": "7eb05c573b5706b4bc900d6e2dc33a39a6496c9ca0854e602ba74ca411235304",
+      "customs-clear/backend/app/services/local_pilot_ntm.py": "1d82c03d3b084f752f7822c3e1222ea83823ea08030562d223fae351981f9c75",
+      "customs-clear/backend/app/services/local_ntm_rules.py": "fad669c12b6ebe112ad4c5e084a5c0e67be94acaefe44b999f7ab1d577ddb9e6",
+      "customs-clear/backend/tests/test_local_pilot_ntm.py": "a2b1025bdf1648b08ea3a0f369590ae052a14fa361a76bbefb3cf3a8c5915126",
+      "customs-clear/backend/tests/test_local_pilot_invoice.py": "a8fc0a550eb6f82b3a097c2539b272903a9fc36ba7a5090b20b2c114f96b8ac6",
+      "customs-clear/frontend/src/components/tnved/LocalNormativeCheck.tsx": "550fcc5eb00d3947f3593a0d790040b67a15d01b3eb8a049b71e70f9fb9dc013",
+      "customs-clear/frontend/src/pages/LocalCatalogCalculator.tsx": "7c85f824c422717b9bf4d7e3269e92c2f9a055c8393f5af103eae7bcc0cdfe8e",
+      "customs-clear/frontend/src/api/invoiceSelection.ts": "cf2e384a9725057c1f86709bf5bd61fbd6099251fe58f16b0e1eb084e5a36d96"
+    },
+    "frontend": "a3187fa0494388a0d3281aa314a13fe4453aa181",
+    "backend": "1a889d84d854f5bc27211b681f900f1910c13276",
+    "archive": {
+      "archive": "Tariff-526-d36abed6.zip",
+      "sha256": "3f7a10aa656a1b1360e7ffd5ef306f8adbad4c3730fef7ac8b090a0f7a22a179",
+      "files": 77,
+      "bytes": 2741813,
+      "browser": "672122728b9352b411fe9e6c779743644bd7e9385c1a30114dd1bb721eebac8b",
+      "review": "ce30adcc1960894259156304e1817c1f4f383929ff917a3b88365e9ac7bfec9b",
+      "patch": "38acdcb151ccba90a16add664f68808b3f231c33bc1d315990ddb1700b271ce0",
+      "manifest": "1550f86b6777e1dc5f36edaddb5e4bcef01e69a23be5acbd6c8c0efd6b0129bd"
+    },
+    "assets": {
+      "favicon.ico": "4fe1ff53a3c444f7e347fb4b2356c2987b08e312ea467709d8377d7ccdf29271",
+      "index.html": "fe66b68c45987ff7fc78865a74afbb42aa5571529efb49296db7834935a21c0e",
+      "favicon.svg": "02e525afaa6826cba9d242f06c385e03cf912c78286ad80e7910bdf087030da8",
+      "assets/index-Bz8ER0wb.css": "36fa18249133672a500f53f4b47ecee2991257458d7ab9486771288519961c3d",
+      "assets/index-CfsjdUi9.js": "7fbb71ed92fe3133d6f31dcb22c402aef0a79bcca1b04cd9541ce8edc249a097"
+    },
+    "builds_identical": 2
+  },
+  "inputs": {
+    "catalog": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+    "public_acts": "ab07580148d450356a8615a5a5964dc2311727d2c2c54a254c86481b5f807b78",
+    "pdf94": "e87d6249bc007ce274fe3d3ffe575559c65340393100bfdb1ef4ff12c9b232bd"
+  },
+  "scope": "Для 9401990009 передавать в карточку сохранённые название и уточнение. Владелец, строка, редакция и код проверяются на сервере. Условия и категория подтверждаются отдельно. Ручная карточка и калькулятор сохранены.",
+  "coordinator": {
+    "id": "/root",
+    "branch": "agent/mac-invoice-ntm-526"
+  },
+  "independent_technical_review": {
+    "id": "/root/review525",
+    "branch": "agent/mac-review-526",
+    "head": "d36abed63d1bc2ec81b0651f361242b00528157e",
+    "asgi_passed": 66,
+    "service_passed": 5,
+    "product_writes": 0
+  },
+  "a0": {
+    "chrome": "154.0.8037.97",
+    "original_cases_523": [
+      1,
+      2,
+      11,
+      12,
+      13,
+      14
+    ],
+    "positive": [
+      1,
+      2
+    ],
+    "unsupported": [
+      11,
+      12,
+      13,
+      14
+    ],
+    "observations": 32,
+    "conditional_route": "77 / 33 after explicit choices only",
+    "stale_same_code": 409,
+    "reset_on_reload_or_revalidation": true,
+    "cross_owner": 404,
+    "viewer": 403,
+    "anonymous": 401,
+    "calculator_backlink": true,
+    "manual_card": true,
+    "loopback_stopped": true,
+    "initial_harness_timeout": "Opening an identical URL retained the invoice. Rechecked reload with preserved link and direct navigation separately, identical product.",
+    "unit_passed": 205,
+    "skipped": 6,
+    "skip_reason": "fitz absent in the local profile for full app import",
+    "typescript": "passed",
+    "safety": {
+      "verified_inputs_identical_to": "61e3bd05e2b2ef5f70895f25c14998a049d0c316",
+      "reused": [
+        120,
+        4
+      ],
+      "final_snapshot_valid": true
+    },
+    "github_ci_for_this_head": false
+  },
+  "limits": "Проверен локальный сценарий 9401990009. Применимость документов и юридический допуск не подтверждены. Новый расчёт суммы не выполнялся. DB HOLD сохранён. Без Neon, push продукта, merge/deploy/enforcement, A6 и передачи комплектов.",
+  "NEXT_LOCAL": "На d36abed6 проверить перенос для целого автомобильного сиденья 9401200009 на строках 15 и 16 из qa/final-ui/cases.json цикла №525. Использовать ту же проверку владельца и версии. Отдельно подтвердить комплектность, встроенный подголовник и условия поставки. Исключить самостоятельную деталь и перенос прежних подтверждений при смене строки."
+}
