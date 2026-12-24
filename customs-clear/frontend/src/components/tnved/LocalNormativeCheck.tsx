@@ -1,6 +1,8 @@
 import { isAxiosError } from 'axios';
 import { useCallback, useEffect, useState } from 'react';
-import { loginCompleted, openLoginDialog } from '../AuthBar';
+import { useLocation } from 'react-router-dom';
+import { readSelection, type Selection } from '../../api/invoiceSelection';
+import { loginCompleted, logoutCompleted, openLoginDialog } from '../AuthBar';
 import { api } from '../../api/client';
 
 type ArchiveAct = { act_code: string; short_name: string; source_revision: string };
@@ -78,8 +80,80 @@ const stainlessUseLabels: Record<string, string> = {
   '8215103000': 'Набор включает изделия с гальваническим покрытием драгоценным металлом и без него',
 };
 
+type SavedLine = Selection & { line_ref: string; code: string; description: string; clarification: string };
+
+function InvoiceRequirements({ code, draftId, line }: Selection & { code: string }) {
+  const [saved, setSaved] = useState<SavedLine>();
+  const [changed, setChanged] = useState(false);
+  const [error, setError] = useState('');
+  const [refresh, setRefresh] = useState(0);
+  const reload = useCallback(() => {
+    setSaved(undefined);
+    setError('');
+    setRefresh(n => n + 1);
+  }, []);
+
+  useEffect(() => {
+    let controller: AbortController | undefined;
+    const load = async () => {
+      controller?.abort();
+      controller = new AbortController();
+      const { signal } = controller;
+      try {
+        const { data } = await api.get<Omit<SavedLine, keyof Selection>>(
+          `/local-invoice/drafts/${draftId}/lines/${line}/handoff`,
+          { params: { code, purpose: 'requirements' }, signal }
+        );
+        if (signal.aborted) return;
+        if (data.code !== code || !/^[a-f0-9]{64}$/.test(data.line_ref)
+            || typeof data.description !== 'string' || typeof data.clarification !== 'string') {
+          throw new Error('Invalid invoice selection');
+        }
+        setSaved({ ...data, draftId, line });
+        setError('');
+      } catch (e) {
+        if (signal.aborted) return;
+        setSaved(undefined);
+        setError(isAxiosError(e) && e.response?.status === 401
+          ? 'Войдите, чтобы проверить сохранённую строку.'
+          : 'Не удалось подтвердить строку. Проверьте выбор кода в инвойсе.');
+      }
+    };
+    void load();
+    window.addEventListener(loginCompleted, reload);
+    window.addEventListener(logoutCompleted, reload);
+    window.addEventListener('focus', load);
+    return () => {
+      controller?.abort();
+      window.removeEventListener(loginCompleted, reload);
+      window.removeEventListener(logoutCompleted, reload);
+      window.removeEventListener('focus', load);
+    };
+  }, [draftId, line, code, refresh, reload]);
+
+  if (error) return <div role="alert">{error} <button className="underline" onClick={reload}>Повторить</button></div>;
+  if (!saved) return <p role="status">Сверяем строку инвойса…</p>;
+  return <>
+    {changed && <p role="status">Данные строки обновлены. Подтвердите условия заново.</p>}
+    <RequirementsForm key={saved.line_ref} code={code} invoice={saved}
+      onStale={() => { setChanged(true); reload(); }} onChecked={() => setChanged(false)} />
+  </>;
+}
+
 export function LocalNormativeCheck({ code }: { code: string }) {
-  const [description, setDescription] = useState('');
+  const raw = useLocation().state?.invoiceSelection;
+  if (code === '9401990009' && raw !== undefined) {
+    const selection = readSelection(raw);
+    if (!selection) return <p role="alert">Снова откройте товар из сохранённой строки инвойса.</p>;
+    return <InvoiceRequirements key={selection.draftId + '-' + selection.line} code={code} {...selection} />;
+  }
+  return <RequirementsForm code={code} />;
+}
+
+function RequirementsForm({ code, invoice, onStale, onChecked }: {
+  code: string; invoice?: SavedLine; onStale?: () => void; onChecked?: () => void;
+}) {
+  const [description, setDescription] = useState(invoice?.description ?? '');
   const ceramicTableware = /^(6911|691200)/.test(code);
   const ceramicArt = /^(6913|6914)/.test(code);
   const glassTableware = code.startsWith('7013');
@@ -164,7 +238,10 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     setBlock(undefined);
     setMessage('');
     try {
-      const { data } = await api.post<Reply>('/non_tariff/normative-block', { items: [{ hs_code: code, description: description.trim(), operation_direction: direction, operation_date: operationDate || null,
+      const { data } = await api.post<Reply>('/non_tariff/normative-block', { items: [{
+        hs_code: code, description: invoice?.description ?? description.trim(),
+        ...(invoice && {invoice_selection: {draft_id: invoice.draftId, line: invoice.line, line_ref: invoice.line_ref}}),
+        operation_direction: direction, operation_date: operationDate || null,
         ...(careCode && {care_use: careUse, care_material: childCare ? careMaterial : 'unknown',
           care_supply: childCare ? careSupply : 'unknown', child_care_age_months: childCare && careAge !== '' ? Number(careAge) : null}),
         ...(toothbrushCode && {toothbrush_use: brushUse,
@@ -189,8 +266,13 @@ export function LocalNormativeCheck({ code }: { code: string }) {
         throw new Error('Unexpected local assessment');
       }
       setBlock(result);
+      onChecked?.();
     } catch (error) {
       const status = isAxiosError(error) ? error.response?.status : undefined;
+      if (invoice && status && [401, 403, 404, 409].includes(status)) {
+        onStale?.();
+        return;
+      }
       setNeedsLogin(status === 401);
       setMessage(status === 401 ? 'Для проверки нужен вход.'
         : status === 503 ? 'Проверка недоступна в этом профиле.'
@@ -198,7 +280,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
     } finally {
       setBusy(false);
     }
-  }, [code, careCode, careUse, childCare, careMaterial, careSupply, careAge, toothbrushCode, brushUse, childBrush, brushSupply, brushAge, beverageCode, beverageForm, beverageRoute, dairyCode, dairy, showAnimalShare, fruitCode, fruitForm, fruitConsignment, fruitOrigin, vehicleCode, vehicleKind, vehicleContext, seatCode, seatConfiguration, headrestCode, headrestCategory, furnitureCode, furnitureUse, furnitureState, electricalCode, electrical, description, direction, operationDate, country, documentType, documentNumber, tablewareCode, tablewareUse, age, apparelCode, audience, kind, showLayer, layer, months, curtainCode, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
+  }, [code, invoice, onStale, onChecked, careCode, careUse, childCare, careMaterial, careSupply, careAge, toothbrushCode, brushUse, childBrush, brushSupply, brushAge, beverageCode, beverageForm, beverageRoute, dairyCode, dairy, showAnimalShare, fruitCode, fruitForm, fruitConsignment, fruitOrigin, vehicleCode, vehicleKind, vehicleContext, seatCode, seatConfiguration, headrestCode, headrestCategory, furnitureCode, furnitureUse, furnitureState, electricalCode, electrical, description, direction, operationDate, country, documentType, documentNumber, tablewareCode, tablewareUse, age, apparelCode, audience, kind, showLayer, layer, months, curtainCode, isCottonTwill, textileUse, textileStage, textileDate, asksProductKind, publication, readerAge]);
 
   useEffect(() => {
     if (!needsLogin) return;
@@ -227,7 +309,12 @@ export function LocalNormativeCheck({ code }: { code: string }) {
   </>;
 
   return <div className="space-y-2">
-    <label className="block">Характеристики товара
+    {invoice ? <section aria-label="Данные инвойса" className="space-y-1 break-words">
+      <h4 className="font-medium">Инвойс · строка {invoice.line}</h4>
+      <p>{invoice.description}</p>
+      {invoice.clarification && <p>Уточнение · {invoice.clarification}</p>}
+      <p className="text-xs text-cargo-mid">Исправьте сведения в инвойсе. Условия ниже подтвердите по документам.</p>
+    </section> : <label className="block">Характеристики товара
       <input className="cc-input mt-1 w-full" value={description} maxLength={1000} disabled={busy}
         onChange={e => {
           setDescription(e.target.value);
@@ -239,7 +326,7 @@ export function LocalNormativeCheck({ code }: { code: string }) {
           }
           clearAssessment();
         }} />
-    </label>
+    </label>}
     {careCode && <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy}>
       <legend>{basinCandidate ? 'Назначение изделия для проверки строки 2 перечня' : 'Предмет ухода за ребёнком'}</legend>
       <label>Назначение изделия по маркировке

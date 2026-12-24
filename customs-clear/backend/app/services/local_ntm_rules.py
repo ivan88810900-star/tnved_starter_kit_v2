@@ -580,16 +580,27 @@ def _seat_questions(description, direction, operation, kind, context, configurat
     return questions
 
 
-def _headrest_questions(description, direction, operation, context, category, configuration):
+def _headrest_questions(description, direction, operation, context, category, configuration, invoice_clarification):
     questions = _seat_operation_questions(direction, operation)
     # The residual code also covers unrelated parts. Match the whole named article,
     # never a substring of a seat, set, cover or a conflicting supply description.
     name = " ".join(description.casefold().replace("ё", "е").split()).removesuffix(".")
-    if configuration != "unknown" or not re.fullmatch(
-        r"(?:(?:нов|отдельн|сменн|готов|автомобильн)(?:ый|ые) ){0,5}"
-        r"подголовники?(?: (?:автомобильный|автомобильные|автомобильного сиденья|автомобильных сидений|сиденья|сидений))?"
-        r"(?: (?:для )?(?:легкового )?автомобиля(?: (?:категории )?[мm]1)?)?(?: для замены)?", name
-    ):
+    if invoice_clarification is not None:
+        # An empty saved answer is still an invoice. Do not fall back to a
+        # short title or infer the documentary choices from classification.
+        from .local_catalog_candidates import _PART_HEAD, _normalize_title, _seat_part_material
+
+        title = _normalize_title(description)
+        named = bool(_PART_HEAD.match(title)) and _seat_part_material(
+            title, _normalize_title(invoice_clarification)
+        )[0] == "steel"
+    else:
+        named = re.fullmatch(
+            r"(?:(?:нов|отдельн|сменн|готов|автомобильн)(?:ый|ые) ){0,5}"
+            r"подголовники?(?: (?:автомобильный|автомобильные|автомобильного сиденья|автомобильных сидений|сиденья|сидений))?"
+            r"(?: (?:для )?(?:легкового )?автомобиля(?: (?:категории )?[мm]1)?)?(?: для замены)?", name
+        )
+    if configuration != "unknown" or not named:
         questions.append("По описанию нельзя выделить отдельный подголовник сиденья. Уточните наименование и состав поставки. Встроенную часть проверяйте с сиденьем, комплект — по составу.")
     if category != "m1":
         questions.append("Уточните категорию автомобиля. Здесь рассмотрена только замена для легкового автомобиля M1.")
@@ -1335,7 +1346,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
                          apparel_age_months=None, tableware_use=None, tableware_age=None,
                          electrical_kind=None, electrical_scope=None, electrical_supply=None, electrical_radio=None, electrical_crypto=None,
                          furniture_use=None, furniture_state=None, vehicle_kind=None, vehicle_context=None,
-                         seat_configuration="unknown", headrest_category="unknown",
+                         seat_configuration="unknown", headrest_category="unknown", invoice_clarification=None,
                          fruit_form=None, fruit_consignment=None, fruit_origin=None, country=None,
                          dairy_form=None, dairy_consignment=None, dairy_route=None, dairy_animal_share=None,
                          textile_use=None, textile_stage=None, beverage_form=None, beverage_route=None,
@@ -1350,7 +1361,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
     headrest = code == "9401990009" and vehicle_kind == "vehicle_headrest"
     if headrest:
         seat_questions = _headrest_questions(description, direction, operation, vehicle_context,
-                                              headrest_category, seat_configuration)
+                                              headrest_category, seat_configuration, invoice_clarification)
     if len(code) == 10 and code.isascii() and code.isdigit():
         for rule in data["rules"]:
             if not _in_scope(code, rule["included"]) or _in_scope(code, rule["excluded"]):

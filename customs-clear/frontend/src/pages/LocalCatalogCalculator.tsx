@@ -1,4 +1,5 @@
 import { api } from '../api/client';
+import { readSelection, type Selection } from '../api/invoiceSelection';
 import { loginCompleted, logoutCompleted } from '../components/AuthBar';
 import { isAxiosError } from 'axios';
 import React from 'react';
@@ -7,16 +8,7 @@ import { fetchRecoveredCode, formatCode, isRecoveredProduct, type RecoveredCodeD
 import { getUserFacingApiError } from '../api/error';
 import { SmartPaymentsBlock } from '../components/payments/SmartPaymentsBlock';
 
-type Selection = { draftId: string; line: number };
 type InvoiceSource = { line_ref: string; code: string; quantity: number | null; unit: string; unit_price: string | null; line_total: string | null; currency: string | null };
-
-function readSelection(value: unknown): Selection | undefined {
-  if (!value || typeof value !== 'object' || !('draftId' in value) || !('line' in value)) return;
-  if (typeof value.draftId === 'string' && /^[a-f0-9]{32}$/.test(value.draftId)
-      && typeof value.line === 'number' && Number.isSafeInteger(value.line) && value.line > 0) {
-    return {draftId: value.draftId, line: value.line};
-  }
-}
 
 function ProductPreview({ code, selection }: { code: string; selection?: Selection }) {
   const [invoice, setInvoice] = React.useState<InvoiceSource>();

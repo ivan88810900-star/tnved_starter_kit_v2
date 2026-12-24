@@ -237,7 +237,7 @@ def _create_pinned_app(data, catalog_path, catalog_sha256, rate_parts):
         return {"enabled": login_enabled, "draft_backup": bool(backup_directory)}
 
     if login_enabled:
-        from .api.local_pilot_invoice import pilot_invoice_router
+        from .api.local_pilot_invoice import InvoiceSelection, pilot_invoice_router
         from .api.auth import router as auth_router
         from .api.non_tariff import NormativeBlockItemIn, NormativeBlockRequest, normative_response
         from .security import require_authenticated_user
@@ -246,6 +246,7 @@ def _create_pinned_app(data, catalog_path, catalog_sha256, rate_parts):
         from pydantic import Field, field_validator
 
         class LocalNormativeItem(NormativeBlockItemIn):
+            invoice_selection: InvoiceSelection | None = None
             publication_kind: Literal[
                 "unknown", "child_printed_book", "child_picture_book", "child_coloring_book", "textbook", "toy_book",
                 "school_exercise_book", "office_notepad", "printed_workbook",
@@ -310,14 +311,20 @@ def _create_pinned_app(data, catalog_path, catalog_sha256, rate_parts):
         class LocalNormativeRequest(NormativeBlockRequest):
             items: list[LocalNormativeItem]
 
-        async def check_local_position(item: LocalNormativeItem):
+        async def check_local_position(item: LocalNormativeItem, user: dict):
             code = item.hs_code.strip().replace(" ", "")
+            clarification = None
+            if item.invoice_selection is not None:
+                if code != "9401990009":
+                    raise HTTPException(422, "Проверка по строке инвойса для этого кода пока недоступна.")
+                line = invoices.requirements_line(user, item.invoice_selection, code, item.description)
+                clarification = line["clarification"]
             with pilot_catalog_reader(catalog_path, check_catalog_snapshot) as store:
                 issue = catalog_code_issue(store, code)
                 if issue:
                     raise HTTPException(422, issue["message"])
                 return archive_normative_block(
-                    code, item.description, country=item.country,
+                    code, item.description, country=item.country, invoice_clarification=clarification,
                     operation_direction=item.operation_direction, operation_date=item.operation_date,
                     permits=[permit.model_dump() for permit in item.permits],
                     tableware_use=item.tableware_use, tableware_age=item.tableware_age,
@@ -354,15 +361,18 @@ def _create_pinned_app(data, catalog_path, catalog_sha256, rate_parts):
                 raise ValueError("Select exactly one local invoice recovery operation")
             drafts.backup = LocalDraftBackup(Path(backup_directory), os.environ["SECRET_KEY"], drafts.path, create=mode == "create")
             app.router.add_event_handler("shutdown", drafts.backup.close)
-        app.include_router(pilot_invoice_router(catalog_path, check_catalog_snapshot, Path(scratch.name), drafts=drafts))
+        invoices = pilot_invoice_router(catalog_path, check_catalog_snapshot, Path(scratch.name), drafts=drafts)
+        app.include_router(invoices)
         if prior_drafts := os.environ.pop("TARIFF_PILOT_RESUME_DRAFTS", None):
             from .local_pilot_profile import restore_local_drafts
 
             restore_local_drafts(Path(prior_drafts), Path(scratch.name) / "invoice-drafts.sqlite")
 
         @app.post("/api/non_tariff/normative-block")
-        async def local_normative_block(req: LocalNormativeRequest, _user: dict = Depends(require_authenticated_user)):
-            return await normative_response(req.items, check_local_position)
+        async def local_normative_block(req: LocalNormativeRequest, user: dict = Depends(require_authenticated_user)):
+            response = await normative_response(req.items, lambda item: check_local_position(item, user))
+            response.headers["Cache-Control"] = "private, no-store"
+            return response
     else:
         @app.post("/api/non_tariff/normative-block")
         def protected_service_unavailable():

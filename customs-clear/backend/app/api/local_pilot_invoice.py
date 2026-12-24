@@ -57,10 +57,27 @@ def _draft_owner(user: dict = Depends(require_authenticated_user)) -> str:
     return user["username"]
 
 
-def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scratch: Path, *, drafts: PilotDrafts | None = None) -> APIRouter:
+class InvoiceSelection(BaseModel, extra="forbid"):
+    draft_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    line: int = Field(strict=True, ge=1)
+    line_ref: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class PilotInvoiceRouter(APIRouter):
+    # Use the same owner, edition and line revision as the calculator.
+    checked_line: Callable[[str, str, int, str], tuple[dict, str]]
+
+    def requirements_line(self, user: dict, selection: InvoiceSelection, code: str, description: str) -> dict:
+        item, reference = self.checked_line(_draft_owner(user), selection.draft_id, selection.line, code)
+        if not hmac.compare_digest(selection.line_ref, reference) or description != item["description"]:
+            raise HTTPException(409, "Строка инвойса изменилась. Проверьте её и подтвердите условия заново.")
+        return item
+
+
+def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scratch: Path, *, drafts: PilotDrafts | None = None) -> PilotInvoiceRouter:
     if drafts is None:
         drafts = PilotDrafts(scratch)
-    router = APIRouter(prefix="/api/local-invoice/drafts")
+    router = PilotInvoiceRouter(prefix="/api/local-invoice/drafts")
     owner_dep = Depends(_draft_owner)
     index = None
     index_lock = Lock()
@@ -209,10 +226,16 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
             raise HTTPException(409, "Выбор кода для этой строки отсутствует или изменился. Откройте инвойс ещё раз.")
         return item, _proof(["tariff.invoice.line.v1", owner, draft_id, line, item])
 
+    router.checked_line = checked_line
+
     @router.get("/{draft_id}/lines/{line}/handoff")
-    def handoff(draft_id: str, line: int, response: Response, code: str = Query(pattern=r"^[0-9]{10}$"), owner: str = owner_dep):
+    def handoff(draft_id: str, line: int, response: Response, code: str = Query(pattern=r"^[0-9]{10}$"),
+                purpose: Literal["calculator", "requirements"] = "calculator", owner: str = owner_dep):
         item, reference = checked_line(owner, draft_id, line, code)
         response.headers["Cache-Control"] = "private, no-store"
+        if purpose == "requirements":
+            return {"code": code, "line_ref": reference, "description": item["description"],
+                    "clarification": item["clarification"]}
         source_confirmed = item["quantity_confirmed_source"] == 1
         return {"code": code, "line_ref": reference, "quantity": item["quantity"] if source_confirmed else None,
                 "unit": item["unit"] if source_confirmed else "",

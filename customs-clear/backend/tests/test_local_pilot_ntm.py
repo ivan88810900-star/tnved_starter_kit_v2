@@ -11,6 +11,43 @@ from app.services.local_pilot_ntm import archive_normative_block
 
 class LocalNormativeBlockTests(unittest.TestCase):
     @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
+    def test_invoice_headrest_needs_the_whole_line_and_separate_confirmations(self, lookup):
+        title = "Подголовник сиденья автомобиля"
+        detail = "отдельный готовый подголовник из стали, для замены при ремонте легкового автомобиля M1"
+        complete = "Новый отдельный подголовник сиденья легкового автомобиля M1 из стали для замены при ремонте"
+        facts = dict(vehicle_kind="vehicle_headrest", vehicle_context="replacement", headrest_category="m1",
+                     operation_direction="import", operation_date="2026-12-01")
+
+        def check(name, clarification, expected, **changes):
+            block = archive_normative_block("9401990009", name, invoice_clarification=clarification,
+                                            **(facts | changes))["normative_block"]
+            self.assertEqual(block["assessment"], "INSUFFICIENT_EVIDENCE")
+            self.assertEqual(block["required_documents"], [])
+            corpus = block["rule_corpus"]
+            review = corpus["vehicle_review"]
+            self.assertEqual(len(review["routes"]) if review else 0, expected)
+            self.assertEqual(sum(m.get("vehicle_kind") == "vehicle_headrest" for m in corpus["matches"]), expected)
+            self.assertFalse(corpus["shipment_evidence"]["shipment_verified"])
+
+        for name, answer in ((title, detail), (complete, "")):
+            check(name, answer, 1)
+            for changes in ({"vehicle_kind": "unknown"}, {"vehicle_context": "unknown"},
+                            {"headrest_category": "unknown"}, {"vehicle_context": "assembly"},
+                            {"vehicle_context": "used_component"}, {"headrest_category": "other"},
+                            {"operation_direction": "export"}, {"operation_date": None},
+                            {"operation_date": "2026-12-02"}, {"operation_date": "2026-10-07"}):
+                with self.subTest(name=name, changes=changes):
+                    check(name, answer, 0, **changes)
+        for answer in ("", "для промышленной сборки моторных транспортных средств товарной позиции 8703",
+                       "готовое сиденье для замены при ремонте", "9401 99 000 9",
+                       "встроенный подголовник, для замены при ремонте", "отдельные стальные сиденья для замены",
+                       "отдельный из дерева для замены", detail + " и чехол"):
+            with self.subTest(answer=answer):
+                check(title, answer, 0)
+        for name in ("9401990009", "Чехол на подголовник", "Резиновая накладка", "Подголовник в комплекте"):
+            check(name, detail, 0)
+
+    @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
     def test_headrest_reference_never_approves_the_shipment(self, lookup):
         for category, expected in (("m1", 1), ("unknown", 0), ("other", 0)):
             block = archive_normative_block(

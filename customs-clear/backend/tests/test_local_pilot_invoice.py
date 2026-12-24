@@ -649,7 +649,8 @@ class LocalInvoiceTests(unittest.TestCase):
         drafts = PilotDrafts(scratch)
         app = FastAPI()
         app.include_router(auth_router, prefix="/api/auth")
-        app.include_router(pilot_invoice_router(Path("unused"), lambda: None, scratch, drafts=drafts))
+        invoices = pilot_invoice_router(Path("unused"), lambda: None, scratch, drafts=drafts)
+        app.include_router(invoices)
         client = self.enterContext(TestClient(app))
         login_declarant(client)
         item = "Подголовник сиденья автомобиля"
@@ -693,6 +694,24 @@ class LocalInvoiceTests(unittest.TestCase):
         # Neither a bad edit nor a historical code can establish what is being replaced.
         bad = "отдельный из стали для замены сиденья автомобиля"
         first = drafts.line("declarant", draft, 1)
+        params = {"code": code, "purpose": "requirements"}
+        source = client.get(line + "/handoff", params=params)
+        self.assertEqual(source.status_code, 200)
+        self.assertIn("no-store", source.headers["cache-control"])
+        self.assertEqual(source.json(), {"code": code, "description": item, "clarification": detail,
+                                         "line_ref": client.get(line + "/handoff", params={"code": code}).json()["line_ref"]})
+        self.assertEqual(client.get(url + "/lines/3/handoff", params=params).status_code, 409)
+        self.assertEqual(client.get(line + "/handoff", params=params | {"purpose": "other"}).status_code, 422)
+        from fastapi import HTTPException
+        from app.api.local_pilot_invoice import InvoiceSelection
+        saved = InvoiceSelection(draft_id=draft, line=1, line_ref=source.json()["line_ref"])
+        user = {"username": "declarant", "role": "declarant"}
+        self.assertEqual(invoices.requirements_line(user, saved, code, item), first)
+        for override, name, status in (({"role": "viewer"}, item, 403), ({"username": "admin"}, item, 404),
+                                       ({}, "Подголовник", 409)):
+            with self.assertRaises(HTTPException) as caught:
+                invoices.requirements_line(user | override, saved, code, name)
+            self.assertEqual(caught.exception.status_code, status)
         for conflicting in (bad, "отдельно, стальные сиденья для замены",
                             "отдельные сиденья автомобиля из стали для замены"):
             with self.subTest(conflicting=conflicting):
@@ -705,6 +724,11 @@ class LocalInvoiceTests(unittest.TestCase):
                 self.assertEqual(client.post(line + "/quote-binding", json=quote | {"proof": proof}).status_code, 200)
 
         drafts.choose("declarant", draft, 2, code, bad)
+        drafts.choose("declarant", draft, 1, code, "отдельный из стали для замены")
+        with self.assertRaises(HTTPException) as stale:
+            invoices.requirements_line(user, saved, code, item)
+        self.assertEqual(stale.exception.status_code, 409)
+        self.assertNotEqual(client.get(line + "/handoff", params=params).json()["line_ref"], saved.line_ref)
         old = drafts.read("declarant", draft)
         second = client.get(url).json()["lines"][1]
         self.assertIsNone(second["selected_code"])
