@@ -1,0 +1,152 @@
+{
+  "cycle": 525,
+  "mode": "OWNER_REQUEST_LOCAL",
+  "date": "2026-12-24",
+  "queue": 257,
+  "owner_confirmation": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-8028635341",
+  "release_524": "5ba1d5087952c4531d59b56009636be53a8e8ecb",
+  "acquire_525": "f566edd43f0c8a626cd95d88d455398473316b16",
+  "main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+  "github_product": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+  "local_only": {
+    "folder": "Tariff-01a2a77a-6ed4-7b43-9aa0-7fd11b017d3f",
+    "head": "59c55d0132f97d465f709e7b84c0f30bc97b2e56",
+    "tree": "8ddfd642e8d2ad0aeddc6726652a42230e6d701f",
+    "bundle": "Tariff-59c55d01-from-1f9aa46c.bundle",
+    "sha256": "75eed484742529131d7160b3bffdf9d68e5ae9c45ada6aff5aa1c6b0ed09acfb",
+    "ref": "refs/heads/agent/local-catalog-payments-v1",
+    "new": [
+      "61e3bd05e2b2ef5f70895f25c14998a049d0c316",
+      "59c55d0132f97d465f709e7b84c0f30bc97b2e56"
+    ],
+    "count": 38,
+    "base": "f633be1e41b3624e0da8034a8aac0f2e44155eed",
+    "prior": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+    "restored": true,
+    "files": {
+      "customs-clear/backend/app/services/local_catalog_candidates.py": "233622564c318ded5823e7ca3bc139d76dcf249a2335ab239c5ab12cf1d6453f",
+      "customs-clear/backend/app/services/local_pilot_invoice.py": "dd8d0727223042feca9328a0d02819ac169558a38af0c6a5fe8f9f01e0652c6b",
+      "customs-clear/backend/tests/test_local_catalog_candidates.py": "38ee8c81ba9e59de4900961646e972963937ecc8a0742ffcba1eb0bb347dd876",
+      "customs-clear/backend/tests/test_local_pilot_invoice.py": "2df2230b8dc5c4e681ed3eada7fa2297ab649a4f3d4e2e9e01ddb40026b14494",
+      "customs-clear/backend/app/api/local_pilot_invoice.py": "a1f9356e85df5d7751777f60bd3238ffecf35d1052e2cd706c7e40d03285afec"
+    },
+    "frontend": "1098cf69b6b5969e687e904a00539ea09753a52c",
+    "backend": "1ca952cef366f870053a1952f272476eff6b2ba3",
+    "archive": {
+      "archive": "Tariff-525-59c55d01.zip",
+      "sha256": "8688fd8507ef60a53f6b09fc4702818ad1c2e050e0ded84a42a70aaf556026c2",
+      "bytes": 2195162,
+      "files": 132,
+      "manifest_sha256": "0bbe12bdd2e9e5790f0ff920b5148ed1ebb903b23d6214103e32e717770d218e",
+      "patch": "eb267d0a55857a4d79cafe11d44e747b1a23d1fd9fd156c41c9852955109f3cd",
+      "review": "30a3886431127ad36b407053fc11e615db9716b0aefa4568b09141e6f105399b",
+      "browser": "eaa9ce31f911314f3eefc327396ba639698669e5b97eaabc32ace24cff8a9661",
+      "xlsx": "6a91b5e0e918f5573519a84a5755aff05c570cfbabab0f8f196e1ae89df27b0a"
+    },
+    "old_patch_preserved": "a4201dc77333b6c78b04cfa66fc721b5b543de7b4032fff3cb02322d87139af1",
+    "build": "523, same frontend tree and verified assets",
+    "frontend_assets": {
+      "favicon.ico": "4fe1ff53a3c444f7e347fb4b2356c2987b08e312ea467709d8377d7ccdf29271",
+      "index.html": "c6408bc3d2cb3e9e5bf00f68deb458c17d24ea77777bb85df85a707ea695cdc4",
+      "favicon.svg": "02e525afaa6826cba9d242f06c385e03cf912c78286ad80e7910bdf087030da8",
+      "assets/index-DXjNg9by.js": "d288a3e609393536cfb95039c2af9aedd0876f9025ad91e60aa2852fe80bc0a4",
+      "assets/index-Bz8ER0wb.css": "36fa18249133672a500f53f4b47ecee2991257458d7ab9486771288519961c3d"
+    }
+  },
+  "source_hashes": {
+    "pdf": "e87d6249bc007ce274fe3d3ffe575559c65340393100bfdb1ef4ff12c9b232bd",
+    "rate_part": "801d55faf8853a51f00431fbf669bb014fc13d06930c1619f0925fd6a2eec180",
+    "catalog": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+    "pilot_profile": "713fd576678aed4e185c0443243ab1a81ccc860d3ff439a9e323002d6ba8184a",
+    "reviewed_manifest": "6aea69429396a3f764993dd9c825fe869bff7bccc909abf9de33d91e5d82d411",
+    "display_manifest": "aeafafd97dbc470b76b1aa89fdf9b5bf136c9e7527ca1fca634c9524d1e92da0",
+    "recipient_notes": "f606058db82988c459d3652f0c3dd941d42ba0ccc283ca9fb0cab46ea60bcd95",
+    "source_519": "681019c602048a6bad63a1bd275ae0d324c7c885d799efaffb24f1b81463c740"
+  },
+  "scope": "Различать саму деталь, назначение и заменяемый предмет. Не выбирать без подтверждения пути. Сохранять отдельную историю несовместимого старого кода.",
+  "coordinator": {
+    "id": "/root",
+    "branch": "agent/mac-invoice-scope-525",
+    "files": [
+      "customs-clear/backend/app/services/local_catalog_candidates.py",
+      "customs-clear/backend/app/services/local_pilot_invoice.py",
+      "customs-clear/backend/tests/test_local_catalog_candidates.py",
+      "customs-clear/backend/tests/test_local_pilot_invoice.py",
+      "customs-clear/backend/app/api/local_pilot_invoice.py"
+    ]
+  },
+  "technical_review": {
+    "id": "/root/review525",
+    "branch": "agent/mac-review-525",
+    "product_writes": 0,
+    "prior_head": "61e3bd05e2b2ef5f70895f25c14998a049d0c316",
+    "prior_failed": 8,
+    "prior_total": 24,
+    "head": "59c55d0132f97d465f709e7b84c0f30bc97b2e56",
+    "passed": 36,
+    "negative": 26,
+    "positive": 10,
+    "previous_history_only_409": 27,
+    "previous_active": 9,
+    "source_negative_controls": 6,
+    "scope": "ASGI, temporary SQLite copy, XLSX, PDF 94 pp.4–5, handoff and quote binding"
+  },
+  "a0": {
+    "phrases": 36,
+    "api_scope": 12,
+    "edits": {
+      "cases": 18,
+      "requests": 241
+    },
+    "old_split": {
+      "cases": 20,
+      "requests": 166,
+      "old_codes_synthetic": true
+    },
+    "restored": {
+      "cases": 10,
+      "old_proof_blocked": 6,
+      "valid_kept": 4
+    },
+    "chrome": {
+      "version": "154.0.8037.97",
+      "rows": 41,
+      "explicit": 8,
+      "open": 33,
+      "export_matches": true,
+      "reopened": true,
+      "loopback_closed": true,
+      "manual_example": {
+        "code": "9401990009",
+        "value_rub": 10000,
+        "percent": 10,
+        "eur_kg": 0.08,
+        "kg": 12.5,
+        "fx": 100,
+        "duty_rub": 1100,
+        "status": "manual_override",
+        "legal_status": "UNVERIFIED",
+        "payable": null,
+        "download_matches_http_binding": true
+      }
+    },
+    "unittest": {
+      "passed": 204,
+      "skipped": 6,
+      "reason": "app.main requires fitz, absent in local profile"
+    },
+    "offline_safety": {
+      "passed": [
+        120,
+        4
+      ],
+      "at": "61e3bd05e2b2ef5f70895f25c14998a049d0c316",
+      "matched_inputs_on_final": 5,
+      "final_snapshot_valid": true
+    },
+    "remote_CI_for_head": false,
+    "sets_overlap": true
+  },
+  "limits": "DB HOLD. Без Neon, постоянных записей в БД, SQL, merge/deploy/enforcement, push продукта, A6 или передачи комплекта. Без юридического допуска. Ручной запуск не учтён как часовой.",
+  "NEXT_LOCAL": "На 59c55d01 взять строки 1–2 и 11–14 из исходных 14 случаев и проверить переход из инвойса в карточку нетарифных мер. Сопоставить полное название, отдельное уточнение и явные подтверждения с условиями строки 33. Не сводить описание к одному названию и не подтверждать M1, новизну или замену по коду. Проверить сброс при изменении строки и отказ для промсборки, целого сиденья и встроенной детали."
+}
