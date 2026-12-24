@@ -633,6 +633,88 @@ class LocalInvoiceTests(unittest.TestCase):
         self.assertEqual(saved.status_code, 200)
         self.assertEqual(client.get(url).json()["lines"][-1]["selected_code"], "9403100001")
 
+    def test_invoice_part_cannot_be_selected_by_reusing_a_path_or_changing_the_article(self):
+        from app.services.local_catalog_candidates import CatalogCandidateIndex
+        from app.services.local_pilot_invoice import PilotDrafts, _positive_label
+
+        code = "9401990009"
+        path = ["Мебель для сидения (кроме указанной в товарной позиции 9402), её части:", "части:", "прочие:", "прочие"]
+        rows = [row(code, "coded", path), row("9401200009", "coded", ["сиденья", "прочие"])]
+        index = CatalogCandidateIndex([(r["code"], r["label"], r["path"]) for r in rows], _positive_label)
+        self.enterContext(patch.object(SmallCatalog, "rows", rows))
+        self.enterContext(patch.object(SmallCatalog, "navigation_enabled", True, create=True))
+        self.enterContext(patch("app.api.local_pilot_invoice.TnvedRecoveryStore", SmallCatalog))
+        self.enterContext(patch.object(CatalogCandidateIndex, "open", return_value=index))
+        scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        drafts = PilotDrafts(scratch)
+        app = FastAPI()
+        app.include_router(auth_router, prefix="/api/auth")
+        app.include_router(pilot_invoice_router(Path("unused"), lambda: None, scratch, drafts=drafts))
+        client = self.enterContext(TestClient(app))
+        login_declarant(client)
+        item = "Подголовник сиденья автомобиля"
+        detail = "Отдельный готовый подголовник из стали, для замены при ремонте легкового автомобиля M1"
+        draft = drafts.create("declarant", [
+            {"line": n, "description": name, "unit": "шт", "quantity": 2}
+            for n, name in enumerate([item, item, "Чехол на подголовник", "Комплект из сиденья и подголовника"], 1)
+        ])["draft_id"]
+        url = self.base + "/" + draft
+        line = url + "/lines/1"
+        self.assertFalse(client.post(line + "/candidates", json={}).json()["candidates"])
+        preview = client.post(line + "/candidates", json={"clarification": detail}).json()
+        self.assertEqual([r["code"] for r in preview["candidates"]], [code])
+        self.assertFalse(preview["candidates"][0]["selectable"])
+        choice = {"code": code, "clarification": detail}
+        self.assertEqual(client.put(line + "/choice", json=choice).status_code, 422)
+        choice["answers"] = [preview["question"]["options"][0]["value"]]
+        for n in (2, 3, 4):
+            self.assertEqual(client.put(url + f"/lines/{n}/choice", json=choice).status_code, 422)
+        for change in ({"code": "9401200009"}, {"clarification": detail + " в комплекте"},
+                       {"clarification": detail.replace("готовый ", "")}):
+            self.assertEqual(client.put(line + "/choice", json=choice | change).status_code, 422)
+        self.assertEqual(client.put(line + "/choice", json=choice).status_code, 200)
+        drafts.choose("declarant", draft, 3, code, detail)
+        reopened = client.get(url).json()["lines"]
+        self.assertEqual([v["selected_code"] for v in reopened], [code, None, None, None])
+        self.assertEqual(reopened[0]["clarification"], detail)
+        self.assertEqual(reopened[2]["edition_review"]["previous_code"], code)
+        book = load_workbook(io.BytesIO(client.get(url + "/export.xlsx").content), read_only=True)
+        self.addCleanup(book.close)
+        _, *exported = book.active.values
+        self.assertEqual(exported[0][3:5], (code, detail))
+        self.assertIsNone(exported[2][3])
+        quote = {"inputs": {"hs_code": code, "customs_value": 10000}, "measure_source": "unused"}
+        proof = client.post(line + "/quote-binding", json=quote).json()["proof"]
+        for n, expected in [(1, 200), (2, 409), (3, 409), (4, 409)]:
+            endpoint = url + f"/lines/{n}"
+            self.assertEqual(client.get(endpoint + "/handoff", params={"code": code}).status_code, expected)
+            self.assertEqual(client.post(endpoint + "/quote-binding", json=quote | {"proof": proof}).status_code, expected)
+
+        # Neither a bad edit nor a historical code can establish what is being replaced.
+        bad = "отдельный из стали для замены сиденья автомобиля"
+        first = drafts.line("declarant", draft, 1)
+        edit = client.post(line + "/candidates", json={"clarification": bad}).json()
+        self.assertEqual(edit["candidates"], [])
+        self.assertTrue(edit["product_question"])
+        self.assertEqual(client.put(line + "/choice", json=choice | {"clarification": bad}).status_code, 422)
+        self.assertEqual(drafts.line("declarant", draft, 1), first)
+        self.assertEqual(client.post(line + "/quote-binding", json=quote | {"proof": proof}).status_code, 200)
+
+        drafts.choose("declarant", draft, 2, code, bad)
+        old = drafts.read("declarant", draft)
+        second = client.get(url).json()["lines"][1]
+        self.assertIsNone(second["selected_code"])
+        self.assertEqual(second["edition_review"]["previous_code"], code)
+        other = url + "/lines/2"
+        self.assertEqual(client.get(other + "/handoff", params={"code": code}).status_code, 409)
+        self.assertEqual(client.post(other + "/quote-binding", json=quote).status_code, 409)
+        exported = load_workbook(io.BytesIO(client.get(url + "/export.xlsx").content), read_only=True)
+        self.addCleanup(exported.close)
+        header, _, second, *_ = exported.active.values
+        self.assertIsNone(second[3])
+        self.assertEqual(second[header.index("Предыдущий код")], code)
+        self.assertEqual(drafts.read("declarant", draft), old)
+
     def test_reopened_floor_and_seat_lines_preserve_history_without_charging_an_unrelated_product(self):
         from app.services.local_catalog_candidates import CatalogCandidateIndex
         from app.services.local_pilot_invoice import PilotDrafts, _positive_label

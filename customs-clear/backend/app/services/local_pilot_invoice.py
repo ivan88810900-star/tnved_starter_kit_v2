@@ -17,6 +17,7 @@ from fastapi import HTTPException
 
 from .tnved_recovery_store import TnvedRecoveryStore
 from .local_catalog_candidates import (context_only, exclude_unrelated_tyres, exclude_unrelated_cutlery_sets, exclude_unconfirmed_fixed_knives,
+                                      _PART_QUESTIONS,
                                       exclude_unconfirmed_single_cutlery, exclude_unconfirmed_seat_floor, _FLOOR_KIND, _FLOOR_BACKING, _FLOOR_ARTICLE, _SEAT_SUBJECT, _SEAT_SUPPLY, _SEAT_CONTENTS, _SEAT_PART,
                                       _SINGLE_COATING, _SINGLE_MATERIAL, _SINGLE_SUPPLY, _SINGLE_TONGS_USE, _SINGLE_SET_SUPPLY,
                                       _KNIFE_MATERIAL, _KNIFE_BLADE, _MIXED_COMPOSITION, _MIXED_RATIO, _8215_COMPOSITION,
@@ -173,6 +174,7 @@ def _cotton_candidates(store: TnvedRecoveryStore, text: str) -> tuple[list[dict]
 
 
 PRODUCT_QUESTIONS = {_FLOOR_KIND, _FLOOR_BACKING, _FLOOR_ARTICLE, _SEAT_SUBJECT, _SEAT_SUPPLY, _SEAT_CONTENTS, _SEAT_PART, _SINGLE_COATING, _SINGLE_MATERIAL, _SINGLE_SUPPLY, _SINGLE_TONGS_USE, _SINGLE_SET_SUPPLY, _CUTLERY_COATING, _CUTLERY_MATERIAL, *_TYRE_QUESTIONS,_RUBBER_THREAD_QUESTION, _BEVERAGE_FORM, _JUICE_FACTS, _JUICE_NET_VALUE, _WINE_FACTS, _TEXTILE_FORM, _TEXTILE_ROLL, _TEXTILE_COAT, _DAIRY_FORM, _DAIRY_COMPOSITION, _DAIRY_FAT, _DAIRY_SIZE, _FOOD_PROCESS, _FOOD_PREPARATION, _FOOD_SUBJECT, PRODUCT_KIND_QUESTION, BOOK_FORM_QUESTION, NOTEBOOK_FORM_QUESTION, COTTON_QUESTION, COTTON_SCOPE}
+PRODUCT_QUESTIONS.update(_PART_QUESTIONS)
 _NOTEBOOK_NOUN = re.compile(r"\bтетрад(?:ь|и|ка|ки)\b")
 PRODUCT_QUESTIONS.update({_KNIFE_MATERIAL, _KNIFE_BLADE, _MIXED_COMPOSITION, _MIXED_RATIO, _8215_COMPOSITION, _CUTLERY_BASE,
                           _CUTLERY_VERIFY_MATERIAL, _CUTLERY_DIFFERENT_METALS})
@@ -233,7 +235,7 @@ def _find_candidates(store: TnvedRecoveryStore, description: str, clarification:
         # It is a proposal only, never proof of supply or intended use.
         if not clarification.strip() and re.fullmatch(r"[0-9]{4}\s?[0-9]{2}\s?[0-9]{3}\s?[0-9]", description.strip()):
             code = "".join(description.split())
-            direct = [row for row in index.vehicle_seats if row["code"] == code]
+            direct = [row for row in (*index.vehicle_seats, *index.seat_parts) if row["code"] == code]
             if len(direct) == 1 and (not index.sources or code in index.sources):
                 return [{**direct[0], "needs_branch": True}], False, None
         seat_floor = index.seat_floor_candidates(description, clarification)
@@ -519,6 +521,8 @@ def narrow_candidates(candidates: list[dict], answers: list[str], *, purpose_sco
                      if len(candidates) == 1 else prompt),
             "options": [{"value": _option(label, codes, purpose_scope), "label": label} for label, codes in groups.items()],
         }
+        if len(candidates) == 1 and candidates[0].get("branch_explanation"):
+            question["explanation"] = candidates[0]["branch_explanation"]
     return candidates, question
 
 

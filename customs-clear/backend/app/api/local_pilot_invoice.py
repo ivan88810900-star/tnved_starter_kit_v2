@@ -20,7 +20,8 @@ from ..security import require_authenticated_user
 from ..services.declaration_draft_service import normalize_declaration_line
 from ..services.extractor import extract_invoice_and_packing_from_files
 from ..services.local_catalog_candidates import (
-    CatalogCandidateIndex, context_only, _FOOD_PREPARATION, _TYRE_LOAD, exclude_unconfirmed_seat_floor, read_label_text,
+    CatalogCandidateIndex, context_only, _FOOD_PREPARATION, _PART_CHECK, _SEAT_PART, _TYRE_LOAD,
+    exclude_unconfirmed_seat_floor, read_label_text,
 )
 from ..services.tnved_recovery_store import TnvedRecoveryStore
 from ..services.local_pilot_invoice import MAX_CLARIFICATION, PRODUCT_QUESTIONS, _positive_label, _stored_detail, PilotDrafts, find_candidates, invoice_source_fields, narrow_candidates
@@ -311,6 +312,14 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
         split = index.split_candidates(previous["previous_code"], previous.get("previous_source"), item["description"]) if index and previous else []
         if split:
             limited, notice = False, None
+            # An old parent number does not establish the article or its use.
+            if any(row["code"].startswith(("940191", "940199")) for row in split):
+                review = index.seat_floor_candidates(item["description"], body.clarification)
+                allowed, notice = review if review is not None else ([], _SEAT_PART)
+                child_codes = {child["code"] for child in split}
+                split = [row for row in allowed if row["code"] in child_codes]
+                if not split and not notice:
+                    notice = _PART_CHECK
             composition = index.invoice_composition(item["description"], body.clarification)
             if composition is not None:
                 allowed, notice = composition
@@ -350,6 +359,8 @@ def pilot_invoice_router(catalog: Path, check_snapshot: Callable[[], None], scra
         note_label = "Группа 20 · примечания 2 и 3, стр. 2–3" if notes else None
         if index and notice in index.note_sources:
             notes, note_label = index.note_sources[notice]
+        elif index and len(candidates) == 1 and candidates[0].get("branch_explanation"):
+            notes, note_label = index.note_sources.get(_PART_CHECK, (None, None))
         return {"chapter_notes_label": note_label, "candidates": page, "chapter_notes_url": notes, "question": question, "limited": limited or len(candidates) > page_size,
                 "selected_code": current["selected_code"], "edition_review": current.get("edition_review"), "product_question": notice if notice in PRODUCT_QUESTIONS else None,
                 "notice": None if notice in PRODUCT_QUESTIONS else notice}

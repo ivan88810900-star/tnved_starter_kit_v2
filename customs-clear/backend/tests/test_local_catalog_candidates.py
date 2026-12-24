@@ -16,6 +16,87 @@ from tests.support_auth import login_admin, login_declarant
 
 
 class CatalogCandidatesTests(unittest.TestCase):
+    def test_part_replacement_must_not_borrow_the_replaced_objects_kind_or_material(self):
+        base = ["94", "Мебель для сидения и ее части:", "части:"]
+        index = CatalogCandidateIndex([
+            ("9401910009", "прочие", base + ["из древесины:", "прочие"]),
+            ("9401990009", "прочие", base + ["прочие:", "прочие"]),
+        ], _positive_label)
+        title = "Подголовник сиденья автомобиля"
+        for material, code in (("из стали", "9401990009"), ("из дерева", "9401910009")):
+            part = "отдельный " + material
+            for good in (part + " для замены", "для замены, " + part,
+                         part + " для замены штатного подголовника",
+                         part + " для замены при техническом обслуживании легкового автомобиля М1"):
+                with self.subTest(good=good):
+                    matches, _, question = find_candidates(None, title, good, index)
+                    self.assertIsNone(question)
+                    self.assertEqual([r["code"] for r in matches], [code])
+                    self.assertTrue(matches[0]["needs_branch"])
+            for bad in ("для замены автомобиля", "для замены сидений", "для замены автомобильного сиденья",
+                        "для замены легкового автомобиля M1", "для замены сиденья автомобиля",
+                        "для замены при ремонте сиденья " + material,
+                        "для замены при ремонте, для замены сиденья"):
+                for name, answer in ((title, part + " " + bad), (title + " " + bad, part)):
+                    with self.subTest(name=name, answer=answer):
+                        matches, _, question = find_candidates(None, name, answer, index)
+                        self.assertEqual(matches, [])
+                        self.assertIn(question, PRODUCT_QUESTIONS)
+            for name, answer in (("Подголовник", part + " для замены автомобиля"),
+                                 (title, "отдельный для замены сиденья " + material),
+                                 (title, "отдельный для замены при ремонте автомобиля " + material)):
+                with self.subTest(name=name, answer=answer):
+                    self.assertFalse(find_candidates(None, name, answer, index)[0])
+
+    def test_separate_part_needs_a_complete_article_material_and_supply_before_branch(self):
+        heading = "Мебель для сидения (кроме указанной в товарной позиции 9402), её части:"
+        base = ["94", heading, "части:"]
+        parts = [("9401910009", "прочие", base + ["из древесины:", "прочие"]),
+                 ("9401990009", "прочие", base + ["прочие:", "прочие"])]
+        index = CatalogCandidateIndex(parts, _positive_label)
+        title = "Подголовник сиденья автомобиля"
+        detail = "отдельный готовый подголовник из стали, для замены при ремонте легкового автомобиля M1"
+        complete = "Новый отдельный подголовник сиденья легкового автомобиля M1 из стали для замены при ремонте"
+        for name, answer, code in (
+            (title, detail, "9401990009"), (complete, "", "9401990009"),
+            ("Подголовник автомобильного сиденья из дерева", "отдельный, для замены при ремонте", "9401910009"),
+            ("Подголовник сиденья автомобиля из стали", "поставляется отдельно, для замены", "9401990009"),
+            ("Отдельный стальной подголовник автомобильного сиденья", "для замены", "9401990009"),
+        ):
+            with self.subTest(name=name, answer=answer):
+                matches, limited, notice = find_candidates(None, name, answer, index)
+                self.assertFalse(limited)
+                self.assertIsNone(notice)
+                self.assertEqual([r["code"] for r in matches], [code])
+                self.assertTrue(matches[0]["needs_branch"])
+                self.assertEqual(matches[0]["evidence"], [x for x in (name, answer) if x])
+                pending, q = narrow_candidates(matches, [])
+                self.assertIn("части:", q["options"][0]["label"])
+                self.assertIn("промышленн", q["explanation"])
+                selected, q = narrow_candidates(pending, [q["options"][0]["value"]])
+                self.assertIsNone(q)
+                self.assertEqual([r["code"] for r in selected], [code])
+        for name in ("Опора подголовника", "Подголовник сиденья самолёта", "Подголовник кресла парикмахера",
+                     "Чехол подголовника", "Каркас подголовника", "Комплект из сиденья и подголовника",
+                     "Подголовник со стальными стержнями", "Крепление подголовника", "Встроенный подголовник",
+                     "Подголовник из дерева", "Подголовник с обивкой из стали", "Подголовник с подушкой",
+                     "Сиденье с подголовником", "Подголовник сиденья автомобиля и чехол"):
+            with self.subTest(name=name):
+                self.assertEqual(find_candidates(None, name, detail, index)[0], [])
+        for answer in ("", "из стали", "отдельный для замены", "отдельный из стали", "9401990009",
+                       "готовое сиденье для замены при ремонте", detail + " и для сборки", "не " + detail,
+                       "стальная стойка для замены", "отдельный из стали для ремонта", "подушка из стали",
+                       "отдельный из стали для промышленной сборки моторных транспортных средств товарной позиции 8703"):
+            with self.subTest(answer=answer):
+                matches, _, notice = find_candidates(None, title, answer, index)
+                self.assertEqual(matches, [])
+                self.assertIn(notice, PRODUCT_QUESTIONS)
+        for changed in (base[:-1] + ["сиденья:"], base + ["прочие:"], ["94", "Прочие изделия", "части:"]):
+            other = CatalogCandidateIndex([("9401990009", "прочие", changed + ["прочие:", "прочие"])], _positive_label)
+            self.assertEqual(find_candidates(None, title, detail, other)[0], [])
+        index.sources = {"9401990009": {"sha256": "0" * 64, "page": 5, "url": "https://eec.eaeunion.org/example.pdf"}}
+        self.assertEqual(find_candidates(None, title, detail, index)[0], [])
+
     def test_purpose_is_not_an_article_and_cannot_change_the_ranked_subject(self):
         name = "гидроцилиндры телескопические"
         use = "для сборки автомобилей-самосвалов"

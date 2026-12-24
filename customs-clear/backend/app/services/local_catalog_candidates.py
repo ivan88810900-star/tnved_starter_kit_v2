@@ -1043,6 +1043,90 @@ _SEAT_CONTENTS = ("Подголовник встроен в готовое си�
                   "«встроенный подголовник, для замены при ремонте».")
 _SEAT_PART = ("Сверьте по документам вид и материал каждой позиции. "
               "Для отдельной детали или комплекта нужен самостоятельный подбор кода.")
+_PART_SEPARATE = ("Подголовник поставляется отдельно? Укажите материал самого изделия, тип сиденья "
+                  "и назначение по документам. Например, «отдельный подголовник из стали для замены "
+                  "при ремонте легкового автомобиля».")
+_PART_MATERIAL = ("Из чего изготовлен сам подголовник? Дополните уточнение материалом изделия. "
+                  "Сведения только об обивке или креплении недостаточны.")
+_PART_APPLICATION = ("Уточните тип сиденья и назначение поставки. Для замены укажите, например, "
+                     "«для замены при ремонте легкового автомобиля». Сборка и авиация проверяются отдельно.")
+_PART_CHECK = ("Сверьте наименование, состав и назначение по документам. Отдельно проверьте комплект, "
+               "подушку, чехол, крепёж, смешанные материалы и противоречия в описании.")
+_PART_REPLACEMENT = ("Что именно заменяют — подголовник или другое изделие? "
+                     "Укажите по документам материал самой детали, тип сиденья и назначение поставки.")
+_PART_QUESTIONS = {_PART_SEPARATE, _PART_MATERIAL, _PART_APPLICATION, _PART_CHECK, _PART_REPLACEMENT}
+_PART_PDF = "e87d6249bc007ce274fe3d3ffe575559c65340393100bfdb1ef4ff12c9b232bd"
+_PART_HEAD = re.compile(
+    r"(?:(?:новый|новые|готовый|готовые|отдельный|отдельные|сменный|сменные|стальной|стальные|"
+    r"деревянный|деревянные|автомобильный|автомобильные) ){0,6}подголовники?\b"
+)
+_PART_CAR = r"(?:легкового )?автомобиля(?: (?:категории )?[мm]1)?"
+_PART_USE = re.compile(
+    r"для замены(?: (?:штатного подголовника|штатных подголовников|подголовника|подголовников))?"
+    rf"(?: при (?:ремонте|техническом обслуживании)(?: (?P<vehicle>{_PART_CAR}))?)?"
+)
+_PART_FACT = re.compile(
+    r"(?P<separate>отдельн(?:ый|ые|о)|поставляется отдельно|поставляются отдельно)|"
+    r"(?P<steel>из (?:нержавеющей )?стали|стальн(?:ой|ые)|сталь)|"
+    r"(?P<wood>из (?:дерева|древесины)|древесина|деревянн(?:ый|ые))|"
+    rf"(?P<car>автомобильн(?:ого сиденья|ых сидений|ый|ые)|(?:сиденья |сидений |для ){_PART_CAR})|"
+    r"(?P<qualifier>сиденья|сидений|новый|новые|готовый|готовые|сменный|сменные)"
+)
+
+
+def _seat_part_material(title, answer):
+    """Both fields describe the named part. The answer cannot replace it."""
+    facts = set()
+    for field in (title, answer):
+        # Consume both fields in full. Unknown modifiers, an accessory or a
+        # contradictory end use cannot disappear when the other field is read.
+        head = _PART_HEAD.match(field)
+        if head:
+            words = head[0].split()[:-1]
+            field = " ".join([*words, field[head.end():].strip(" ,;")]).strip()
+        field = field.removesuffix(".").strip()
+        for clause in re.split(r"[,;]", field):
+            rest = clause.strip()
+            while rest:
+                # Keep the governed object inside the purpose clause. In
+                # "для замены сиденья из стали", neither the seat nor its
+                # material describes the invoiced part.
+                if rest.startswith("для замены"):
+                    use = _PART_USE.fullmatch(rest)
+                    if not use:
+                        return None, _PART_REPLACEMENT
+                    facts.add("replacement")
+                    if use["vehicle"]:
+                        facts.add("car")
+                    break
+                fact = _PART_FACT.match(rest)
+                if not fact or (fact.end() < len(rest) and rest[fact.end()] != " "):
+                    return None, _PART_CHECK
+                facts.add(fact.lastgroup)
+                rest = rest[fact.end():].lstrip()
+    material = facts & {"steel", "wood"}
+    if len(material) > 1:
+        return None, _PART_CHECK
+    if "separate" not in facts:
+        return None, _PART_SEPARATE
+    if not material:
+        return None, _PART_MATERIAL
+    if not {"car", "replacement"} <= facts:
+        return None, _PART_APPLICATION
+    return material.pop(), None
+
+
+def _seat_part_path(row, material):
+    # Match the residual leaf within the correct material branch. Neither
+    # «прочие» nor the document list alone identifies a tariff position.
+    prefix, parent = ("940191", "из древесины") if material == "wood" else ("940199", "прочие")
+    path = row["path"]
+    return (row["code"].startswith(prefix) and len(path) == 5
+            and _normalize_title(path[1]).startswith("мебель для сидения ")
+            and [_normalize_title(label) for label in path[2:]] == ["части", parent, "прочие"]
+            and row["label"] == path[-1])
+
+
 _SEAT_POSITION = re.compile(
     r"^(готовое |автомобильное )?(?:(?:переднее|заднее)(?: (?:левое|правое|центральное))?|"
     r"(?:левое|правое|центральное)(?: (?:переднее|заднее))?) (?=(?:автомобильное )?сиденье\b)"
@@ -1155,7 +1239,7 @@ def exclude_unconfirmed_seat_floor(rows, description):
     title = _normalize_title(description)
     direct_code = re.sub(r"\s+", "", title)
     return [row for row in rows if row["code"] == direct_code or row.get("seat_floor_confirmed")
-            or (not row["code"].startswith(("5904", "940120"))
+            or (not row["code"].startswith(("5904", "940120", "940191", "940199"))
                 and (row["code"] != "8451801000" or _FLOOR_MACHINERY.match(title)))]
 
 
@@ -1233,6 +1317,7 @@ class CatalogCandidateIndex:
         self.vehicle_seats = [r for r in self.rows if r["code"].startswith("940120")
                               and len(r["path"]) >= 3
                               and _normalize_title(r["path"][-2]) == "сиденья типа используемых в моторных транспортных средствах"]
+        self.seat_parts = [r for r in self.rows if r["code"].startswith(("940191", "940199"))]
         self.floor_coverings = [r for r in self.rows if r["code"].startswith("5904")]
         self.fixed_knives = [r for r in self.rows if _fixed_knife_path(r)]
         self.thread_paths = [r for r in self.rows if r["code"].startswith(("4007", "4008", "5604"))]
@@ -1284,6 +1369,11 @@ class CatalogCandidateIndex:
         if rubber_source:
             index.note_sources[_RUBBER_THREAD_QUESTION] = (rubber_source["url"] + "#page=2",
                                                           "Группа 40 · примечание 7, стр. 2")
+        part_source = next((index.sources[r["code"]] for r in index.seat_parts
+                            if index.sources.get(r["code"], {}).get("sha256") == _PART_PDF), None)
+        if part_source:
+            reference = (part_source["url"] + "#page=1", "Группа 94 · примечания 1–3, стр. 1–2")
+            index.note_sources.update(dict.fromkeys(_PART_QUESTIONS, reference))
         for series, questions in ((index.vehicle_seats, (_SEAT_SUBJECT, _SEAT_SUPPLY, _SEAT_CONTENTS, _SEAT_PART)), (index.floor_coverings, (_FLOOR_KIND, _FLOOR_BACKING))):
             if series and (source := index.sources.get(series[0]["code"])):
                 reference = (source["url"] + f"#page={source['page']}", f"Группа {series[0]['code'][:2]} · стр. {source['page']}")
@@ -1333,6 +1423,23 @@ class CatalogCandidateIndex:
 
     def seat_floor_candidates(self, description, clarification):
         title, answer = map(_normalize_title, (description, clarification))
+        if _PART_HEAD.match(title):
+            material, question = _seat_part_material(title, answer)
+            if question:
+                return [], question
+            rows = [row for row in self.seat_parts if _seat_part_path(row, material)]
+            if len(rows) != 1:
+                return [], _PART_CHECK
+            source = self.sources.get(rows[0]["code"], {})
+            if self.sources and (source.get("sha256") != _PART_PDF or source.get("page") != (4 if material == "wood" else 5)):
+                return [], _PART_CHECK
+            return [{**rows[0], "seat_floor_confirmed": True, "needs_branch": True,
+                     "evidence": [value for value in (description, clarification) if value],
+                     "branch_explanation": ("Сверьте материал самой части и поставку для замены. "
+                                            "Проверьте, что исключены авиационное применение и промышленная сборка. "
+                                            "Код не подтверждает наличие документов.")}], None
+        if _PART_HEAD.match(answer) and not _SEAT_MENTION.search(title):
+            return [], _PART_CHECK
         title, answer, seat_question = _invoice_seat_text(title, answer)
         if seat_question:
             return [], seat_question
