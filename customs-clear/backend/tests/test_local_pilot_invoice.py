@@ -693,12 +693,16 @@ class LocalInvoiceTests(unittest.TestCase):
         # Neither a bad edit nor a historical code can establish what is being replaced.
         bad = "отдельный из стали для замены сиденья автомобиля"
         first = drafts.line("declarant", draft, 1)
-        edit = client.post(line + "/candidates", json={"clarification": bad}).json()
-        self.assertEqual(edit["candidates"], [])
-        self.assertTrue(edit["product_question"])
-        self.assertEqual(client.put(line + "/choice", json=choice | {"clarification": bad}).status_code, 422)
-        self.assertEqual(drafts.line("declarant", draft, 1), first)
-        self.assertEqual(client.post(line + "/quote-binding", json=quote | {"proof": proof}).status_code, 200)
+        for conflicting in (bad, "отдельно, стальные сиденья для замены",
+                            "отдельные сиденья автомобиля из стали для замены"):
+            with self.subTest(conflicting=conflicting):
+                edit = client.post(line + "/candidates", json={"clarification": conflicting}).json()
+                self.assertEqual(edit["candidates"], [])
+                self.assertTrue(edit["product_question"])
+                changed = choice | {"clarification": conflicting}
+                self.assertEqual(client.put(line + "/choice", json=changed).status_code, 422)
+                self.assertEqual(drafts.line("declarant", draft, 1), first)
+                self.assertEqual(client.post(line + "/quote-binding", json=quote | {"proof": proof}).status_code, 200)
 
         drafts.choose("declarant", draft, 2, code, bad)
         old = drafts.read("declarant", draft)

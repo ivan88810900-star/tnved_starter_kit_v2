@@ -1061,6 +1061,12 @@ _PART_HEAD = re.compile(
     r"деревянный|деревянные|автомобильный|автомобильные) ){0,6}подголовники?\b"
 )
 _PART_CAR = r"(?:легкового )?автомобиля(?: (?:категории )?[мm]1)?"
+# A seat may qualify the headrest only as its immediate complement.
+# Detached «стальные сиденья» names another product, even in a clarification.
+_PART_SEAT = re.compile(
+    rf" (?:(?P<car>автомобильного сиденья|автомобильных сидений|(?:сиденья|сидений) {_PART_CAR})"
+    r"|сиденья|сидений)\b"
+)
 _PART_USE = re.compile(
     r"для замены(?: (?:штатного подголовника|штатных подголовников|подголовника|подголовников))?"
     rf"(?: при (?:ремонте|техническом обслуживании)(?: (?P<vehicle>{_PART_CAR}))?)?"
@@ -1069,8 +1075,8 @@ _PART_FACT = re.compile(
     r"(?P<separate>отдельн(?:ый|ые|о)|поставляется отдельно|поставляются отдельно)|"
     r"(?P<steel>из (?:нержавеющей )?стали|стальн(?:ой|ые)|сталь)|"
     r"(?P<wood>из (?:дерева|древесины)|древесина|деревянн(?:ый|ые))|"
-    rf"(?P<car>автомобильн(?:ого сиденья|ых сидений|ый|ые)|(?:сиденья |сидений |для ){_PART_CAR})|"
-    r"(?P<qualifier>сиденья|сидений|новый|новые|готовый|готовые|сменный|сменные)"
+    rf"(?P<car>автомобильн(?:ый|ые)|для {_PART_CAR})|"
+    r"(?P<qualifier>новый|новые|готовый|готовые|сменный|сменные)"
 )
 
 
@@ -1083,7 +1089,12 @@ def _seat_part_material(title, answer):
         head = _PART_HEAD.match(field)
         if head:
             words = head[0].split()[:-1]
-            field = " ".join([*words, field[head.end():].strip(" ,;")]).strip()
+            tail = field[head.end():]
+            if seat := _PART_SEAT.match(tail):
+                if seat["car"]:
+                    facts.add("car")
+                tail = tail[seat.end():]
+            field = " ".join([*words, tail.strip(" ,;")]).strip()
         field = field.removesuffix(".").strip()
         for clause in re.split(r"[,;]", field):
             rest = clause.strip()

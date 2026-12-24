@@ -47,6 +47,16 @@ class CatalogCandidatesTests(unittest.TestCase):
                                  (title, "отдельный для замены при ремонте автомобиля " + material)):
                 with self.subTest(name=name, answer=answer):
                     self.assertFalse(find_candidates(None, name, answer, index)[0])
+            for different in ("отдельные деревянные сиденья для замены",
+                              "отдельно, стальные сиденья для замены",
+                              "отдельные сиденья автомобиля " + material + " для замены",
+                              "отдельно, сидений легкового автомобиля " + material + " для замены",
+                              "отдельно, автомобильного сиденья " + material + " для замены"):
+                for name, answer in ((title, different), (title + ", " + different, "")):
+                    with self.subTest(name=name, answer=answer):
+                        matches, _, question = find_candidates(None, name, answer, index)
+                        self.assertEqual(matches, [])
+                        self.assertIn(question, PRODUCT_QUESTIONS)
 
     def test_separate_part_needs_a_complete_article_material_and_supply_before_branch(self):
         heading = "Мебель для сидения (кроме указанной в товарной позиции 9402), её части:"
@@ -59,6 +69,8 @@ class CatalogCandidatesTests(unittest.TestCase):
         complete = "Новый отдельный подголовник сиденья легкового автомобиля M1 из стали для замены при ремонте"
         for name, answer, code in (
             (title, detail, "9401990009"), (complete, "", "9401990009"),
+            ("Подголовники автомобильных сидений", "отдельные стальные для замены", "9401990009"),
+            ("Подголовники сидений легкового автомобиля", "отдельные деревянные для замены", "9401910009"),
             ("Подголовник автомобильного сиденья из дерева", "отдельный, для замены при ремонте", "9401910009"),
             ("Подголовник сиденья автомобиля из стали", "поставляется отдельно, для замены", "9401990009"),
             ("Отдельный стальной подголовник автомобильного сиденья", "для замены", "9401990009"),
