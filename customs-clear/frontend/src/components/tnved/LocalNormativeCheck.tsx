@@ -142,10 +142,10 @@ function InvoiceRequirements({ code, draftId, line }: Selection & { code: string
 
 export function LocalNormativeCheck({ code }: { code: string }) {
   const raw = useLocation().state?.invoiceSelection;
-  if (code === '9401990009' && raw !== undefined) {
+  if ((code === '9401200009' || code === '9401990009') && raw !== undefined) {
     const selection = readSelection(raw);
     if (!selection) return <p role="alert">Снова откройте товар из сохранённой строки инвойса.</p>;
-    return <InvoiceRequirements key={selection.draftId + '-' + selection.line} code={code} {...selection} />;
+    return <InvoiceRequirements key={[code, selection.draftId, selection.line].join('-')} code={code} {...selection} />;
   }
   return <RequirementsForm code={code} />;
 }

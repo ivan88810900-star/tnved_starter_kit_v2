@@ -804,6 +804,13 @@ class LocalInvoiceTests(unittest.TestCase):
                     self.assertEqual(rejected.status_code, 422)
             status = 409 if invalid else 200
             self.assertEqual(client.get(line + "/handoff", params={"code": code}).status_code, status)
+            requirements = client.get(line + "/handoff", params={"code": code, "purpose": "requirements"})
+            self.assertEqual(requirements.status_code, status)
+            if not invalid:
+                self.assertEqual(requirements.json()["description"], titles[n - 1])
+                self.assertEqual(requirements.json()["clarification"], details[n - 1])
+                self.assertEqual(requirements.json()["line_ref"],
+                                 client.get(line + "/handoff", params={"code": code}).json()["line_ref"])
             quote = {"inputs": {"hs_code": code, "customs_value": 10000}, "measure_source": "unused"}
             self.assertEqual(client.post(line + "/quote-binding", json=quote).status_code, status)
         self.assertEqual(drafts.read("declarant", draft), original)

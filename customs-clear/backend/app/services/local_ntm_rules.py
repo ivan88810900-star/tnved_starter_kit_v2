@@ -558,10 +558,20 @@ def _seat_operation_questions(direction, operation):
     return questions
 
 
-def _seat_questions(description, direction, operation, kind, context, configuration):
+def _seat_questions(description, direction, operation, kind, context, configuration, invoice_clarification=None):
     questions = _seat_operation_questions(direction, operation)
     if configuration == "separate":
         questions.append("Для отдельной детали или комплекта проверьте состав поставки и код каждой позиции. Условия для готового сиденья на них не распространяются автоматически.")
+    elif kind == "vehicle_seat" and invoice_clarification is not None:
+        from .local_catalog_candidates import invoice_replacement_seat
+
+        saved = invoice_replacement_seat(description, invoice_clarification)
+        if saved is None:
+            questions.append("Строка инвойса не подтверждает поставку готового автомобильного сиденья для замены. Проверьте товар и назначение в инвойсе.")
+        elif configuration not in {"complete", "integrated"}:
+            questions.append("Подтвердите по документам изготовителя комплектность сиденья и наличие встроенного подголовника.")
+        elif saved == "integrated" and configuration != "integrated":
+            questions.append("В инвойсе указан встроенный подголовник. Сверьте комплектность по документам и исправьте расхождение.")
     elif kind == "vehicle_seat" and not _seat_description_agrees(description, configuration):
         if configuration == "unknown" and _seat_description_agrees(description, "complete"):
             questions.append("Уточните комплектность по документации изготовителя. Поставляется одно готовое сиденье или комплект отдельных изделий?")
@@ -1357,7 +1367,7 @@ def evaluate_local_rules(code: str, description: str = "", *, direction: str | N
     matches = []
     words = _words(description)
     seat_questions = _seat_questions(description, direction, operation, vehicle_kind, vehicle_context,
-                                     seat_configuration) if code == "9401200009" else []
+                                     seat_configuration, invoice_clarification) if code == "9401200009" else []
     headrest = code == "9401990009" and vehicle_kind == "vehicle_headrest"
     if headrest:
         seat_questions = _headrest_questions(description, direction, operation, vehicle_context,

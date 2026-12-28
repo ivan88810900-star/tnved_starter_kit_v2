@@ -11,6 +11,59 @@ from app.services.local_pilot_ntm import archive_normative_block
 
 class LocalNormativeBlockTests(unittest.TestCase):
     @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
+    def test_invoice_seat_requires_consistent_configuration_and_supply(self, lookup):
+        title = "Сиденье автомобильное"
+        with_rest = title + " с подголовником"
+        detail = "встроенный подголовник, для замены при ремонте"
+        replacement = "готовое сиденье для замены при ремонте"
+        assembly = "для промышленной сборки моторных транспортных средств товарной позиции 8703"
+        facts = dict(vehicle_kind="vehicle_seat", vehicle_context="replacement",
+                     operation_direction="import", operation_date="2026-12-01")
+
+        def check(name, answer, configuration, expected, **changes):
+            block = archive_normative_block("9401200009", name, invoice_clarification=answer,
+                                            seat_configuration=configuration, **(facts | changes))["normative_block"]
+            self.assertEqual(block["assessment"], "INSUFFICIENT_EVIDENCE")
+            self.assertEqual(block["required_documents"], [])
+            self.assertFalse(block["rule_corpus"]["shipment_evidence"]["shipment_verified"])
+            review = block["rule_corpus"]["vehicle_review"]
+            self.assertEqual(len(review["routes"]), expected, (name, answer, configuration, changes))
+            self.assertEqual(sum(r.get("vehicle_kind") == "vehicle_seat"
+                                 for r in block["rule_corpus"]["matches"]), expected)
+            if expected:
+                self.assertIn("поз. 32", review["routes"][0]["locator"])
+            else:
+                self.assertTrue(review["questions"])
+
+        for name, answer, config in (
+            (with_rest, detail, "integrated"), (title, replacement, "complete"),
+            ("Сиденье автомобильное со встроенным подголовником", replacement, "integrated"),
+            ("Переднее левое сиденье для легкового автомобиля", "для замены при ремонте", "complete"),
+            ("Автосиденье для замены при ремонте", "", "complete"),
+        ):
+            with self.subTest(name=name):
+                check(name, answer, config, 1)
+                check(name, answer, "unknown", 0)
+                check(name, answer, "separate", 0)
+                if config == "integrated":
+                    check(name, answer, "complete", 0)
+                for changed in ({"vehicle_kind": "unknown"}, {"vehicle_context": "unknown"},
+                                {"vehicle_context": "assembly"}, {"vehicle_context": "used_component"},
+                                {"operation_direction": "export"}, {"operation_date": None},
+                                {"operation_date": "2026-12-02"}, {"operation_date": "2026-10-07"}):
+                    check(name, answer, config, 0, **changed)
+        for name, answer in ((title, ""), (title, assembly), (title + " для замены при ремонте", assembly),
+                             (with_rest, replacement), (with_rest, detail + " и чехол"),
+                             (with_rest, "отдельный подголовник, для замены при ремонте"),
+                             ("", replacement), ("9401200009", replacement), ("Сиденье для самолёта", replacement),
+                             ("Комплект из сиденья автомобиля и подголовника", replacement),
+                             ("Подголовник сиденья автомобиля", replacement), ("Чехол на сиденье", replacement)):
+            check(name, answer, "integrated", 0)
+        # A manual check has no saved line. An empty saved answer is a different input.
+        check(title, None, "complete", 1)
+        check(title, "", "complete", 0)
+
+    @patch("app.services.local_pilot_ntm.lookup_tr_ts_acts_by_codes", return_value=[])
     def test_invoice_headrest_needs_the_whole_line_and_separate_confirmations(self, lookup):
         title = "Подголовник сиденья автомобиля"
         detail = "отдельный готовый подголовник из стали, для замены при ремонте легкового автомобиля M1"

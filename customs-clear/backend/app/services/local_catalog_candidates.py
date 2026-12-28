@@ -1209,6 +1209,29 @@ def _vehicle_seat_facts(text, *, description):
     return None
 
 
+def _seat_supply(source, detail):
+    """Resolve one stated supply purpose from both parsed fields."""
+    if not source or not detail or not (source[0] or detail[0]) or detail[1] == "unknown":
+        return None
+    purposes = {purpose for _, purpose in (source, detail) if purpose not in {None, "unknown"}}
+    return next(iter(purposes)) if len(purposes) == 1 else None
+
+
+def invoice_replacement_seat(description, clarification):
+    """Return the configuration constraint of a replacement seat, or None for no match."""
+    title, answer = map(_normalize_title, (description, clarification))
+    name, remaining, question = _invoice_seat_text(title, answer)
+    if question:
+        return None
+    supply = _seat_supply(_vehicle_seat_facts(name, description=True),
+                          _vehicle_seat_facts(remaining, description=False))
+    if supply != "replacement":
+        return None
+    # A headrest in an accepted seat title must be integrated, either
+    # explicitly in the title or as confirmed by the saved clarification.
+    return "integrated" if "подголовник" in title else "unspecified"
+
+
 _FLOOR_BACKING = ("Уточните для покрытия на текстильной основе вид изделия и материал основы по документам. "
                   "Для покрытия, отличного от линолеума, важно, получен ли войлок основы иглопробивным способом.")
 _FLOOR_ARTICLE = ("Уточните собственный вид изделия и его характеристики. Упоминание линолеума как назначения "
@@ -1471,10 +1494,10 @@ class CatalogCandidateIndex:
                 return [], _SEAT_SUPPLY if source[0] else _SEAT_SUBJECT
             if not (source[0] or detail[0]):
                 return [], _SEAT_SUBJECT
-            purposes = {purpose for _, purpose in (source, detail) if purpose not in {None, "unknown"}}
-            if len(purposes) != 1 or detail[1] == "unknown":
+            supply = _seat_supply(source, detail)
+            if supply is None:
                 return [], _SEAT_SUPPLY
-            assembly = purposes == {"assembly"}
+            assembly = supply == "assembly"
             rows = [r for r in self.vehicle_seats if
                     (r["label"].startswith("для промышленной сборки моторных транспортных средств товарных позиций 8701")
                      if assembly else _normalize_title(r["label"]) == "прочие")]

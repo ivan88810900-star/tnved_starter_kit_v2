@@ -315,7 +315,7 @@ def _create_pinned_app(data, catalog_path, catalog_sha256, rate_parts):
             code = item.hs_code.strip().replace(" ", "")
             clarification = None
             if item.invoice_selection is not None:
-                if code != "9401990009":
+                if code not in {"9401200009", "9401990009"}:
                     raise HTTPException(422, "Проверка по строке инвойса для этого кода пока недоступна.")
                 line = invoices.requirements_line(user, item.invoice_selection, code, item.description)
                 clarification = line["clarification"]
