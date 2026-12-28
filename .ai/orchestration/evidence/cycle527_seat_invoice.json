@@ -1,0 +1,221 @@
+{
+  "cycle": 527,
+  "date": "2026-12-28",
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "check_in": "2026-12-28T13:16:13.674Z",
+  "trigger_subtype": "UNKNOWN",
+  "queue": 257,
+  "prior": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/issues/257#issuecomment-8030286340",
+  "acquire_527": "1ac5cf390667a04d5c034938a98588c83590ce19",
+  "historical_521_preserved": true,
+  "main": "eeef5028d45ea14af09e0afb01f600bca5602316",
+  "github_product": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+  "local_only": {
+    "folder": "Tariff-qa-01a2bccb-5bf0-7b52-befa-6c24d2378dae",
+    "head": "dc8eff2865265c028a70d618794f7acdcb1fba71",
+    "tree": "6f567444697472784ac11ebc8d3242e6dc067582",
+    "bundle": "Tariff-dc8eff28-from-1f9aa46c.bundle",
+    "sha256": "ed7e50f6fa18e532db7455a0577fa51c78c2eb51a5f965e26e75fb80b3487921",
+    "ref": "refs/heads/agent/local-catalog-payments-v1",
+    "new": [
+      "dc8eff2865265c028a70d618794f7acdcb1fba71"
+    ],
+    "count": 40,
+    "base": "d36abed63d1bc2ec81b0651f361242b00528157e",
+    "prior": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+    "restored": true,
+    "files": {
+      "customs-clear/backend/app/local_pilot.py": "95dd2fd5909eafe0e99f71882060a06e2c7c701ba032c2d3096c5cccc9eee568",
+      "customs-clear/backend/app/services/local_ntm_rules.py": "0b34d5c55c30c9569cf03edd508c20d7d75559c74a8c0d6dbb0b517654f85d43",
+      "customs-clear/backend/app/services/local_catalog_candidates.py": "e62122c902901c31a69423fe93f091db850783dcdae4d4eb16d31f49e944d1d7",
+      "customs-clear/backend/tests/test_local_pilot_ntm.py": "ce38aec1124c84dcea41d872a40ec7520c01aad0475b5d1bce37db946d463f99",
+      "customs-clear/backend/tests/test_local_pilot_invoice.py": "f05c99c316e19b0d765068d325bf82533d33f0b3e56658e48c8241009aac23fe",
+      "customs-clear/frontend/src/components/tnved/LocalNormativeCheck.tsx": "9c51cee85266dbc363e718b745b6c1b9d9d0f4bec562df63fdbba26744eaafe6"
+    },
+    "frontend": "835436c7df31ad660fe7876ad3d269261195cf3f",
+    "backend": "c50f1e114207b4358925a02932437f5d6e560a2c",
+    "archive": {
+      "archive": "Tariff-527-dc8eff28.zip",
+      "sha256": "32eabe6e60b059cabdf0088498f7716b9c1a0401ae00ae95846866fbcce56963",
+      "bytes": 1858303,
+      "files": 79,
+      "manifest": "b749dcccc91075e06a17a67b6af274e3ec4818e664831e6e6330cb382e1c186e",
+      "patch": "afdce658296dbfbbeb4fb6d3760444987183870a0b4b03a8e908edea3a5c20c4",
+      "review": "fbf538228ec87b09a41c9f00d909c4af92503cfe6c8b7d38a1de2cc986263fb9",
+      "chrome": "5c599d65feeea1205c199af1c2af9bffc055362afe7e7c73c1c50b9ad97ebd66",
+      "pair": "5f99c869ec5efeb5bf9f5bd046006d8c801b196cfe42f11957d70aa8896d840f",
+      "link": "477e543f934753f54497d103b82a81b7dec8dcd97e760157d703bd418879d95d"
+    },
+    "assets": {
+      "favicon.ico": "4fe1ff53a3c444f7e347fb4b2356c2987b08e312ea467709d8377d7ccdf29271",
+      "index.html": "37f373b967fbcc4d8748868fe964c5e0ff0c57d80dc5b7589814765b3ed29248",
+      "favicon.svg": "02e525afaa6826cba9d242f06c385e03cf912c78286ad80e7910bdf087030da8",
+      "assets/index-CszKh9JT.js": "aa1e4032e3bf8b9b46d83e1888033de86e50445073e8b3cb0c487dabd95d7cdf",
+      "assets/index-Bz8ER0wb.css": "36fa18249133672a500f53f4b47ecee2991257458d7ab9486771288519961c3d"
+    },
+    "builds_identical": 2
+  },
+  "inputs": {
+    "catalog": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+    "public_acts": "ab07580148d450356a8615a5a5964dc2311727d2c2c54a254c86481b5f807b78",
+    "pdf94": "e87d6249bc007ce274fe3d3ffe575559c65340393100bfdb1ef4ff12c9b232bd"
+  },
+  "scope": "Условия по позиции 32 перечня №77 проверяются по сохранённой строке инвойса 9401200009 и отдельным подтверждениям по документам. Ручной режим и ветвь подголовника 9401990009 сохранены.",
+  "coordinator": {
+    "id": "/root",
+    "branch": "agent/mac-seat-invoice-527"
+  },
+  "independent_technical_review": {
+    "id": "/root/review527",
+    "branch": "agent/mac-review-527",
+    "head": "dc8eff2865265c028a70d618794f7acdcb1fba71",
+    "asgi_passed": 110,
+    "positive": 12,
+    "deferred": 28,
+    "xlsx_rows": 9,
+    "source": "№77 DOCX поз. 32",
+    "product_writes": 0,
+    "limits": "Код UI, без Chrome и сумм платежей."
+  },
+  "a0": {
+    "chrome": "154.0.8037.97",
+    "primary_rows": 6,
+    "original_cases_525": [
+      15,
+      16
+    ],
+    "browser_checks": 26,
+    "linked_same_code_revision": 409,
+    "resets": true,
+    "manual_probes": 16,
+    "asgi_requests": 68,
+    "expectations": 69,
+    "failed_expectations_before": 33,
+    "failed_expectations_after": 0,
+    "isolated_replay_equal": true,
+    "comparison_xlsx_rows": 2,
+    "export_verified": 2,
+    "source_page": 3,
+    "manual_test_values": {
+      "customs_value_rub": 30000,
+      "net_kg": 12.5,
+      "eur_rub": 100,
+      "samples": [
+        {
+          "code": "9401200009",
+          "display": "10 % плюс 0,17 евро за 1 кг",
+          "manual_rub": 3212.5
+        },
+        {
+          "code": "9401200001",
+          "display": "5 %",
+          "rate_marker": "32С)",
+          "description_marker": "5)",
+          "manual_rub": 1500
+        }
+      ]
+    },
+    "automatic_duty": null,
+    "total_payable": null,
+    "legal_status": "UNVERIFIED",
+    "loopback_stopped": true,
+    "unit_passed": 206,
+    "skipped": 6,
+    "skip_reason": "Нет fitz для общего приложения",
+    "typescript": "passed",
+    "safety": {
+      "verified_inputs_identical_to": "61e3bd05e2b2ef5f70895f25c14998a049d0c316",
+      "reused": [
+        120,
+        4
+      ],
+      "final_snapshot_valid": true
+    },
+    "github_ci_for_this_head": false
+  },
+  "staging96": {
+    "archive": "evidence/2026-12-01-parallel/r492/ett/staging96/Tariff-ETT-staging-96-chapters.zip",
+    "sha256": "beba8c6d4c62557fe854179ad61b9735f490158b1e04f1f6c75e847f6f96cbba",
+    "codes": 13294,
+    "parts": 207,
+    "syntax_status": {
+      "PARSED": 10365,
+      "AMBIGUOUS": 2929
+    },
+    "admitted": 0,
+    "sql": "evidence/2026-12-01-parallel/r492/minimal-target-read-96.sql",
+    "sql_sha256": "51a8ea7f294ed814fb9642f5c6612e62558cba0e1b2670f34f262037ecdc1def",
+    "executed_on_postgresql": false,
+    "chapters": 96,
+    "change": 0
+  },
+  "unique": {
+    "commits": 1,
+    "unpublished": 40,
+    "ett": 0,
+    "ntm": 0,
+    "legal_admitted": 0,
+    "invoice_requirements_links": 1,
+    "new_comparative_workbooks": 1,
+    "new_row_comparisons": 1,
+    "manual_previews_bound": 2,
+    "manual_full_ui_receipts": 0,
+    "regression_browser_lines": 6,
+    "asgi": 68,
+    "independent_asgi": 110
+  },
+  "remaining": {
+    "ЕТТ": "96 глав, 207 частей, 13 294 строки. 10 365 PARSED и 2 929 AMBIGUOUS. У сложной ставки сохранено исходное написание. Осталась техническая нормализация без догадок.",
+    "Нетарифные меры": "619 правил. Добавлена проверка фактов из инвойса для поз. 32. У 10 семейств покрытие частичное, у export_control и trois только источники. Для поз. 33 проверить границы по материалам.",
+    "Юридическая актуальность": "Все 13 294 строки UNVERIFIED, 0 допущено. Историческое окно сверки с 08.10 по 01.12.2026. Актуальность на дату, реестр, область документа и связь с партией требуют отдельной проверки.",
+    "Платежи": "Два ручных примера и проверка привязки к строкам через локальный API. Нужны отдельные нормативные основания для применения к поставке. Сумма к уплате не определялась.",
+    "Инвойс": "9401200009 связан с требованиями. Коды сборки и замены разделены при одинаковом названии. Следующий контроль на строках 17–20.",
+    "Помощник": "Сообщает о конфликте комплектности с инвойсом. Неполные свободные формулировки и распознавание по фото остаются открыты.",
+    "Источники": "Проверены глава 94 с. 3 и строка 32 приложения №77, подтверждена идентичность прежнего staging96 и отдельного SQL. Не закрыты правовой смысл ссылок и полная редакция ТР.",
+    "Интеграция": "40 локальных коммитов после 1f9aa46c. Две одинаковые сборки. 206 тестов прошли, 6 пропущены. На GitHub нет CI для dc8eff28."
+  },
+  "calendar": {
+    "previous": [
+      517,
+      518,
+      523
+    ],
+    "checkpoint_2026_12_24_to_28": "reached 2026-12-28 for the limited invoice scenario",
+    "rolling_three": [
+      518,
+      523,
+      527
+    ],
+    "commits": [
+      5,
+      3,
+      1
+    ],
+    "excluded_manual": [
+      519,
+      520,
+      521,
+      522,
+      525,
+      526
+    ],
+    "interrupted": [
+      524
+    ],
+    "legal_admissions": 0,
+    "limited_next_check": [
+      "2026-12-29",
+      "2027-01-04"
+    ],
+    "full_technical_review": [
+      "2027-03-15",
+      "2027-04-26"
+    ],
+    "confidence": "low",
+    "release_date": null,
+    "legal_forecast": null,
+    "condition": "Доступны Mac, приложение, действующее владение и сохранённые источники. Без экстраполяции на каждый календарный час."
+  },
+  "NEXT_LOCAL": "На dc8eff28 проверить переход к требованиям из строк 17–20 qa/final-ui/cases.json №525. Сопоставить древесину 9401910009 и сталь 9401990009 с PDF группы 94, с. 4–5, поз. 33 перечня №77 и заменой кода в №192, с. 4. Не переносить подсказку о документе между материалами, не определять применимость по одному коду. Проверить смену строки, несовместимые ответы, XLSX и возврат из калькулятора.",
+  "limits": "DB HOLD. Без Neon, SQL, постоянной БД, публикации продукта, пересылки файлов, merge, deploy, enforcement или A6. Ввод сумм через локальный API. Применимость и итог не установлены."
+}
