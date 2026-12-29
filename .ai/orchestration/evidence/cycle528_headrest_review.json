@@ -1,0 +1,57 @@
+{
+  "cycle": 528,
+  "date": "2026-12-29",
+  "prior": 8152609324,
+  "decision": "aee890c8b2dc62732993abeae72e6330f46ec477",
+  "lease_acquire": "23d2d4d0f625e3dad27f63235c270d96bc922127",
+  "branch": "agent/local-catalog-payments-v1",
+  "github_product": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+  "local_only": "dc8eff2865265c028a70d618794f7acdcb1fba71",
+  "tree": "6f567444697472784ac11ebc8d3242e6dc067582",
+  "unpublished": 40,
+  "scope": "Открытый NEXT_LOCAL №527, случаи 17–20 из №525. Локальная проверка на синтетическом инвойсе без изменения продукта.",
+  "chrome": "154.0.8037.97",
+  "js": "aa1e4032e3bf8b9b46d83e1888033de86e50445073e8b3cb0c487dabd95d7cdf",
+  "sources": {
+    "catalog": "5970cdcf9a162417ea4264e3461accd64f1aeddf8e49ea137a3d8b29dedf5021",
+    "chapter94": "e87d6249bc007ce274fe3d3ffe575559c65340393100bfdb1ef4ff12c9b232bd",
+    "annex77": "45596fd131983be2bccf68cb41b80edccbda9ffb76a8545a9d6206d23a802495",
+    "amendment192": "354a3801ef2d7b985f2c73010a784ff5b0af05412b88be5513d8223baff13ead"
+  },
+  "cases": {
+    "17": "9401910009, с. 4. Код и уточнение сохранены. GET передачи 200, в UI ручная форма, связанный POST 422. Подсказки по стали нет. Открыто.",
+    "18": "9401990009, с. 5. При подтверждённых условиях поз. 33 перечня №77 с заменой кода по №192, с. 4. Нет вывода об обязательности или проверке партии.",
+    "19-20": "Сборка и конфликт состава оставлены без кода. Нужны отдельные вопросы."
+  },
+  "receipt": "Правильная строка 200, чужая и изменённая с тем же кодом 409. Проверены повторное открытие, отмена, возврат из калькулятора и четыре строки XLSX.",
+  "workers": {
+    "/root/ett": "15 проверок предварительных сумм и обязательной массы",
+    "/root/ntm": "контроль источников главы 94",
+    "/root/review527": "93 ответа ASGI в независимой проверке A5, воспроизведён дефект 17"
+  },
+  "tests": {
+    "local_product": 212,
+    "skipped": 0,
+    "former_skips": 6,
+    "full_api_dependency": "PyMuPDF 2.3, только изолированный запуск",
+    "ci_for_local_sha": "absent",
+    "A6": "not authorized",
+    "local_offline_safety": [
+      120,
+      4
+    ],
+    "committed_product_snapshot": true
+  },
+  "sha256": {
+    "qa/linked.json": "0d5d08cc317728b784537300b7ff8d2b2caedb3ed511ee955a12c10a2577c960",
+    "qa/app/pass2/result.json": "f67327555eef8b25ede54bb5b5dcd3d81862eea1525f07092e3c53ab925fe0ce",
+    "qa/app/pass2/export.xlsx": "fdeeceec91aaf921686525ee6f5df547f76f78dfbad0e2ec5dbedbe75e6d4273",
+    "qa/product.log": "8cfdcf22669562819171bb74352467508f97f0423b2dbd031b5d68c8a16113b1",
+    "qa/six.log": "779ff78e7976e5b67589a5345874d3fc68dd5b6b94e49517ff5c117b7bac31b8",
+    "review527/audit.json": "583e1084fa42473763710b1d9d405e6a53314d2096d5529c37a454f0ea04c105",
+    "ett/independent/quote-check.json": "83ab42af42dd1e084f25ca9cb0c522f0cacec9ae48a92546d975022171f3e199",
+    "release/Tariff-dc8eff28-from-1f9aa46c.bundle": "ed7e50f6fa18e532db7455a0577fa51c78c2eb51a5f965e26e75fb80b3487921"
+  },
+  "NEXT_LOCAL": "На dc8eff28 сначала зафиксировать тест для 9401910009 из строки 17. Проверять по сохранённому инвойсу владельца, код, версию и материал до ответа по требованиям. Вернуть название и уточнение древесины, явный пробел в основании и конкретный вопрос. Не переносить поз. 33 со стали. Для 19 и 20 различить сборку и конфликт материала. Проверить 409 после правки, возврат из калькулятора, XLSX и соседний 9401990009.",
+  "limits": "DB HOLD. Без Neon, записи в постоянную БД, merge, deploy, enforcement, публикации продукта и передачи файлов."
+}
