@@ -1,0 +1,97 @@
+{
+  "cycle": 530,
+  "mode": "NATIVE_AUTOMATION_HEARTBEAT",
+  "date": "2026-12-30",
+  "lease_acquisition": "c83e39dd0d6a0350f672e6d4e5c5ff43dcc3fa78",
+  "previous_receipt": 8216777637,
+  "orders": [
+    8196690779,
+    8196781168,
+    8214221450
+  ],
+  "product": {
+    "branch": "agent/local-catalog-payments-v1",
+    "sha": "dc8eff2865265c028a70d618794f7acdcb1fba71",
+    "tree": "6f567444697472784ac11ebc8d3242e6dc067582",
+    "compare": {
+      "base": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+      "head": "dc8eff2865265c028a70d618794f7acdcb1fba71",
+      "merge_base": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+      "status": "ahead",
+      "total": 40,
+      "ahead": 40,
+      "behind": 0,
+      "files": 21,
+      "plus": 3096,
+      "minus": 167
+    },
+    "actions": {
+      "id": 52721510322,
+      "conclusion": "success",
+      "sha": "dc8eff2865265c028a70d618794f7acdcb1fba71",
+      "scope": "published tip only"
+    },
+    "new_push": false
+  },
+  "exchange": {
+    "observed_at": "2026-12-30T10:51:00Z",
+    "first_ack": 8216527577,
+    "first_seen": 8217359929,
+    "recheck_task": 8216578968,
+    "result": 8217627234,
+    "ack": 8218103616,
+    "ack_state": "received",
+    "next_task": 8218300132,
+    "next_scope": "recovery",
+    "public_records": 22,
+    "results_without_prior_task": 14,
+    "delivery": "Два комплекта получены и раздельно проверены. Обе закрытые квитанции перечитаны. Интеграции нет."
+  },
+  "review": {
+    "coordinator": "A0",
+    "independent": "review527",
+    "method": "Независимая сверка изменений, изолированных копий, протоколов и контрольных сумм. Исполнение тестов A0. Синтетические данные.",
+    "published_synthetic_matrix": {
+      "before": 73,
+      "after": 84,
+      "total": 84,
+      "adjacent_before": 87,
+      "adjacent_after": 87
+    },
+    "extension": {
+      "additional_cases": 5,
+      "positive_controls": 1,
+      "lost_intermediate_conditions": 5,
+      "blocked_without_answer": 422,
+      "explicit_choice_only": true,
+      "restore_and_export": true,
+      "calculator_and_requirements_handoff": 200,
+      "real_rate_or_legal_verdict": false
+    },
+    "earlier_base": {
+      "checks_new_after": 179,
+      "adjacent_passed": 64,
+      "adjacent_total": 65,
+      "conflicting_files_at_current_tip": 4,
+      "stale_answer": 422,
+      "old_quote_with_different_clarification": 409,
+      "original_quote_after_fresh_reconfirmation": 200
+    },
+    "separate_local_draft": {
+      "matched_files": 9,
+      "adjacent_passed": 101,
+      "adjacent_total": 101,
+      "matrix_passed": 73,
+      "matrix_total": 84,
+      "new_suite_exit": 1,
+      "integrated": false
+    },
+    "limits": "Тестовый HTTP-клиент приложения, временная SQLite. Браузер, расчёт суммы и проверка правового статуса в этом цикле не выполнялись."
+  },
+  "other": {
+    "id": "TARIFF-A0-G1-20261230-v1",
+    "state": "Входящее поручение сверено. В текущем часовом запуске подключение и обмен запрещены. Внешних действий нет."
+  },
+  "NEXT_LOCAL": "Сначала сверить X1 и ответ на TASK 8218300132 на точной базе. В отдельной копии локального черновика воспроизвести 11 расхождений и пять случаев потери промежуточного объекта. Сохранить исходный предмет и все условия при уточнении. При недостатке сведений запрашивать уточнение до выбора. Проверить положительный контроль, сохранение, повторное открытие, XLSX и оба перехода. Отдельно сверить ранее сохранённые назначения. Затем A5 на той же версии. Не накладывать две поставки друг на друга. G1 остаётся вне часового запуска.",
+  "restrictions": "DB HOLD. No Neon, A6, G1, merge, deploy, enforcement, access changes or product publication."
+}
