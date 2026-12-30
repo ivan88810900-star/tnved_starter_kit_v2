@@ -1,0 +1,98 @@
+{
+  "cycle": 529,
+  "date": "2026-12-30",
+  "mode": "DIRECT_OWNER_REQUEST",
+  "orders": [
+    8196690779,
+    8196781168,
+    8214221450
+  ],
+  "preceding_receipt": 8179543889,
+  "lease_acquire": "98750a975e828586af511e128cf95a5fa540c5e6",
+  "product": {
+    "branch": "agent/local-catalog-payments-v1",
+    "sha": "dc8eff2865265c028a70d618794f7acdcb1fba71",
+    "compare": {
+      "base": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+      "head": "dc8eff2865265c028a70d618794f7acdcb1fba71",
+      "merge_base": "1f9aa46c4eb48dcd16addcaf9d316d56ca2d2bed",
+      "status": "ahead",
+      "total": 40,
+      "ahead": 40,
+      "behind": 0,
+      "files": 21,
+      "plus": 3096,
+      "minus": 167
+    },
+    "tree": "6f567444697472784ac11ebc8d3242e6dc067582",
+    "first": "8e64a5ccf31835d24edf3853807df6c1a4ecc3d6",
+    "commits": 40,
+    "objects_reviewed": 122,
+    "scan_open": 0,
+    "scan_scope": "Heuristic checks and prior A5 history review",
+    "force": false,
+    "later_drafts_included": false
+  },
+  "actions": {
+    "conclusion": "success",
+    "created_at": "2026-12-30T09:29:45Z",
+    "event": "push",
+    "head_branch": "agent/local-catalog-payments-v1",
+    "head_sha": "dc8eff2865265c028a70d618794f7acdcb1fba71",
+    "html_url": "https://github.com/ivan88810900-star/tnved_starter_kit_v2/actions/runs/52721510322",
+    "id": 52721510322,
+    "run_attempt": 1,
+    "status": "completed",
+    "updated_at": "2026-12-30T09:30:53Z",
+    "jobs": [
+      {
+        "conclusion": "success",
+        "head_sha": "dc8eff2865265c028a70d618794f7acdcb1fba71",
+        "id": 163168221049,
+        "name": "payment-regression",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "head_sha": "dc8eff2865265c028a70d618794f7acdcb1fba71",
+        "id": 163168221438,
+        "name": "offline-safety",
+        "status": "completed"
+      }
+    ],
+    "total_count": 2,
+    "pilot_step": "success"
+  },
+  "checks": {
+    "previous_local": [
+      612,
+      96
+    ],
+    "offline": [
+      120,
+      4
+    ],
+    "snapshot": true,
+    "prior_A5": "№528, проверка истории и сценариев на dc8eff28. Для древесины остался ответ 422.",
+    "local_X1": "84 отрицательные проверки, включая повторную выдачу после перерыва. A5 повторил тест после исправлений.",
+    "A5": "review527",
+    "A6": "not invoked"
+  },
+  "exchange": {
+    "task": 8196740040,
+    "result": 8196830784,
+    "ack": 8216527577,
+    "ack_state": "received",
+    "next_task": 8216578968,
+    "next_scope": "purpose",
+    "next_base": "dc8eff2865265c028a70d618794f7acdcb1fba71",
+    "seen": false,
+    "received_counters": 15,
+    "without_prior_task": 14,
+    "private_delivery": "Channel created and read back, no parts observed",
+    "receipt_sent": false,
+    "automatic_checks": "Installed in the existing local run. Schedule and chat unchanged. No scheduled execution claimed."
+  },
+  "NEXT_LOCAL": "При следующей сверке X1 проверить SEEN для ACK 8216527577, ответ на TASK 8216578968 и фактическую доставку единого комплекта. Сопоставить новый результат с dc8eff28. При наличии полного пакета сверить базу, состав и контрольную сумму до отдельной проверки A5. В плане продукта остаётся независимая проверка уже подготовленного восстановления назначений и передачи требований для древесины. Дополнительные изменения не входят в разовую публикацию.",
+  "limits": "DB HOLD. Без Neon, merge, deploy, enforcement или последующих публикаций. Сохранение истории не является допуском к выпуску."
+}
